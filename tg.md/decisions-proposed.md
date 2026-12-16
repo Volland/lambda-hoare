@@ -111,9 +111,10 @@ Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
 
 ## Certificate split for VCGen
 
-For VCGen the certificate's table is used without `main`'s entry; `main` contributes only its invariants and cuts, and its spec is unused.
+For VCGen the certificate's table is used without `main`'s entry; `main` contributes only its invariants (the cuts passed to LHL are `[]`), and its spec is unused.
 
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
+- motivated_by:: [[decisions#Certificates hold no cuts]]
 
 Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
 
