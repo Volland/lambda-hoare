@@ -15,14 +15,14 @@ Concurrency in λHoare: find bugs in `LHLConc` programs by backtracking over int
 - **THEN** it ends with `x = 2`, both threads' `t` kept in the `par` node, and `parDone` as the last step
 
 ### Requirement: Mirror agrees with the sequential reference
-For every sequential program `c`, running `c.toC` with the step mirror SHALL give the same outcome as LHL's verified interpreter `LHL.run` on `c` (the equivalence LHL proves as `bigStep_iff_ends`, `Adequacy.lean:438`); on disagreement the reference wins and a regression test is added.
+For the 12 programs of `LHL/Examples/Programs.lean` and the M1 random programs, running `c.toC` with the step mirror SHALL give the same final state or fault as `LHL.Interp.run` on `c` (the equivalence LHL proves as `bigStep_iff_ends`, `Adequacy.lean:438`). Only runs that `LHL.Interp.run` completes at fuel 10,000 are compared, the step mirror runs with a bound of 1,000,000 steps, and a mirror run that exceeds it is a failure. On disagreement the reference wins and a regression test is added.
 
 #### Scenario: Differential on LHL examples
 - **WHEN** `tests/ConcDifferential.lean` runs the step mirror on `Cmd.toC` of the 12 programs of `LHL/Examples/Programs.lean` and the M1 random programs
-- **THEN** every final state or fault equals `LHL.run`'s
+- **THEN** every final state or fault equals `LHL.Interp.run`'s
 
 #### Scenario: Reference wins on disagreement
-- **WHEN** the mirror's `store` clause faults `readOutOfBounds` where `LHL.run` reports `writeOutOfBounds` for `a[n] := 0` with `a` of length `n`
+- **WHEN** the mirror's `store` clause faults `readOutOfBounds` where `LHL.Interp.run` reports `writeOutOfBounds` for `a[n] := 0` with `a` of length `n`
 - **THEN** the clause is fixed to `CStep.store_oob`'s `writeOutOfBounds`
 - **AND** a regression test with that program is added to `tests/ConcDifferential.lean`
 

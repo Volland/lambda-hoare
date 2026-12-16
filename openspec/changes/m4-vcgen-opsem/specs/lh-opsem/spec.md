@@ -52,7 +52,7 @@ Every constant that an `lh_opsem` theorem or `LambdaHoare.Opsem.Rules` reaches S
 - **THEN** `fact`'s recursive call is justified by `factSpec` through `procHolds_of_bodies`, and the theorem passes `#lh_arm_check opsem`
 
 ### Requirement: Opsem rule library is small enough to inline
-`LambdaHoare/Opsem/Rules.lean` SHALL stay one self-contained file of at most 600 lines, with every rule's proof free of `LambdaHoare` constants other than earlier rules, so M5 can inline it into an opsem task submission between `-- !task @start` and `-- !task @end`. Its size SHALL be recorded in `bench/results/M4.json`.
+`LambdaHoare/Opsem/Rules.lean` SHALL stay one self-contained file of at most 600 lines, with every rule's proof free of `LambdaHoare` constants other than earlier rules. Its size SHALL be recorded in `bench/results/M4.json`. M5 does not grade opsem; this budget keeps an opsem submission possible later and has no other consumer.
 
 #### Scenario: Rule library size recorded
 - **WHEN** `python3 -I bench/run_m4.py` runs

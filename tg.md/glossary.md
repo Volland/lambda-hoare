@@ -35,7 +35,11 @@ It is distinct from a [[glossary#Certificate]] entry, which a person or an LLM m
 
 ## Certificate
 
-The creative part of a proof, given as data: loop invariants and procedure contracts, optionally cuts, as a value of LHL's `Annots` type. It is untrusted and may hold several candidates for ELPI to try.
+The creative part of a proof, given as data: loop invariants and procedure contracts, as a value of LHL's `Annots` type with no [[glossary#Cut]]. It is untrusted and may hold several candidates for ELPI to try.
+
+## Cut
+
+An assertion at the join after a conditional, held in the `cuts` field of LHL's `ProcAnn`. It is an [[glossary#Intermediate assertion]], so λHoare certificates hold none: every λHoare tactic refuses a `some` cut.
 
 ## Panic freedom
 

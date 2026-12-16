@@ -19,7 +19,7 @@ What the sources fix (pinned LHL `1cd8c69`):
 
 ### Mirror `run`, not only `BigStep`
 
-`lh.run Fuel Table Cmd State Oracle Outcome Deriv` follows `run`'s signature. Its 39 `done` clauses are the `BigStep` constructors. Its propagation clauses (`blocked`, `out_of_fuel`) are `run`'s match arms, and each carries the header of the arm it mirrors. The `Deriv` output is a first-order derivation tree, e.g. `d.seq_ok D1 D2`, which names the constructor used at each step. M1 uses it only for traces and the mirror check. M4 reifies it into `BigStep` terms. Rejected: a pure `BigStep` relation without fuel, which cannot report "out of fuel" and makes M2's fuel bound meaningless in the kernel. Also rejected: mirroring `frun`, which the kernel cannot replay.
+`lh.run Fuel Table Cmd State Oracle Outcome Deriv` follows `run`'s signature. Its 39 `done` clauses are the `BigStep` constructors. Its propagation clauses (`blocked`, `out_of_fuel`) are `run`'s match arms, and each carries the header of the arm it mirrors. The `Deriv` output is a first-order derivation tree, e.g. `d.seq_ok D1 D2`, which names the constructor used at each step. M1 uses it for traces and the mirror check, and `lh.reify.bigstep` reifies it into `BigStep` terms for M6 and the S3 fallback. Rejected: a pure `BigStep` relation without fuel, which cannot report "out of fuel" and makes M2's fuel bound meaningless in the kernel. Also rejected: mirroring `frun`, which the kernel cannot replay.
 
 - motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
 - motivated_by:: [[constraints#Results stay comparable with Meta's]] {note: "the kernel replays ELPI's runs through run"}
@@ -68,7 +68,7 @@ lh.run N F (seq C1 C2) S H O (d.seq_ok D1 D2) :-
   lh.run N1 F C2 S1 H1 O D2.
 ```
 
-The derivation node `d.seq_ok D1 D2` stands for the Lean term `@LHL.BigStep.seq_ok F c₁ c₂ σ σ' o d₁ d₂`, of type `LHL.BigStep F (.seq c₁ c₂) σ o`. M1 never sends that term to the kernel. M4 reifies it, closing the `evalExpr … = .ok v` premises of leaf constructors by `rfl`. M1 only checks that the constructor sequence recorded in `Deriv` matches the arm `run` takes, through the differential suite.
+The derivation node `d.seq_ok D1 D2` stands for the Lean term `@LHL.BigStep.seq_ok F c₁ c₂ σ σ' o d₁ d₂`, of type `LHL.BigStep F (.seq c₁ c₂) σ o`. `lh.reify.bigstep` builds that term and checks it with `lean.infer`, closing the `evalExpr … = .ok v` premises of leaf constructors by `rfl`. M1 only checks that the constructor sequence recorded in `Deriv` matches the arm `run` takes, through the differential suite.
 
 ## Agent-facing design
 

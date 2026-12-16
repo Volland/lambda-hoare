@@ -61,6 +61,7 @@ An exported region SHALL reference no constant from `LambdaHoare.*` or `Elpi.*`,
 #### Scenario: Certificate extracted from a VCGen reference
 - **WHEN** the extractor reads `refs/textbook/vcgen/arraySum.lean`, which states `arraySum_vc : MainVC program [] spec [arraySum_inv]`
 - **THEN** `certs/textbook/arraySum.lean` defines `arraySum.cert : LHL.Vcgen.Annots` with `main`'s `invs := [arraySum_inv]` and the invariant's body copied verbatim
+- **AND** any cut the reference gives is dropped, since λHoare certificates hold no cut, and counted as `cuts_dropped` in `M5-nollm.json`
 
 #### Scenario: Unsolved task is reported, not hidden
 - **WHEN** `lh_hoare` fails on `heapSort` with the committed certificate
@@ -72,15 +73,26 @@ An exported region SHALL reference no constant from `LambdaHoare.*` or `Elpi.*`,
 - **THEN** the `lhl-check` record behind it has C5 passed and `axioms` within `propext`, `Classical.choice`, `Quot.sound`
 
 ### Requirement: Intermediate assertion inference measure
-For each `lh_hoare` proof in the no-LLM evaluation, λHoare SHALL record in `bench/results/M5-unif.json` the number of `HoareP.seq`, `HoareP.ite` and `HoareP.whileDo` nodes, and how many intermediate assertions (`R` of `seq`, branch preconditions) were solved by unification versus taken from a certificate candidate. A certificate for the `lh` arm SHALL contain no intermediate assertion: only `ProcAnn` fields `spec`, `invs`, `cuts`.
+For each `lh_hoare` proof in the no-LLM evaluation, λHoare SHALL record in `bench/results/M5-unif.json` the number of `HoareP.seq`, `HoareP.ite` and `HoareP.whileDo` nodes, and how many intermediate assertions (`R` of `seq`, branch preconditions) were solved by unification versus taken from a certificate candidate. A certificate for the `lh` arm SHALL contain no intermediate assertion: only `ProcAnn` fields `spec`, `invs` and `arity`, with every cut `none`.
 
 #### Scenario: All seq assertions inferred for factorial
 - **WHEN** `lh_hoare` proves `factorial` with a certificate holding one loop invariant
 - **THEN** `M5-unif.json` records every `seq` node's `R` as `unified` and zero as `candidate`
 
-#### Scenario: Certificate with an intermediate assertion rejected
-- **WHEN** an `lh` certificate for `max3A` supplies an assertion keyed to a `seq` node
-- **THEN** the `lh` check refuses it with an error naming the entry and stating that certificates hold only `spec`, `invs` and `cuts`
+#### Scenario: Certificate with a cut rejected
+- **WHEN** an `lh` certificate for `max3A` gives `main` the field `cuts := [some c]`
+- **THEN** the `lh` check refuses it with an error naming `max3A.cert.main.cuts[0]` and stating that certificates hold only `spec`, `invs` and `arity`
+
+### Requirement: LLM evaluation is gated on a license decision
+`python3 -I bench/run_lhl_tasks.py llm` SHALL refuse to start unless `tg.md/decisions.md` holds a section with status `accepted` that decides whether LHL's license terms permit evaluating a model on LHL tasks. The refusal SHALL name the missing decision and the HANDOVER §11 risk. The `export`, `nollm` and `summary` parts SHALL NOT depend on that decision.
+
+#### Scenario: No decision, no LLM run
+- **WHEN** `bench/run_lhl_tasks.py llm` runs and no accepted license decision exists
+- **THEN** it exits with code 2, starts no attempt, and prints `llm evaluation blocked: no accepted decision on LHL license terms (HANDOVER §11)`
+
+#### Scenario: No-LLM part runs regardless
+- **WHEN** `bench/run_lhl_tasks.py nollm` runs with no license decision recorded
+- **THEN** it runs normally
 
 ### Requirement: Headless Claude Code adapter
 `bench/agent/adapter.py` SHALL run each attempt as `claude -p --output-format json` with one fixed Sonnet model, in a fresh task folder as working directory, with tools limited to reading and writing inside that folder and running `./check`. Every arm SHALL get the same prompt structure (as `runner/lhlrun/prompts.py`: shared rules, arm block, mode with `k = 25`), the same limits (900 s wall, 120 turns) and the workspace `runner/lhlrun` would build.

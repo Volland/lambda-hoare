@@ -54,7 +54,7 @@ Residual goals SHALL be closed by a tactic list fixed per method and inside that
 - **THEN** it reports no constant from `LHL.WP.WPHelpers`
 
 ### Requirement: Proofs stay inside their arm
-`#lh_arm_check <arm> <theorem>` SHALL read `arms/<arm>.json` from the pinned LHL and run LHL's grader check C7 (`grade/LhlCheck.lean:40`) on the theorem, treating every `LambdaHoare.*` constant as the submission's own: every library constant reached lies in the arm's allowed modules, and no own constant references a `proof_forbidden_constants` entry or a name it prefixes. It SHALL print `ok <arm> <theorem>` or each offending pair `(own constant, forbidden or out-of-scope constant)`.
+`#lh_arm_check <arm> <theorem>` SHALL reimplement LHL's grader check C7 (`grade/LhlCheck.lean:40`, whose `lhl-check` is the reference) with the pinned `arms/<arm>.json`, treating `LambdaHoare.*` constants as the submission's own: every library constant reached lies in the arm's modules, and no own constant references a `proof_forbidden_constants` entry or a name it prefixes. It SHALL print `ok <arm> <theorem>` or each offending pair.
 
 #### Scenario: WP proof of arrayMax is in the wp arm
 - **WHEN** `#lh_arm_check wp arrayMax_wp_ok` runs
@@ -63,6 +63,10 @@ Residual goals SHALL be closed by a tactic list fixed per method and inside that
 #### Scenario: Use of Safe is caught
 - **WHEN** a test theorem proves `LHL.WP.ProgramProvable` through `LHL.WP.programProvable_iff_holds` and a `LHL.Safe` lemma
 - **THEN** `#lh_arm_check wp` reports `LHL.WP.WPSoundAndComplete` as out of scope and `LHL.Safe` as forbidden, under `#guard_msgs`
+
+#### Scenario: lhl-check wins over the arm check
+- **WHEN** `lhl-check` (built in M5) and `#lh_arm_check` give different verdicts on an exported theorem
+- **THEN** `lhl-check`'s verdict stands, the constant walk in `#lh_arm_check` is fixed, and the theorem is added to `tests/ArmCheck.lean` as a regression
 
 ### Requirement: Structured proof-layer errors
 Every failure of `lh_wp` or `lh_hoare` SHALL print, in order: the tactic; the rule (`<Ctor> — File.lean:L<n>`) and premise; the position (procedure and LHL marker such as `while1`); the certificate entry (`<cert>.<proc>.invs[k]`, `.spec` or `none`); the goal; the residual tactics tried; and a `docs/` pointer. With `set_option lh.errors.json true` the same fields SHALL be one JSON object.

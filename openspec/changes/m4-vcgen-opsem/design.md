@@ -34,7 +34,7 @@ Rejected: going through `WpD` and `LHL.WP.programProvable_iff_holds` (outside th
 
 ### D-M4-3 Certificate split for VCGen
 
-`A` is the certificate without `main`'s entry; `invs`/`cuts` are `main`'s; `main`'s `spec` is not used, as in `ProgramProvable.of_main` (`LHL/Vcgen/VcgenHelpers.lean:723`). Invariants stay unframed in the certificate because `vcj` frames them; M3 frames them itself (M3's D-M3-3), so one certificate serves all four methods.
+`A` is the certificate without `main`'s entry; `invs` are `main`'s and the cuts are `[]` (λHoare certificates hold no cut, [[decisions#Certificates hold no cuts]]); `main`'s `spec` is not used, as in `ProgramProvable.of_main` (`LHL/Vcgen/VcgenHelpers.lean:723`). Invariants stay unframed in the certificate because `vcj` frames them; M3 frames them itself (M3's D-M3-3), so one certificate serves all four methods.
 
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {weight: primary}
 
@@ -84,6 +84,8 @@ theorem safe_lassign {F : ProcTable} {x : Var} {e : Expr} {σ : State} {v : Int}
 ```
 
 ## Risks / Trade-offs
+
+- **No cuts in `vcj`.** λHoare certificates hold no cut (`lh-certificates#Certificates hold no cuts`), so `vcj` carries the continuation into both branches of every conditional, and VCs can grow with the number of paths. Mitigation: measure VC size per program in `bench/results/M4.json`; a growth problem is reported to the human, not solved by re-admitting cuts.
 
 - **Defeq check of `vcj` too slow in `lean.defeq` or the kernel** → check per procedure, not per program; keep markers (they are `def`s that unfold in one step); S3's numbers and `bench/results/M4.json` decide; fallback: check per `At` region.
 - **Recursion rule over `BigStep` is hard to prove** → follow LHL's own soundness proofs (`LHL/WP/WPSoundAndComplete.lean`) for the induction shape; it is proved once, in `Rules.lean`, for all programs.

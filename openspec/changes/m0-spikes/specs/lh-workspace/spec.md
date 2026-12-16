@@ -14,6 +14,7 @@ The root Lake package `lambda-hoare` SHALL use toolchain `leanprover/lean4:v4.35
 #### Scenario: Revisions are pinned
 - **WHEN** `lake-manifest.json` is read after `lake update`
 - **THEN** the LHL entry's `rev` is `1cd8c69c00f9295cbe2bd82861cafbd2684ea480` and the lean-elpi entry's `inputRev` is `v0.4.6`
+- **AND** the lean-elpi entry's `rev` equals the commit recorded for `v0.4.6` in tg.md/decisions.md, so a moved tag fails the check
 - **AND** no package named `mathlib` appears
 
 #### Scenario: Incompatible toolchains are recorded, not patched

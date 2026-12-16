@@ -27,7 +27,11 @@
 
 - [ ] 4.1 Point R1's `rust/tests/conformance/run.py` at R2's images when present; record which image files were used; `# @tg: implements:: [[openspec:rs-translator#Translation conformance]]`
 
+- [ ] 4.2 Spec conformance: the macro crate also emits a Rust evaluator for each quantifier-free spec; `run.py` compares it with `decide` on the generated `Contract` per input; spec report for quantified specs; `# @tg: implements:: [[openspec:rs-contracts#Generated contracts are checked against the source spec]]`
+
 ## 5. Tests
+
+- [ ] 5.0 `# @tg: verifies:: [[openspec:rs-contracts#Generated contracts are checked against the source spec#A mistranslated comparison is caught]]` (mutated fixture), `# @tg: verifies:: [[openspec:rs-contracts#Generated contracts are checked against the source spec#Quantified spec shown for review]]`
 
 - [ ] 5.1 `rust/crates/cargo-lh/tests/extract.rs`: `// @tg: verifies:: [[openspec:rs-translator#Pinned Charon extraction#Extract the S5 crate]]`, `// @tg: verifies:: [[openspec:rs-translator#Pinned Charon extraction#Wrong Charon version is refused]]`
 - [ ] 5.2 `// @tg: verifies:: [[openspec:rs-translator#Lossless JSON terms#u128 constant survives]]`

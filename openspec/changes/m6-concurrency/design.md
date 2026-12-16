@@ -100,8 +100,8 @@ LHL.Conc.not_cholds_of_post_mkCEntry (gv := fun _ => 0) (contents := fun _ => []
 ```elpi
 % Triple.seq — RG/Rules.lean:L118
 lh.rg Cx P (cseq C1 C2) Q R {{ LHL.Conc.RG.Triple.seq (M := lp:M) lp:D1 lp:D2 }} :-
-  lh.rg Cx P C1 M R D1,
-  lh.rg Cx M C2 Q R D2.
+  lh.rg Cx M C2 Q R D2,     % second premise first: its precondition fixes M (as D-M3-2)
+  lh.rg Cx P C1 M R D1.
 ```
 
 `lh_rg` never unfolds `Triple`, `SafeN` or `StepSafe` (forbidden in `arms/conc-rg.json`): stability (`Stable Rl P`, `RG/Assn.lean:187`) and guarantee (`Guar`, `RG/Triple.lean:86`) goals are closed with `Stable.*` and `Guar.*` lemmas from `LHLConc.RG` and the certificate's hint lemmas.

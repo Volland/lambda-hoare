@@ -53,9 +53,10 @@ an LF signature in ELPI and exported to Lean, a translator in ELPI clauses, and 
 - **ELPI builds proof terms; Lean only checks.** One ELPI clause per rule of `BigStep` (39),
   `WpD` (17), `HoareP` (15) emits that constructor. Evaluation facts are closed by `rfl`; residual
   arithmetic goes to `omega`/`simp`.
-- **Certificates are data.** Loop invariants, cuts and contracts are LHL's own `Annots`, written in
-  Lean. The `lh` agent in our experiment writes exactly what Meta's VCGen agent writes; only who
-  proves the verification conditions differs. That isolates the claim.
+- **Certificates are data.** Loop invariants and contracts are LHL's own `Annots`, written in
+  Lean, with no cuts (a cut is a join assertion, which λHoare infers; decided 2026-12-16). The `lh`
+  agent in our experiment writes what Meta's VCGen agent writes minus cuts; only who proves the
+  verification conditions differs. That isolates the claim.
 - **For Rust, the LF layer earns its place through certified derivations.** LLBC itself is mostly
   first-order (no `let`, closures become structs, `match` arms do not bind; locals and loans are
   numbered), so binders matter mainly for symbolic values in proofs (R3). What LF adds is a
@@ -166,7 +167,7 @@ Never use `lhoare` or `LHL*` in public names.
 
 ```
              ┌──────────────────────────── untrusted ────────────────────────────┐
- certificate │ LHL Annots (invariants, cuts, contracts) ← human / LLM            │
+ certificate │ LHL Annots (invariants, contracts; no cuts) ← human / LLM         │
              │ + λHoare candidate lists (tried by backtracking)                   │
  program     │ reflect: Lean `LHL.Program` term ─► ELPI AST                       │
              │ execution layer (first-order):  lh.eval, lh.bigstep, lh.search    │

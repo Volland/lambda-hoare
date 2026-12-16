@@ -70,12 +70,15 @@ Edge: `motivated_by:: [[constraints#Rust semantics is the exported signature]]`.
 
 **Choice:** a fault `f_stuck` is the outcome of:
 
-- reading `v_bot` or reading through a `v_mloan`;
+- reading `v_bot`, or accessing a `v_mloan` whose loan no live borrow carries (a loan that can be ended is ended first, by `end_loan`);
 - writing through an ended borrow;
 - a projection whose shape does not fit the value;
-- a call to an unknown function.
+- a call to an unknown function;
+- a `Break n` or `Continue n` deeper than the enclosing loops.
 
 The fault has explicit rules, written as complements over value shapes and backed by totality theorems for the `read_place`, `write_place`, `eval_operand` and `eval_rvalue` families (`#total` where its coverage checker accepts the family, a hand proof in `Totality.lean` where a bridged arithmetic premise hides the case split).
+
+Totality of the expression families does not cover `exec` itself, whose loops make it partial. `exec_deterministic` and a fuel-indexed `exec?` proved sound, and total on loop-free code, close that gap (review finding M-3).
 
 **Rejected:** leaving such states with no derivation, as LHL does for `assume false`. `Safe := ∀ o, Exec … o → …` would then hold vacuously for any image that a translator bug makes stuck.
 
@@ -87,8 +90,10 @@ The fault has explicit rules, written as complements over value shapes and backe
 
 - The state is `st Frames NextLoan Trace`.
 - A call to a function the table marks `opaque` consumes the head event `ev F Args Ret Outs` of `Trace`. That event gives the return value (or `r_panic`) and the new values behind each `&mut` argument.
-- A mismatched head is `f_stuck`.
+- An empty trace, or a head that names another function or other arguments, gives the outcome `o_env` (rule `call_opaque_env`): the environment did not answer this call. `Safe` admits `o_env`.
 - Theorems quantify over every trace whose events satisfy the assumed contracts (R4): `∀ tr, TraceOk contracts tr → Safe …`.
+
+Why `o_env` and not `f_stuck` (review finding C-1): `TraceOk` constrains only events of contracted functions, so it admits traces whose head names another function. If such a head were `f_stuck`, every `FnHolds` for a function with an opaque call would be false. Non-vacuity is kept because the quantified traces always include one that answers each call; for a call outside the contract's `pre`, or to a function with no contract, that answer may be `r_panic`, which breaks `Safe`.
 
 **Rejected:**
 
@@ -107,8 +112,8 @@ A short list of core functions whose meaning is structural are not opaque. These
 **Choice:** `rust/LambdaHoareRust/Statement.lean` (target: 120 lines or fewer, reviewed) defines:
 
 - `Contract` (`pre : List Val → Prop`, and `post : List Val → Val → List Val → Prop` over arguments, result and final values behind `&mut` arguments);
-- `Safe F s st Q := ∀ o, Exec F s st o → ∃ st', o = .o_ok st' ∧ Q st'`;
-- `EntryState`, `ExtContract`, `TraceOk ext tr` and `FnHolds ext prog f spec` (for every trace with `TraceOk ext`, every entry the precondition admits is `Safe`). The table `ext` of assumed contracts therefore appears in every statement.
+- `Safe F s st (Q : Outcome → Prop) := ∀ o, Exec F s st o → o = .o_env ∨ (Q o ∧ ∀ f, o ≠ .o_fault f)`, one form over outcomes, so returns (`o_ret`), loop exits and normal completion are all judged by `Q`;
+- `EntryState`, `ExtContract`, `TraceOk ext tr` and `FnHolds ext prog f spec` (for every trace with `TraceOk ext`, every entry the precondition admits is `Safe` for the `Q` that relates `o_ret` to `spec.post`). The table `ext` of assumed contracts therefore appears in every statement.
 
 **Rejected:** generating them from LF. `Safe` quantifies over all outcomes and is not an inductive judgment, so `lf_export` cannot produce it.
 
@@ -156,7 +161,7 @@ v_adt : nat -> vals -> val.  v_array : vals -> val.  v_box : val -> val.
 v_mloan : nat -> val.  v_sloan : nats -> val -> val.  v_mborrow : nat -> val -> val.  v_sborrow : nat -> val.
 st : type.  st_mk : frames -> nat -> trace -> st.
 outcome : type.  o_ok : st -> outcome.  o_ret : st -> outcome.  o_break : nat -> st -> outcome.
-o_continue : nat -> st -> outcome.  o_fault : fault -> outcome.
+o_continue : nat -> st -> outcome.  o_fault : fault -> outcome.  o_env : outcome.
 exec : fntable -> stmt -> st -> outcome -> type.
 #mode exec +F +S +St -O.
 vals_len : vals -> nat -> type.  vals_nth : vals -> nat -> val -> type.   % spec vocabulary used by R2's contracts

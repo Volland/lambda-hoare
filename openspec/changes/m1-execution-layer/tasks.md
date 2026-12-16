@@ -29,6 +29,8 @@
 - [ ] 5.2 `tests/Differential.lean`: 12 example programs × at least three input sets; 1000 random expressions against `LHL.evalExpr`; the generated programs against `LHL.Interp.run`; prints `differential: N/N agree`
 - [ ] 5.3 `tests/Run.lean`: `#lh_run` golden tests for `arrayMaxBuggy`, `arrayMax` (padding), out of fuel, `noValProg`, `searchProg`, `vacuousProg`, `svBug` with oracles `[50]` and `[]`
 - [ ] 5.4 Regression section in `tests/Differential.lean` for every disagreement found while building (reference wins; clause fixed after the test lands)
+- [ ] 5.4a `elpi/lh_reify.elpi`: `lh.reify.bigstep`, one clause per `Deriv` node, `rfl` for evaluation premises; `% @tg: implements:: [[openspec:lh-exec#Mirror derivations reify to BigStep terms]]`; tests `tests/Reify.lean` with `-- @tg: verifies::` on `#svBug's run reifies` and `#The kernel wins over a wrong derivation`
+- [ ] 5.4b Solution-count check in `tests/Differential.lean`; `-- @tg: implements:: [[openspec:lh-exec#Oracle-mode runs are deterministic]]`; `-- @tg: verifies::` on `#Faulting guard has one outcome` and `#Differential suite checks solution counts`
 - [ ] 5.5 `tests/Axioms.lean`: M1 adds no theorem; add a `#guard_msgs` check that `LambdaHoare.Run` and `LambdaHoare.Reflect` declare no `axiom`
 
 ## 6. Annotations

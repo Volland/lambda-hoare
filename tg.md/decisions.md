@@ -371,6 +371,55 @@ LHL's `Annots` in Lean, plus a λHoare candidate-list extension.
 
 </option>
 
+## Certificates hold no cuts
+
+Every λHoare tactic refuses a certificate whose `cuts` holds a `some` entry; `lh_vcgen` passes `[]` as LHL's cuts. Rust certificates (`FnAnn`) have no `cuts` field.
+
+- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {note: "amends it: the cuts field stays empty"}
+- motivated_by:: [[glossary#Intermediate assertion]] {weight: primary, note: "a cut is a join assertion, which λHoare infers"}
+- motivated_by:: [[decisions#P1 evaluates both without and with an LLM]] {note: "the measure intermediate_in_cert: 0 must be meaningful"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Answers review finding M-5 (`openspec/reviews/2026-12-16-all.md`). M6's rely-guarantee certificates are λHoare's own type and are not covered; their sequence cut stays open.
+
+<option id="refuse" outcome="chosen">
+
+Refuse `some` cuts in every λHoare certificate, so the paper's claim that certificates hold no intermediate assertion is checked by construction.
+
+</option>
+
+<option id="use" outcome="rejected">
+
+Read cuts as join assertions. That contradicts the proof-layer rule that intermediate assertions are never read from a certificate and weakens the P1 measure.
+
+</option>
+
+<option id="ignore" outcome="rejected">
+
+Accept and ignore cuts: a certificate would then carry content that silently has no effect.
+
+</option>
+
+## Unanswered opaque calls are environment outcomes
+
+An opaque call whose trace head does not answer it (empty, or naming another function or arguments) ends in `o_env`, which `Safe` admits; it is not `f_stuck`.
+
+- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]] {note: "amends it: one new outcome and rule"}
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]] {weight: primary, note: "otherwise FnHolds is false for every function that calls std"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Answers review finding C-1 (`openspec/reviews/2026-12-16-all.md`); trusted change to the planned `lh_rs_sig.elpi` and `Statement.lean`, in `openspec/changes/r1-llbc-semantics/`. Non-vacuity is kept: the quantified traces always include one that answers each call, and an answer outside the contract may be a panic.
+
+<option id="env" outcome="chosen">
+
+A distinct outcome `o_env` for an unanswered call, admitted by `Safe`, with `push2_holds` and `¬ FnHolds [] push2` as regression theorems.
+
+</option>
+
+<option id="stuck" outcome="rejected">
+
+`f_stuck` on a mismatched head (the R1 draft): `TraceOk` admits traces whose head names another function, so `FnHolds` would be false for every function with an opaque call.
+
+</option>
+
 ## Refutation search with harvested constants
 
 `lh_refute` enumerates initial values and havoc choices from a small range plus constants taken from the program and spec and BitVec width boundaries, smallest first, with fuel raised step by step.

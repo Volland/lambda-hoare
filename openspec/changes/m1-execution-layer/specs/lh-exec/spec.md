@@ -112,6 +112,28 @@ The ELPI execution layer of λHoare: a first-order mirror of LHL's syntax, of `e
 - **WHEN** a header names `Core.lean:L560` for `BigStep.while_true_ok`, whose constructor starts at line 560, and LHL's pin later moves it
 - **THEN** the script reports `mislined: BigStep.while_true_ok header L560, source L<new>` and exits 1
 
+### Requirement: Oracle-mode runs are deterministic
+In oracle mode, `lh.run` SHALL have exactly one solution for every program, entry state, oracle and fuel, as `LHL.Interp.run` is a function. `tests/Differential.lean` SHALL check with `std.findall` that every program and input it runs has exactly one solution.
+
+#### Scenario: Faulting guard has one outcome
+- **WHEN** a program whose loop guard reads `A "a" 5` with `a = []` runs in oracle mode at fuel 10
+- **THEN** `std.findall` over `lh.run` gives exactly one solution, equal to the outcome of `LHL.Interp.run`
+
+#### Scenario: Differential suite checks solution counts
+- **WHEN** `lake test` runs `tests/Differential.lean`
+- **THEN** it prints `deterministic: N/N` next to the agreement count, and fails naming the program and input of any count other than 1
+
+### Requirement: Mirror derivations reify to BigStep terms
+`lh.reify.bigstep` SHALL turn the `Deriv` of an oracle-mode run that ends in `done` into a Lean term of type `LHL.BigStep F c σ o`, closing every evaluation premise by `rfl`, and check it with `lean.infer`. The kernel SHALL accept it. M6's atomic blocks and the S3 fallback use this producer.
+
+#### Scenario: svBug's run reifies
+- **WHEN** `LHL.Examples.svBug` runs with oracle `[99]` at fuel 10 and its `Deriv` is reified
+- **THEN** the kernel accepts the `LHL.BigStep` term for svBug's body from its entry state, ending in the assertion fault, and `#print axioms` on the enclosing example lists at most `propext`, `Classical.choice` and `Quot.sound`
+
+#### Scenario: The kernel wins over a wrong derivation
+- **WHEN** a wrong clause, loaded only in this test, records `d.ite_true` where `run` takes the false branch
+- **THEN** `lean.infer` rejects the reified term, the error names the constructor and the program, and the case is added to `tests/Differential.lean` as a regression
+
 ### Requirement: Differential agreement with LHL Interp
 `tests/Differential.lean` SHALL compare the ELPI mirror with `LHL.Interp.run` on the same entry state, oracle and fuel, for the 12 programs of `LHL/Examples/Programs.lean` and about 200 programs that `scripts/gen-random-programs.py` generates with a fixed seed and `LHL.checkProgram` accepts. It compares outcome kind, fault kind, returned value, unused oracle and final values of all declared names. Agreement SHALL be 100%, and every past disagreement SHALL stay as a regression test.
 

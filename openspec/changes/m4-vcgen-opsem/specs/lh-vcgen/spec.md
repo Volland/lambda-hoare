@@ -5,7 +5,7 @@ The `lh_vcgen` tactic: proofs of LHL's VCGen task statement `LHL.Vcgen.ProgramPr
 ## ADDED Requirements
 
 ### Requirement: lh_vcgen proves LHL.Vcgen.ProgramProvable
-`theorem x_ok : LHL.Vcgen.ProgramProvable S P := by lh_vcgen cert:=x.cert` SHALL close the goal with `LHL.Vcgen.ProgramProvable.intro A invs cuts procs main`, where `A` is the certificate without `main`'s entry, `invs` and `cuts` are `main`'s, and `procs : ProcsVC P A`, `main : MainVC P A S invs cuts` are built in ELPI. Statements SHALL mention only `LHL.*` and the program and spec under test.
+`theorem x_ok : LHL.Vcgen.ProgramProvable S P := by lh_vcgen cert:=x.cert` SHALL close the goal with `LHL.Vcgen.ProgramProvable.intro A invs cuts procs main`, where `A` is the certificate without `main`'s entry, `invs` are `main`'s, the cuts are `[]` (λHoare certificates hold no cut, see `lh-certificates`), and `procs : ProcsVC P A`, `main : MainVC P A S invs cuts` are built in ELPI. Statements SHALL mention only `LHL.*` and the program and spec under test.
 
 #### Scenario: The four programs in VCGen
 - **WHEN** `lh_vcgen` proves `LHL.Vcgen.ProgramProvable` for `arrayMax`/`arrayMaxSpec`, `factProg`/`factMainSpec`, `clampProg`/`clampMainSpec` and `searchProg`/`searchSpec`

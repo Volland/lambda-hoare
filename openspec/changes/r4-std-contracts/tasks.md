@@ -39,7 +39,7 @@
 ## 6. Tests
 
 - [ ] 6.1 `rust/tests/Std/Contracts.lean`: `-- @tg: verifies:: [[openspec:rs-std-contracts#Assumed contract library#Vec::push contract]]`, `-- @tg: verifies:: [[openspec:rs-std-contracts#Assumed contract library#Option::unwrap contract]]`
-- [ ] 6.2 `-- @tg: verifies:: [[openspec:rs-std-contracts#Contracts are hypotheses, never axioms#Axiom audit of a case-study theorem]]` (plus a CI `grep` step)
+- [ ] 6.2 `-- @tg: verifies:: [[openspec:rs-std-contracts#Contracts are hypotheses, never axioms#Axiom audit of a case-study theorem]]` (plus `rust/tests/NoAxioms.lean`, an environment walk for `axiom` declarations)
 - [ ] 6.3 `-- @tg: verifies:: [[openspec:rs-std-contracts#Contracts are satisfiable#push is satisfiable]]`, `-- @tg: verifies:: [[openspec:rs-std-contracts#Contracts are satisfiable#Unsatisfiable contract is rejected]]` (`#guard_msgs` on the builder error)
 - [ ] 6.4 `-- @tg: verifies:: [[openspec:rs-std-contracts#Path mapping#Missing contract is reported]]`
 - [ ] 6.5 `// @tg: verifies:: [[openspec:rs-std-contracts#Conformance against real std#Vec::pop events pass]]`, `// @tg: verifies:: [[openspec:rs-std-contracts#Conformance against real std#Real std wins over a wrong contract]]` (draft-contract fixture)

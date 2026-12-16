@@ -19,7 +19,7 @@ Counterexample search for LHL programs and the `lh_refute` tactic. ELPI enumerat
 - **THEN** the constants `0` and `1` from the unfolded `pre` are included, and `lh_refute (trace := true)` lists them as harvested from the spec
 
 ### Requirement: Minimal-first candidate order and fuel deepening
-Candidates SHALL be enumerated in increasing total absolute value of all chosen integers (global inputs, array lengths and elements, havoc choices), so the first counterexample is a minimal one. Each candidate SHALL run at a fuel that deepens up to 10,000, under a 10-second wall-clock limit per goal. Both limits SHALL be configurable as `lh_refute (fuel := N) (timeout := S)`. The emitted `n` SHALL be the smallest fuel that completed the run.
+Candidates SHALL be enumerated by increasing total absolute value of global inputs, array elements and havoc choices (array lengths are not counted; the shorter wins a tie), so the first counterexample is minimal. Each SHALL run at fuel `100`, `1000`, `10000`, each capped at the configured fuel, within 10 s per goal, both set by `lh_refute (fuel := N) (timeout := S)`. The emitted `n` SHALL be the first level at which the run completes.
 
 #### Scenario: svBug's minimal havoc choice
 - **WHEN** `lh_refute` runs on `¬ LHL.Holds LHL.Examples.safetySpec LHL.Examples.svBug`
@@ -28,7 +28,7 @@ Candidates SHALL be enumerated in increasing total absolute value of all chosen 
 
 #### Scenario: arrayMaxBuggy's minimal entry
 - **WHEN** `lh_refute` runs on `¬ LHL.Holds LHL.Examples.arrayMaxSpec LHL.Examples.arrayMaxBuggy`
-- **THEN** the counterexample is `n = 1`, `a = [-1]` (total absolute value 2), the same entry as Meta's `maxBadEntry` (`LHL/Examples/WP.lean:371`), and the emitted fuel is the smallest one that completes the run
+- **THEN** the counterexample is `n = 1`, `a = [-1]` (total absolute value 2), the same entry as Meta's `maxBadEntry` (`LHL/Examples/WP.lean:371`), and the emitted fuel is the first schedule level that completes the run
 
 #### Scenario: Limits are configurable
 - **WHEN** `lh_refute (fuel := 3) (timeout := 1)` runs on `¬ LHL.Holds LHL.Examples.arrayMaxSpec LHL.Examples.arrayMaxBuggy`, where every run with `n ≥ 1` needs more than fuel 3
@@ -74,7 +74,7 @@ For a counterexample that ends in a normal exit, `lh_refute` SHALL build `bad` a
 - **AND** `lh_refute using (tac)` with a tactic that closes that goal completes the refutation
 
 ### Requirement: Refutations stay in every arm's scope
-The value of every theorem `lh_refute` produces SHALL mention only constants that are declared in `Init`, `LHL.Core`, `LHL.Notation`, `LHL.Interp.Sound` or the module that defines the program and spec. This is the import closure that `arms/*.json` scopes share for refutations. In particular it SHALL NOT use `LHL.Interp.mkEntry`, `LHL.Interp.not_holds_of_runMain`, `LHL.Interp.Fast`, any `LambdaHoare.*` constant or `native_decide`.
+The value of every theorem `lh_refute` produces SHALL mention only constants in the import closure of `Init`, `LHL.Core`, `LHL.Notation`, `LHL.Interp.Sound` and the module that defines the program and spec, computed as `lhl-check` computes it. That closure is shared by the `arms/*.json` scopes for refutations. In particular it SHALL NOT use `LHL.Interp.mkEntry`, `LHL.Interp.not_holds_of_runMain`, `LHL.Interp.Fast`, any `LambdaHoare.*` constant or `native_decide`.
 
 #### Scenario: Constants of a refutation are audited
 - **WHEN** `tests/Refute.lean` collects the constants of `arrayMaxBuggy_not_ok`'s value (`Lean.Expr.getUsedConstants`, transitively through auxiliary lemmas the tactic created)

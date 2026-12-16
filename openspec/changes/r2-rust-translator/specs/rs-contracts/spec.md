@@ -45,6 +45,18 @@ Spec expressions SHALL be Rust expressions over the function's parameters, integ
 - **WHEN** `fn incr(x: &mut u32)` carries `#[lh::requires(*x < 100)]` and `#[lh::ensures(*x == old(*x) + 1)]`
 - **THEN** `incr.spec.post` relates the exit view `v_int .u32 b` to the entry view `v_int .u32 a` by `b = a + 1`
 
+### Requirement: Generated contracts are checked against the source spec
+For every translated function, conformance SHALL evaluate each quantifier-free `lh::requires` and `lh::ensures` expression as Rust on the recorded entry and exit views of every conformance input, and compare each result with `decide` on the generated `<f>.spec.pre` or `.post` for the same views. The Rust evaluation SHALL win on disagreement. Quantified and `_lean` specs SHALL be printed next to their source text in the generated report, for human review.
+
+#### Scenario: A mistranslated comparison is caught
+- **WHEN** a mutated `lh_rs_spec.elpi` maps `<=` to `<` and conformance runs `max_index` on `xs = [1, 1]`
+- **THEN** conformance fails, printing the input, `rust ensures: true` and `lean post: false`
+- **AND** the fix changes `lh_rs_spec.elpi`, and the input is kept under `rust/tests/conformance/regressions/`
+
+#### Scenario: Quantified spec shown for review
+- **WHEN** the report for `max_index` is generated
+- **THEN** it lists the source text `forall(|j: usize| j < xs.len() ==> xs[j] <= xs[result])` beside the generated Lean `post`
+
 ### Requirement: Lean escape hatch
 `#[lh::requires_lean("…")]` and `#[lh::ensures_lean("…")]` SHALL be copied verbatim into the contract, as a Lean term in which each parameter name (and `result`) is bound to its view as a `LambdaHoare.Rust.Llbc.Val`. The text SHALL be elaborated by Lean and never parsed or interpreted by ELPI. An elaboration error SHALL be reported with the attribute's span.
 

@@ -25,9 +25,9 @@ The domain, the order by total absolute value, fuel deepening to 10,000, the 10-
 
 ### Amendment to D6: four points the decision leaves open (proposed)
 
-(1) **Ties.** Candidates with equal total absolute value are ordered by global scalars, then arrays, then havoc choices, each in declaration order, comparing `0 < 1 < -1 < 2 < -2 …`. Output is then deterministic.
+(1) **Weight and ties.** Array lengths are not part of the total absolute value. Candidates with equal total are ordered by total array length (shorter first), then by global scalars, then arrays, then havoc choices, each in declaration order, comparing `0 < 1 < -1 < 2 < -2 …`. Output is then deterministic.
 (2) **Sizes fixed by the program.** "Array lengths `0..4`" applies where a length is free: a global input that a size expression reads takes only values whose size lands in `0..4`, and values below 0 give length 0 as `IsEntryState` says. A size the program fixes (e.g. a literal `8` in an SVD task) is kept, and its elements range over the domain.
-(3) **Fuel** is `run`'s fuel argument `n`. That is the derivation height, not a step count. Per candidate it deepens `100 → 1,000 → 10,000`, stopping at the first level where the run completes. The emitted `n` is that level.
+(3) **Fuel** is `run`'s fuel argument `n`. That is the derivation height, not a step count. Per candidate it deepens `100 → 1,000 → 10,000`, stopping at the first level where the run completes; a configured `fuel := N` caps every level at `N`. The emitted `n` is that level, as the spec says.
 (4) **Spec constants** are the integer literals of `pre` and `post` after unfolding with `lean.whnf` and the spec's own definitions. Literals behind opaque definitions are not harvested.
 
 Rejected for (2): extending lengths to the fixed size's neighbours, which would blow up SVD candidates for no evidence of benefit.

@@ -21,7 +21,7 @@ Assumed contracts SHALL enter theorems only through the `ext` argument of `Lambd
 #### Scenario: Axiom audit of a case-study theorem
 - **WHEN** `rust/tests/Axioms.lean` runs `#print axioms` under `#guard_msgs` on `push2_holds` (`fn push2(v: &mut Vec<u32>) { v.push(2); }`, `ext = [Std.Vec.push]`)
 - **THEN** the output lists at most `propext`, `Classical.choice` and `Quot.sound`
-- **AND** `grep -rn "^axiom" rust/` finds nothing
+- **AND** an environment walk over every module under `rust/` (`rust/tests/NoAxioms.lean`) finds no `axiom` declaration outside Lean core, including `private` and indented ones
 
 ### Requirement: Contracts are satisfiable
 Every contract `c` SHALL have a theorem `c_sat : ∀ a, c.pre a → ∃ r o, c.post a r o`, so that no call allowed by `pre` is left with no allowed outcome. A contract without `_sat` SHALL not be usable in `ext`.
@@ -32,7 +32,7 @@ Every contract `c` SHALL have a theorem `c_sat : ∀ a, c.pre a → ∃ r o, c.p
 
 #### Scenario: Unsatisfiable contract is rejected
 - **WHEN** a draft contract `Vec.pop_bad` has `post := fun _ _ _ => False`
-- **THEN** no `Vec.pop_bad_sat` can be proved, and the `ext` builder refuses it with `contract Vec.pop_bad has no _sat theorem`
+- **THEN** the `ext` builder, given `Vec.pop_bad` with no `Vec.pop_bad_sat` declaration, refuses it at elaboration with `contract Vec.pop_bad has no _sat theorem`, under `#guard_msgs`
 
 ### Requirement: Path mapping
 `rust/elpi/lh_rs_std.elpi` SHALL map each Charon item path of an opaque `std` function to its contract, one clause per contract headed by the Rust path. An opaque call with no mapping SHALL stop the proof with an error naming the path, the caller and the span.

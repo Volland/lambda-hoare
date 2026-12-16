@@ -62,7 +62,6 @@ abbrev RsInv := Llbc.St → Llbc.St → Prop
 structure FnAnn where
   spec : Contract
   invs : List RsInv := []
-  cuts : List (Option RsInv) := []
 abbrev RsAnnots := List (Nat × FnAnn)
 ```
 

@@ -102,3 +102,12 @@ A reviewed library of assumed contracts for the std API, conformance-tested agai
 - cites:: [[decisions#Rust scope is real crates]] {intent: usesConclusionsFrom}
 
 OpenSpec change `openspec/changes/r4-std-contracts/`, Track B. Status: proposed.
+
+## Spec rigor review
+
+Fixes from the 2026-12-16 architecture review (`openspec/reviews/2026-12-16-all.md`), folded into the owning changes M0–M6 and R1–R4 rather than kept as a change of their own.
+
+- cites:: [[decisions#Unanswered opaque calls are environment outcomes]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Certificates hold no cuts]] {intent: usesConclusionsFrom}
+
+The review report and its re-run hold the findings and their status. Status: applied to the proposed changes, 2026-12-16.

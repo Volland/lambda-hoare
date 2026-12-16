@@ -12,7 +12,7 @@ Proving Rust functions correct: a WP judgment over the exported LLBC semantics, 
 - **THEN** every statement form has a `Wp` rule (`assign`, `assert_ok`, `switch_hit`, `switch_fallback`, `loop`, `break`, `continue`, `call`, `opaque`, `ret`, `drop`, `storage`, `nop`), or a listed reason why it has none (`panic`, `undefined`: no rule, since they fault)
 
 ### Requirement: Soundness against the export
-The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → Wp F Γ s Q st → LambdaHoare.Rust.Safe F s st Q`, its block form, and `fnProvable_holds : FnProvable ext prog f spec → LambdaHoare.Rust.FnHolds ext prog f spec`, by induction on `Llbc.Exec`, with no `sorry` and only the standard axioms.
+The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → Wp F Γ s Q st → LambdaHoare.Rust.Safe F s st Q`, with the same `Q : Llbc.Outcome → Prop` on both sides (R1's single form of `Safe`), its block form, and `fnProvable_holds : FnProvable ext prog f spec → LambdaHoare.Rust.FnHolds ext prog f spec`, by induction on `Llbc.Exec`, with no `sorry` and only the standard axioms.
 
 #### Scenario: Soundness is axiom-clean
 - **WHEN** `rust/tests/Axioms.lean` runs `#print axioms LambdaHoare.Rust.Proof.fnProvable_holds` under `#guard_msgs`
@@ -30,7 +30,7 @@ The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → Wp F �
 - **THEN** it lists at most `propext`, `Classical.choice` and `Quot.sound`
 
 ### Requirement: Rust certificates
-`rust/LambdaHoareRust/Cert.lean` SHALL define `RsInv := Llbc.St → Llbc.St → Prop`, `FnAnn` (`spec`, `invs`, `cuts`), `RsAnnots := List (Nat × FnAnn)` and `RsCandidates`, mirroring `LHL.Vcgen.ProcAnn` and `Annots`. Loops and switches SHALL be numbered in pre-order per function. Certificates SHALL be Lean files under `rust/certs/` and SHALL contain no intermediate assertion.
+`rust/LambdaHoareRust/Cert.lean` SHALL define `RsInv := Llbc.St → Llbc.St → Prop`, `FnAnn` (`spec`, `invs`; no cuts, as in Track A's `lh-certificates`), `RsAnnots := List (Nat × FnAnn)` and `RsCandidates`, mirroring `LHL.Vcgen.ProcAnn` and `Annots`. Loops and switches SHALL be numbered in pre-order per function. Certificates SHALL be Lean files under `rust/certs/` and SHALL contain no intermediate assertion.
 
 #### Scenario: Certificate of sum_slice has one invariant
 - **WHEN** `rust/certs/sum_slice.lean` is read for `fn sum_slice(xs: &[u32]) -> u32` (a `while i < xs.len()` loop accumulating `s += xs[i]`), with `#[lh::requires(forall(|j: usize| j < xs.len() ==> xs[j] < 1000))]` and `#[lh::requires(xs.len() < 1000)]`
@@ -41,7 +41,7 @@ The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → Wp F �
 
 #### Scenario: No intermediate assertion in any certificate
 - **WHEN** `get`, `get_or_zero`, `incr`, `mid`, `sum_slice` and `max_index` are proved
-- **THEN** their certificates hold only `spec`, loop invariants and cuts, and the report counts every `M` inferred by unification
+- **THEN** their certificates hold only `spec` and loop invariants, and the report counts every `M` inferred by unification
 
 #### Scenario: Clause coverage
 - **WHEN** a `Wp` constructor has no clause in `lh_rs_proof.elpi`
@@ -51,7 +51,7 @@ The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → Wp F �
 `lh_rs_wp cert := c` SHALL prove goals of the form `LambdaHoare.Rust.FnHolds ext prog f spec`, where `ext` is the table of assumed contracts. On failure it SHALL report the `Wp` rule, the open goal, the certificate entry involved and a doc anchor under `rust/docs/proof.md`. It SHALL never leave `sorry` or claim the function is incorrect.
 
 #### Scenario: incr is proved
-- **WHEN** `theorem incr_holds : LambdaHoare.Rust.FnHolds incr.image incr.id incr.spec := by lh_rs_wp cert := incr.cert` is checked, with `#[lh::requires(*x < 100)]` and `#[lh::ensures(*x == old(*x) + 1)]`
+- **WHEN** `theorem incr_holds : LambdaHoare.Rust.FnHolds [] incr.image incr.id incr.spec := by lh_rs_wp cert := incr.cert` is checked, with `#[lh::requires(*x < 100)]` and `#[lh::ensures(*x == old(*x) + 1)]`
 - **THEN** the theorem is accepted
 - **AND** `#print axioms incr_holds` lists at most `propext`, `Classical.choice` and `Quot.sound`
 
