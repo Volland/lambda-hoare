@@ -53,6 +53,7 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 - `lhoare.lean4knowledge.com` is proxied by Cloudflare; the Datenschutzerklärung names Cloudflare as processor (CDN, Network Error Logging, DPF transfer) in a new § 3.
 - `site/papers.html`: titles and status of P1 and P2 (in preparation, no abstracts or PDFs before publication) and LHL's report; linked from the navigation.
 - Site brought up to M4: status table (M1–M4 results, the SVD-100 "not refuted" count); the agent comparison corrected (LHL's Hoare/WP assertions are already metavariables; the gain is that no agent drives the derivation); `chain n` numbers as measured in M3; Rust peeks use `#[lh_spec::requires]`/`ensures` and the `cfg(lh_verify)` tool-attribute route (decision "Contracts reach Charon as registered tool attributes").
+- P1 preprint linked: `site/papers.html` gives the Zenodo record, version DOI 10.5281/zenodo.25303799, concept DOI 10.5281/zenodo.25303798 and BibTeX; landing page and mini-book sources cite it.
 - System fonts only and no third-party requests, so the Datenschutzerklärung's "no cookies, no external content" holds.
 
 
