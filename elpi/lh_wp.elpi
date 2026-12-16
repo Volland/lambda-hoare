@@ -1,0 +1,227 @@
+% λHoare WP proof layer: one clause per constructor of LHL's `WpD` (WP/WP.lean:L83).
+%
+% `lh.wp C Post S K Obls Pf`: `Pf` (Lean source, `lx`) proves `WpD F Γ C Q S`, where `Q` is the
+% exit postcondition `Post` stands for, provided the obligations `Obls` are proved (their proof
+% slots are logic variables inside `Pf`).  `K` is the pre-order index of `C`'s first loop.
+% Obligations travel up to the nearest binder that can discharge them: a `seq`'s intermediate
+% assertion `M` (filled from its hypothesis), or the body's entry and the loop premises (filled
+% with residual goals `?_`, closed in Lean by `wp_eval_omega | omega | simp_all`).
+%
+% @tg: implements:: [[openspec:lh-wp#lh_wp proves LHL.WP.ProgramProvable]]
+% @tg: implements:: [[openspec:lh-proof-layer#Proof rule clauses mirror WpD and HoareP]] {confidence: partial}
+% @tg: implements:: [[openspec:lh-proof-layer#ELPI builds the proof term]]
+
+% What `c` owes on its exits: `post.q Q` the Lean postcondition `Q`; `post.inv I Q` is
+% `onOk I Q` with `I` an invariant (one obligation); `post.seq M Q` is `onOk M Q` with `M` the
+% shape of a `seq`'s second command's obligations (asked again at each fall-through).
+kind post type.
+type post.q lx -> post.
+type post.inv (lx -> lx) -> post -> post.
+type post.seq (lx -> list sh) -> post -> post.
+
+pred lh.post.ok i:post, i:lx, o:list ob, o:lx.
+lh.post.ok (post.q Q) S [ob.at (lx.ap [Q, X]) P] P :- lh.x.ok S X.
+lh.post.ok (post.inv I _) S [ob.at (I S) P] P.
+lh.post.ok (post.seq M _) S Os P :- lh.inst (M S) Os P.
+
+pred lh.post.ret i:post, i:lx, o:list ob, o:lx.
+lh.post.ret (post.q Q) X [ob.at (lx.ap [Q, X]) P] P.
+lh.post.ret (post.inv _ Q) X Os P :- lh.post.ret Q X Os P.
+lh.post.ret (post.seq _ Q) X Os P :- lh.post.ret Q X Os P.
+
+% An evaluation fact: by `rfl`, or an obligation.
+pred lh.wp.fact i:lh.how, i:lx, o:list ob, o:lx.
+lh.wp.fact how.rfl _ [] (lx.t "rfl").
+lh.wp.fact how.obl F [ob.at F P] P.
+
+pred lh.wp i:lh.cmd, i:post, i:lx, i:int, o:list ob, o:lx.
+
+% @tg: implements:: [[openspec:lh-proof-layer#Intermediate assertions by higher-order unification]]
+% @tg: implements:: [[openspec:lh-wp#WP sequence assertion by unification]]
+% WpD.seq — WP/WP.lean:L127
+lh.wp (c.seq C1 C2) Post S K Obls Pf :- !,
+  K2 is K + {lh.nloops C1},
+  (pi t\ pi hm\ lh.wp C2 Post t K2 (O2 t hm) (P2 t hm), lh.fill (O2 t hm) hm,
+                lh.shape (O2 t hm) (M t)),
+  lh.wp C1 (post.seq M Post) S K Obls P1,
+  (pi t\ lh.conj (M t) (MF t)),
+  Pf = lx.ap [lx.t "LHL.WP.WpD.seq", lx.lam "τ" MF, P1, lx.lam "τ" (t\ lx.lam "hm" (P2 t))].
+
+% @tg: implements:: [[openspec:lh-wp#WP guards split in Lean]]
+% WpD.ite_true — WP/WP.lean:L131
+lh.wp (c.ite B C1 _) Post S K Obls (lx.ap [lx.t "LHL.WP.WpD.ite_true", lx.t "rfl", P]) :-
+  lh.bval B S (lx.t "true") how.rfl, !, lh.wp C1 Post S K Obls P.
+% WpD.ite_false — WP/WP.lean:L135
+lh.wp (c.ite B C1 C2) Post S K Obls (lx.ap [lx.t "LHL.WP.WpD.ite_false", lx.t "rfl", P]) :-
+  lh.bval B S (lx.t "false") how.rfl, !, K2 is K + {lh.nloops C1}, lh.wp C2 Post S K2 Obls P.
+% WpD.ite_cases — WP/WPHelpers.lean:L462
+lh.wp (c.ite B C1 C2) Post S K Obls Pf :- !,
+  K2 is K + {lh.nloops C1},
+  lh.bval B S V R,
+  lh.evalb B S (lx.t "true") HT, lh.evalb B S (lx.t "false") HF,
+  (pi h\ lh.wp C1 Post S K (O1 h) (P1 h)),
+  (pi h\ lh.wp C2 Post S K2 (O2 h) (P2 h)),
+  lh.wp.def R B S V OD PD,
+  std.append [ob.imp HT O1, ob.imp HF O2] OD Obls,
+  Pf = lx.ap [lx.t "LHL.WP.WpD.ite_cases", lx.lam "hb" P1, lx.lam "hb" P2, PD].
+
+% A guard's definedness `∃ bv, evalBExpr b σ = .ok bv`: `⟨v, rfl⟩`, or an obligation.
+pred lh.wp.def i:lh.how, i:lh.bexpr, i:lx, i:lx, o:list ob, o:lx.
+lh.wp.def how.rfl _ _ V [] (lx.anon [V, lx.t "rfl"]) :- !.
+lh.wp.def how.obl B S _ [ob.at F P] P :- lh.evalb.def B S F.
+
+% @tg: implements:: [[openspec:lh-wp#WP loops from certificate invariants]]
+% WpD.whileDo — WP/WP.lean:L142
+lh.wp (c.while B C) Post S K [ob.at (I S) P0] Pf :- !,
+  lh.framed.inv K (c.while B C) S I,
+  K1 is K + 1,
+  (pi t\ pi hi\ lh.bval B t (V t) (R t), lh.wp.def (R t) B t (V t) (OD t hi) (PD t hi),
+                lh.holes (OD t hi)),
+  (pi t\ pi hi\ pi hb\ lh.wp C (post.inv I Post) t K1 (OB t hi hb) (PB t hi hb),
+                        lh.holes (OB t hi hb)),
+  (pi t\ pi hi\ pi hb\ lh.post.ok Post t (OX t hi hb) (PX t hi hb), lh.holes (OX t hi hb)),
+  Pf = lx.ap [lx.t "LHL.WP.WpD.whileDo", lx.lam "τ" I, P0,
+              lx.lam "τ" (t\ lx.lam "hI" (PD t)),
+              lx.lam "τ" (t\ lx.lam "hI" (hi\ lx.lam "hb" (PB t hi))),
+              lx.lam "τ" (t\ lx.lam "hI" (hi\ lx.lam "hb" (PX t hi)))].
+
+% WpD.skip — WP/WP.lean:L84
+lh.wp c.skip Post S _ Obls (lx.ap [lx.t "LHL.WP.WpD.skip", P]) :- !, lh.post.ok Post S Obls P.
+
+% WpD.lassign — WP/WP.lean:L87
+lh.wp (c.lassign X E) Post S _ Obls Pf :- !,
+  lh.val E S V R, lh.evale E S V FE, lh.wp.fact R FE OE PE,
+  lh.post.ok Post {lh.st.updl S X V} OQ PQ, std.append OE OQ Obls,
+  Pf = lx.ap [lx.t "LHL.WP.WpD.lassign", lx.named "v" V, PE, PQ].
+
+% WpD.gassign — WP/WP.lean:L91
+lh.wp (c.gassign X E) Post S _ Obls Pf :- !,
+  lh.val E S V R, lh.evale E S V FE, lh.wp.fact R FE OE PE,
+  lh.post.ok Post {lh.st.updg S X V} OQ PQ, std.append OE OQ Obls,
+  Pf = lx.ap [lx.t "LHL.WP.WpD.gassign", lx.named "v" V, PE, PQ].
+
+% WpD.store — WP/WP.lean:L95
+lh.wp (c.store A I E) Post S _ Obls Pf :- !,
+  lh.val I S VI RI, lh.evale I S VI FI, lh.wp.fact RI FI OI PI,
+  lh.val E S VE RE, lh.evale E S VE FE, lh.wp.fact RE FE OE PE,
+  F0 = lx.op "≤" (lx.t "(0 : Int)") VI,
+  FL = lx.op "<" (lx.ap [lx.t "Int.toNat", VI]) (lx.ap [lx.t "List.length", {lh.st.arr S A}]),
+  lh.post.ok Post {lh.st.upda S A VI VE} OQ PQ,
+  std.append OI OE O1, std.append O1 [ob.at F0 P0, ob.at FL PL] O2, std.append O2 OQ Obls,
+  Pf = lx.ap [lx.t "LHL.WP.WpD.store", lx.named "i" VI, lx.named "v" VE, PI, PE, P0, PL, PQ].
+
+% WpD.havocL — WP/WP.lean:L101
+lh.wp (c.havocl X) Post S _ [ob.all "v" "Int" O] (lx.ap [lx.t "LHL.WP.WpD.havocL", lx.lam "v" P]) :- !,
+  pi v\ sigma S1\ lh.st.updl S X v S1, lh.post.ok Post S1 (O v) (P v).
+
+% WpD.havocG — WP/WP.lean:L104
+lh.wp (c.havocg X) Post S _ [ob.all "v" "Int" O] (lx.ap [lx.t "LHL.WP.WpD.havocG", lx.lam "v" P]) :- !,
+  pi v\ sigma S1\ lh.st.updg S X v S1, lh.post.ok Post S1 (O v) (P v).
+
+% WpD.assert — WP/WP.lean:L107
+lh.wp (c.assert B) Post S _ Obls (lx.ap [lx.t "LHL.WP.WpD.assert", PB, PQ]) :- !,
+  lh.bval B S V R, lh.wp.true R V B S OB PB,
+  lh.post.ok Post S OQ PQ, std.append OB OQ Obls.
+
+% `evalBExpr b σ = .ok true`: by `rfl` on a literal value, or an obligation.
+pred lh.wp.true i:lh.how, i:lx, i:lh.bexpr, i:lx, o:list ob, o:lx.
+lh.wp.true how.rfl (lx.t "true") _ _ [] (lx.t "rfl") :- !.
+lh.wp.true _ _ B S [ob.at F P] P :- lh.evalb B S (lx.t "true") F.
+
+% WpD.assume_true — WP/WP.lean:L111
+lh.wp (c.assume B) Post S _ Obls (lx.ap [lx.t "LHL.WP.WpD.assume_true", lx.t "rfl", PQ]) :-
+  lh.bval B S (lx.t "true") how.rfl, !, lh.post.ok Post S Obls PQ.
+% WpD.assume_false — WP/WP.lean:L116
+lh.wp (c.assume B) _ S _ [] (lx.ap [lx.t "LHL.WP.WpD.assume_false", lx.t "rfl"]) :-
+  lh.bval B S (lx.t "false") how.rfl, !.
+% WpD.assume_iff — WP/WPHelpers.lean:L605 (a guard whose value is not fixed by reduction)
+lh.wp (c.assume B) Post S _ Obls Pf :- !,
+  lh.bval B S V R, lh.wp.def R B S V OD PD,
+  lh.evalb B S (lx.t "true") HT,
+  (pi h\ lh.post.ok Post S (OQ h) (PQ h)),
+  std.append OD [ob.imp HT OQ] Obls,
+  Pf = lx.ap [lx.t "LHL.WP.WpD.assume_iff.mpr", lx.anon [PD, lx.lam "hb" PQ]].
+
+% WpD.ret — WP/WP.lean:L119
+lh.wp c.ret Post S _ Obls (lx.ap [lx.t "LHL.WP.WpD.ret", P]) :- !,
+  lh.post.ret Post {lh.x.ret S} Obls P.
+
+% WpD.retv — WP/WP.lean:L122
+lh.wp (c.retv E) Post S _ Obls Pf :- !,
+  lh.val E S V R, lh.evale E S V FE, lh.wp.fact R FE OE PE,
+  lh.post.ret Post {lh.x.retv V S} OQ PQ, std.append OE OQ Obls,
+  Pf = lx.ap [lx.t "LHL.WP.WpD.retv", lx.named "v" V, PE, PQ].
+
+% @tg: implements:: [[openspec:lh-wp#WP calls by contract]]
+% WpD.call — WP/WP.lean:L151 (through WpD.call_returning — WP/WPHelpers.lean:L1217 and
+% WpD.call_void — WP/WPHelpers.lean:L1230 for the contract shapes LHL gives derived rules for)
+lh.wp (c.call Pn Args) Post S _ Obls Pf :- !,
+  lh.wp.contract Pn Kind PreN PostN,
+  lh.wp.args Args S VS OA PA,
+  GS = {lh.st.glob S}, I0 = lx.anon [GS, VS],
+  lh.wp.call.post Kind PostN I0 (g\ lx.ap [lx.t "LHL.State.mk", g, lx.ap [lx.t "LHL.State.loc", S]]) Post OK PK,
+  std.append OA [ob.at (lx.ap [lx.t PreN, I0]) PP|OK] Obls,
+  lh.wp.call.rule Kind "call" Rule,
+  Pf = lx.ap [lx.t Rule, lx.named "vs" VS, lx.named "pre" (lx.t PreN), lx.named "post" (lx.t PostN),
+              lx.t "rfl", PA, lx.t "rfl", lx.t "rfl", PP, PK].
+
+% WpD.lcall — WP/WP.lean:L159 (through WpD.lcall_returning — WP/WPHelpers.lean:L1204)
+lh.wp (c.lcall X Pn Args) Post S _ Obls Pf :- !,
+  lh.wp.contract Pn Kind PreN PostN,
+  lh.wp.lcall.kind Pn Kind,
+  lh.wp.args Args S VS OA PA,
+  GS = {lh.st.glob S}, I0 = lx.anon [GS, VS],
+  (pi v\ pi g\ pi h\ lh.post.ok Post
+      (lx.ap [lx.t "LHL.State.mk", g, lx.ap [lx.t "LHL.upd", lx.ap [lx.t "LHL.State.loc", S], {lh.nm X}, v]])
+      (OQ v g h) (PQ v g h)),
+  OK = [ob.all "v" "Int" (v\ [ob.all "γ" "LHL.GlobalState" (g\ [ob.imp (lx.ap [lx.t PostN, I0, v, g]) (OQ v g)])])],
+  std.append OA [ob.at (lx.ap [lx.t PreN, I0]) PP|OK] Obls,
+  Pf = lx.ap [lx.t "LHL.WP.WpD.lcall_returning", lx.named "vs" VS, lx.named "pre" (lx.t PreN),
+              lx.named "post" (lx.t PostN), lx.t "rfl", PA, lx.t "rfl", lx.t "rfl", PP,
+              lx.lam "v" (v\ lx.lam "γ" (g\ lx.lam "h" (PQ v g)))].
+
+pred lh.wp.lcall.kind i:string, i:string.
+lh.wp.lcall.kind _ "returning" :- !.
+lh.wp.lcall.kind Pn K :- lh.ctx.proc P,
+  lh.fail.json "lcall-contract" P 0 Pn K.
+
+pred lh.wp.call.rule i:string, i:string, o:string.
+lh.wp.call.rule "returning" "call" "LHL.WP.WpD.call_returning".
+lh.wp.call.rule "void" "call" "LHL.WP.WpD.call_void".
+
+% The continuation of a void call: `∀ v γ', post i v γ' → Q …` (returning) or
+% `∀ γ', post i γ' → Q …` (void).
+pred lh.wp.call.post i:string, i:string, i:lx, i:(lx -> lx), i:post, o:list ob, o:lx.
+lh.wp.call.post "returning" PostN I0 St Post
+    [ob.all "v" "Int" (v\ [ob.all "γ" "LHL.GlobalState" (g\ [ob.imp (lx.ap [lx.t PostN, I0, v, g]) (OQ v g)])])]
+    (lx.lam "v" (v\ lx.lam "γ" (g\ lx.lam "h" (PQ v g)))) :-
+  pi v\ pi g\ pi h\ lh.post.ok Post (St g) (OQ v g h) (PQ v g h).
+lh.wp.call.post "void" PostN I0 St Post
+    [ob.all "γ" "LHL.GlobalState" (g\ [ob.imp (lx.ap [lx.t PostN, I0, g]) (OQ g)])]
+    (lx.lam "γ" (g\ lx.lam "h" (PQ g))) :-
+  pi g\ pi h\ lh.post.ok Post (St g) (OQ g h) (PQ g h).
+lh.wp.call.post K _ _ _ _ _ _ :- lh.ctx.proc P, lh.fail.json "call-contract" P 0 "" K.
+
+pred lh.wp.contract i:string, o:string, o:string, o:string.
+lh.wp.contract Pn K Pre Post :- lh.ctx.contract Pn K Pre Post, !.
+lh.wp.contract Pn _ _ _ :- lh.ctx.proc P, lh.fail.json "no-contract" P 0 Pn "".
+
+% Argument values: `evalArgs args σ = .ok vs` by `rfl`, or an obligation.
+pred lh.wp.args i:list lh.expr, i:lx, o:lx, o:list ob, o:lx.
+lh.wp.args Args S VS O P :- lh.vals Args S Vs R, VS = lx.list Vs,
+  F = lx.eq (lx.ap [lx.t "LHL.evalArgs", {lh.exprs.lx Args}, S]) {lh.okv VS},
+  lh.wp.fact R F O P.
+
+% ---------------------------------------------------------------------------------------------
+% A procedure body: the entry state `S`, the postcondition `Q`; every obligation that reaches the
+% top is a residual goal.  `Src` is the Lean source of the `WpD` term.
+pred lh.wp.body i:lh.cmd, i:lx, i:lx, o:string, o:int.
+lh.wp.body C S Q Src NObl :-
+  lh.wp C (post.q Q) S 0 Obls Pf, lh.count.obs Obls NObl, lh.holes Obls, lh.print Pf Src.
+
+% The query of `lh_wp`: the body of `Proc` in `ProgT`, entry state `S0`, postcondition `Q`.
+pred lh.wp.q i:term, i:string, i:string, i:string, i:list string, i:list lh.cinfo,
+  o:string, o:int.
+lh.wp.q ProgT Proc S0 Q Invs Cs Src N :-
+  lh.reflect.prog ProgT Prog, lh.ctx.of Prog Proc S0 Invs Cs Body Cls, !,
+  Cls => lh.wp.body Body (lx.t S0) (lx.t Q) Src N.

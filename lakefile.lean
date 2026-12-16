@@ -31,10 +31,15 @@ input_dir elpiSources where
 lean_lib Tests where
   needs := #[`@/elpiSources]
   srcDir := "tests"
-  roots := #[`Axioms, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
+  roots := #[`Axioms, `Specs, `Lemmas, `WP, `Hoare, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
     `Differential.Random, `Exec.Mirror, `Exec.Run, `Exec.Reflect, `Exec.Havoc, `Exec.Reify, `Exec.Fuel,
     `RefuteCheck, `Refute, `RefuteDomain, `RefuteFailures, `RefuteScope,
     `RefuteTextbook.T1, `RefuteTextbook.T2, `RefuteTextbook.T3, `RefuteTextbook.T4, `RefuteSplice.ArrayMaxA]
+
+/-- Certificates: LHL `Annots` values, one file per program (M3). -/
+lean_lib Certs where
+  srcDir := "certs"
+  roots := #[`arrayMax, `factProg, `clampProg, `searchProg]
 
 /-- Spike helpers (M0). Not a default target; `spikes/` is removed at M1 archive except the
 reflection code M1 moves. -/

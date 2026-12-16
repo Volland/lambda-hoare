@@ -4,3 +4,8 @@ import LambdaHoare.Exec
 import LambdaHoare.Run
 import LambdaHoare.Reify
 import LambdaHoare.Refute
+import LambdaHoare.ArmCheck
+import LambdaHoare.Cert
+import LambdaHoare.Proof
+import LambdaHoare.WP
+import LambdaHoare.Hoare

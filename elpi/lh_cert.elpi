@@ -1,0 +1,151 @@
+% λHoare certificates on the ELPI side: loops matched to invariants in pre-order, and the frame
+% LHL's VCGen conjoins to every invariant (`frameAfter`, Vcgen/Vcgen.lean:L412).
+%
+% The Lean side (`LambdaHoare/Cert.lean`) reads the `Annots` value, refuses cuts and
+% `arity := false`, delta-reduces the content into the arm scope and binds each invariant and
+% contract to a local name; it tells ELPI those names through the `lh.ctx.*` predicates below.
+
+% The invariant of the k-th loop (pre-order) of the procedure being proved, as a function of the
+% loop state; the driver applies the certificate's two-state invariant to the body's entry state.
+pred lh.ctx.inv o:int, o:(lx -> lx).
+% The certificate entry naming that invariant, for errors (`arrayMax.cert.main.invs[0]`).
+pred lh.ctx.inv.name o:int, o:string.
+% The slots of the body (`entryFrame`) and the program's global slots (`globalSlots`).
+pred lh.ctx.slots o:list lh.slot.
+% The procedure body and its entry state.
+pred lh.ctx.body o:lh.cmd.
+pred lh.ctx.entry o:lx.
+pred lh.ctx.globals o:list lh.slot.
+% A contract: procedure, kind (`returning`, `void` or `general`), names of its parts.
+pred lh.ctx.contract o:string, o:string, o:string, o:string.
+% The procedure being proved, for positions in errors.
+pred lh.ctx.proc o:string.
+
+% ---------------------------------------------------------------------------------------------
+% Loops in pre-order.
+
+pred lh.nloops i:lh.cmd, o:int.
+lh.nloops (c.seq A B) N :- !, lh.nloops A NA, lh.nloops B NB, N is NA + NB.
+lh.nloops (c.ite _ A B) N :- !, lh.nloops A NA, lh.nloops B NB, N is NA + NB.
+lh.nloops (c.while _ C) N :- !, lh.nloops C NC, N is NC + 1.
+lh.nloops _ 0.
+
+pred lh.nseqs i:lh.cmd, o:int.
+lh.nseqs (c.seq A B) N :- !, lh.nseqs A NA, lh.nseqs B NB, N is NA + NB + 1.
+lh.nseqs (c.ite _ A B) N :- !, lh.nseqs A NA, lh.nseqs B NB, N is NA + NB.
+lh.nseqs (c.while _ C) N :- !, lh.nseqs C N.
+lh.nseqs _ 0.
+
+pred lh.nites i:lh.cmd, o:int.
+lh.nites (c.seq A B) N :- !, lh.nites A NA, lh.nites B NB, N is NA + NB.
+lh.nites (c.ite _ A B) N :- !, lh.nites A NA, lh.nites B NB, N is NA + NB + 1.
+lh.nites (c.while _ C) N :- !, lh.nites C N.
+lh.nites _ 0.
+
+pred lh.nleaves i:lh.cmd, o:int.
+lh.nleaves (c.seq A B) N :- !, lh.nleaves A NA, lh.nleaves B NB, N is NA + NB.
+lh.nleaves (c.ite _ A B) N :- !, lh.nleaves A NA, lh.nleaves B NB, N is NA + NB.
+lh.nleaves (c.while _ C) N :- !, lh.nleaves C N.
+lh.nleaves _ 1.
+
+% ---------------------------------------------------------------------------------------------
+% Frames, as LHL's VCGen computes them (Vcgen/Vcgen.lean:L366-L413).
+
+kind lh.slot type.
+type sl.loc string -> lh.slot.     % Slot.loc
+type sl.gvar string -> lh.slot.    % Slot.gvar
+type sl.arr string -> lh.slot.     % Slot.arr
+type sl.glob lh.slot.              % Slot.glob
+
+pred lh.slot.global i:lh.slot.
+lh.slot.global (sl.gvar _).
+lh.slot.global (sl.arr _).
+lh.slot.global sl.glob.
+
+% `ACmd.writes c s`: the command may write the slot.
+pred lh.writes i:lh.cmd, i:lh.slot.
+lh.writes (c.lassign X _) (sl.loc X).
+lh.writes (c.havocl X) (sl.loc X).
+lh.writes (c.gassign G _) S :- S = sl.gvar G ; S = sl.glob.
+lh.writes (c.havocg G) S :- S = sl.gvar G ; S = sl.glob.
+lh.writes (c.store A _ _) S :- S = sl.arr A ; S = sl.glob.
+lh.writes (c.call _ _) S :- lh.slot.global S.
+lh.writes (c.lcall X _ _) S :- lh.slot.global S ; S = sl.loc X.
+lh.writes (c.seq A B) S :- lh.writes A S ; lh.writes B S.
+lh.writes (c.ite _ A B) S :- lh.writes A S ; lh.writes B S.
+lh.writes (c.while _ C) S :- lh.writes C S.
+
+% `frameAfter U c V` with `c` the whole body: the slots the body never writes.  LHL's VCGen frames
+% a loop relative to the state where it starts, which its forward generator has as a term; the
+% WP and Hoare derivations abstract that state (`seq`'s `M`, `R`), so the frame here is relative
+% to the body's entry state and keeps only what the body never writes: a subset of VCGen's frame,
+% which holds at every point of the body.
+pred lh.frame.slots i:lh.cmd, o:list lh.slot.
+lh.frame.slots _ Fs :- lh.ctx.slots V, lh.ctx.globals U, lh.ctx.body C,
+  lh.frame.base C V U V1, std.filter V1 (s\ not (lh.writes C s)) Fs.
+pred lh.frame.base i:lh.cmd, i:list lh.slot, i:list lh.slot, o:list lh.slot.
+lh.frame.base C V U V1 :- std.mem! V sl.glob, lh.writes C sl.glob, !, std.append V U V1.
+lh.frame.base _ V _ V.
+
+% The frame as a formula over the loop state `T`, relative to the loop's start state `S`.
+pred lh.frame.eq i:lx, i:lx, i:lh.slot, o:lx.
+lh.frame.eq S T (sl.loc X) (lx.eq {lh.st.loc T X} {lh.st.loc S X}).
+lh.frame.eq S T (sl.gvar X) (lx.eq {lh.st.gv T X} {lh.st.gv S X}).
+lh.frame.eq S T (sl.arr X) (lx.eq {lh.st.arr T X} {lh.st.arr S X}).
+lh.frame.eq S T sl.glob (lx.eq {lh.st.glob T} {lh.st.glob S}).
+
+pred lh.frame.conj i:list lx, o:lx.
+lh.frame.conj [] lx.true.
+lh.frame.conj [F] F :- !.
+lh.frame.conj [F|Fs] (lx.and F G) :- lh.frame.conj Fs G.
+
+% The framed invariant of the loop `C` at index `K`: `inv σ₀ τ ∧ frame`.
+pred lh.framed.inv i:int, i:lh.cmd, i:lx, o:(lx -> lx).
+lh.framed.inv K C _ I :- lh.ctx.inv K Inv, !, lh.frame.slots C Fs, lh.ctx.entry S0,
+  lh.framed.inv.mk Inv S0 Fs I.
+lh.framed.inv K _ _ _ :- lh.ctx.proc P,
+  lh.fail.json "missing-invariant" P K "" "".
+pred lh.framed.inv.mk i:(lx -> lx), i:lx, i:list lh.slot, o:(lx -> lx).
+lh.framed.inv.mk Inv _ [] Inv :- !.
+lh.framed.inv.mk Inv S Fs (t\ lx.and (Inv t) (F t)) :-
+  pi t\ std.map Fs (lh.frame.eq S t) (Es t), lh.frame.conj (Es t) (F t).
+
+% A structured failure: ELPI stops with a JSON object the Lean side turns into the error block.
+pred lh.fail.json i:string, i:string, i:int, i:string, i:string.
+lh.fail.json Kind P K Rule Extra :-
+  Msg is "{\"kind\":\"" ^ Kind ^ "\",\"proc\":\"" ^ P ^ "\",\"index\":" ^ {lh.i2s K} ^
+    ",\"rule\":\"" ^ Rule ^ "\",\"extra\":\"" ^ Extra ^ "\"}",
+  lean.error Msg.
+
+% ---------------------------------------------------------------------------------------------
+% The context of one procedure body, from the Lean driver's names.
+
+kind lh.cinfo type.
+type cinfo string -> string -> string -> string -> lh.cinfo.  % procedure, kind, pre, post
+
+% `lh.ctx.of Prog Proc S0 Invs Cs Body Cls`: the body of `Proc` and the clauses of its context.
+pred lh.ctx.of i:lh.prog, i:string, i:string, i:list string, i:list lh.cinfo, o:lh.cmd,
+  o:list prop.
+lh.ctx.of (prog.mk Ints Arrs Procs _) P S0 Invs Cs Body Cls :-
+  std.lookup Procs P (proc.mk Ps Ls Body), !,
+  std.append Ps Ls Vs, std.map Vs (x\ s\ s = sl.loc x) LocS,
+  std.map Ints (x\ s\ s = sl.gvar x) GS, std.map Arrs (a\ s\ sigma N E\ a = pr N E, s = sl.arr N) AS,
+  std.append GS AS U,
+  lh.ctx.invs 0 S0 P Invs ICls,
+  std.map Cs (c\ cl\ sigma N K Pre Post\ c = cinfo N K Pre Post, cl = lh.ctx.contract N K Pre Post) CCls,
+  std.append [lh.ctx.proc P, lh.ctx.slots [sl.glob|LocS], lh.ctx.globals U, lh.ctx.body Body,
+              lh.ctx.entry (lx.t S0)] ICls Cls0,
+  std.append Cls0 CCls Cls,
+  lh.nloops Body NL, std.length Invs NI, lh.ctx.check.invs P NL NI.
+lh.ctx.of _ P _ _ _ _ _ :- lh.fail.json "no-procedure" P 0 "" "".
+
+pred lh.ctx.invs i:int, i:string, i:string, i:list string, o:list prop.
+lh.ctx.invs _ _ _ [] [].
+lh.ctx.invs K S0 P [N|Ns] [lh.ctx.inv K (t\ lx.ap [lx.t N, lx.t S0, t]) | Cs] :-
+  K1 is K + 1, lh.ctx.invs K1 S0 P Ns Cs.
+
+% @tg: implements:: [[openspec:lh-certificates#Invariants are matched to loops in pre-order]]
+pred lh.ctx.check.invs i:string, i:int, i:int.
+lh.ctx.check.invs _ N N :- !.
+lh.ctx.check.invs P NL NI :- NI > NL, !, lh.fail.json "unused-invariant" P NL "" "".
+lh.ctx.check.invs P NL NI :- NI < NL, lh.fail.json "missing-invariant" P NI "" "".

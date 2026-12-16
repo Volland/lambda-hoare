@@ -1,0 +1,307 @@
+% λHoare proof layer: assertions, obligations and the Lean source they print to.
+%
+% An assertion is an ELPI function `lx -> lx` from a state to a proposition; an exit
+% postcondition is a `post` value applied to an exit.  `lx` is a small language of Lean source
+% terms whose binders are ELPI functions (HOAS), so an intermediate assertion is a logic variable
+% `M` solved by `pi t\ M t = F`: a higher-order pattern (Miller), decided by ELPI's unifier.  The
+% term is printed to Lean source and elaborated by the Lean side (`LambdaHoare/Proof.lean`);
+% D-M3-1 records the deviation from building `{{ }}` terms in ELPI.
+%
+% @tg: implements:: [[openspec:lh-proof-layer#Assertions are ELPI functions over states]]
+
+pred lh.i2s i:int, o:string.
+lh.i2s N S :- S is int_to_string N.
+
+kind lx type.
+type lx.t string -> lx.                          % an atom, printed as is
+type lx.ap list lx -> lx.                        % application, printed `(f a …)`
+type lx.lam string -> (lx -> lx) -> lx.          % `fun x => b`
+type lx.all string -> string -> (lx -> lx) -> lx.% `∀ x : T, b`
+type lx.ex string -> string -> (lx -> lx) -> lx. % `∃ x : T, b`
+type lx.imp lx -> lx -> lx.                      % `a → b`
+type lx.and lx -> lx -> lx.                      % `a ∧ b`
+type lx.eq lx -> lx -> lx.                       % `a = b`
+type lx.op string -> lx -> lx -> lx.             % infix `a op b`
+type lx.p1 lx -> lx.                             % `(h).1`
+type lx.p2 lx -> lx.                             % `(h).2`
+type lx.anon list lx -> lx.                      % `⟨a, b, …⟩`
+type lx.show lx -> lx -> lx.                     % `(show F from p)`
+type lx.hole lx.                                 % `?_`: a residual goal
+type lx.list list lx -> lx.                      % `([a, …] : List Int)`
+type lx.geti lx -> lx -> lx.                     % `((l)[(i).toNat]?.getD 0)`
+type lx.true lx.                                 % `True`
+type lx.named string -> lx -> lx.                % `(x := a)`, a named argument
+
+% ---------------------------------------------------------------------------------------------
+% Printing.  A bound variable prints as its hint and the binder depth.
+
+pred lh.lx.var i:lx, o:string.
+pred lh.pp i:int, i:lx, o:string.
+lh.pp _ X S :- lh.lx.var X S, !.
+lh.pp _ (lx.t S) S :- !.
+lh.pp D (lx.ap L) S :- !, std.map L (lh.pp D) Ss, std.string.concat " " Ss S0, S is "(" ^ S0 ^ ")".
+lh.pp D (lx.lam N F) S :- !, lh.pp.bind D N F N1 B,
+  S is "(fun " ^ N1 ^ " => " ^ B ^ ")".
+lh.pp D (lx.all N T F) S :- !, lh.pp.bind D N F N1 B,
+  S is "(∀ " ^ N1 ^ " : " ^ T ^ ", " ^ B ^ ")".
+lh.pp D (lx.ex N T F) S :- !, lh.pp.bind D N F N1 B,
+  S is "(∃ " ^ N1 ^ " : " ^ T ^ ", " ^ B ^ ")".
+lh.pp D (lx.imp A B) S :- !, lh.pp D A SA, lh.pp D B SB, S is "(" ^ SA ^ " → " ^ SB ^ ")".
+lh.pp D (lx.and A B) S :- !, lh.pp D A SA, lh.pp D B SB, S is "(" ^ SA ^ " ∧ " ^ SB ^ ")".
+lh.pp D (lx.eq A B) S :- !, lh.pp D A SA, lh.pp D B SB, S is "(" ^ SA ^ " = " ^ SB ^ ")".
+lh.pp D (lx.op O A B) S :- !, lh.pp D A SA, lh.pp D B SB,
+  S is "(" ^ SA ^ " " ^ O ^ " " ^ SB ^ ")".
+lh.pp D (lx.p1 A) S :- !, lh.pp D A SA, S is "(" ^ SA ^ ").1".
+lh.pp D (lx.p2 A) S :- !, lh.pp D A SA, S is "(" ^ SA ^ ").2".
+lh.pp D (lx.anon L) S :- !, std.map L (lh.pp D) Ss, std.string.concat ", " Ss S0,
+  S is "⟨" ^ S0 ^ "⟩".
+lh.pp D (lx.show F P) S :- !, lh.pp D F SF, lh.pp D P SP,
+  S is "(show " ^ SF ^ " from " ^ SP ^ ")".
+lh.pp _ lx.hole "?_" :- !.
+lh.pp D (lx.named N A) S :- !, lh.pp D A SA, S is "(" ^ N ^ " := " ^ SA ^ ")".
+lh.pp D (lx.list L) S :- !, std.map L (lh.pp D) Ss, std.string.concat ", " Ss S0,
+  S is "([" ^ S0 ^ "] : List Int)".
+lh.pp D (lx.geti L I) S :- !, lh.pp D L SL, lh.pp D I SI,
+  S is "((" ^ SL ^ ")[(" ^ SI ^ ").toNat]?.getD 0)".
+lh.pp _ lx.true "True" :- !.
+lh.pp _ X _ :- term_to_string X XS, M is "lh.pp: cannot print " ^ XS, lean.error M.
+
+pred lh.pp.bind i:int, i:string, i:(lx -> lx), o:string, o:string.
+lh.pp.bind D N F N1 B :- D1 is D + 1, N1 is N ^ "_" ^ {lh.i2s D1},
+  pi x\ lh.lx.var x N1 => lh.pp D1 (F x) B.
+
+pred lh.print i:lx, o:string.
+lh.print T S :- lh.pp 0 T S.
+
+% ---------------------------------------------------------------------------------------------
+% Lean source for names, numbers, expressions and states.
+
+pred lh.str i:string, o:string.
+lh.str S Q :- Q is "\"" ^ S ^ "\"".
+pred lh.nm i:string, o:lx.
+lh.nm X (lx.t S) :- S is "⟨" ^ {lh.str X} ^ "⟩".
+pred lh.int i:int, o:lx.
+lh.int N (lx.t S) :- S is "(" ^ {lh.i2s N} ^ " : Int)".
+pred lh.int.s i:int, o:string.
+lh.int.s N S :- S is "(" ^ {lh.i2s N} ^ " : Int)".
+
+pred lh.ibop.s i:lh.ibop, o:string, o:string.
+lh.ibop.s ib.add "add" "+".
+lh.ibop.s ib.sub "sub" "-".
+lh.ibop.s ib.mul "mul" "*".
+lh.ibop.s ib.div "div" "/".
+lh.ibop.s ib.mod "mod" "%".
+pred lh.icop.s i:lh.icop, o:string, o:string.
+lh.icop.s ic.eq "eq" "=".
+lh.icop.s ic.ne "ne" "≠".
+lh.icop.s ic.lt "lt" "<".
+lh.icop.s ic.le "le" "≤".
+lh.icop.s ic.gt "gt" ">".
+lh.icop.s ic.ge "ge" "≥".
+pred lh.buop.s i:lh.buop, o:string.
+lh.buop.s bu.neg "neg".
+lh.buop.s bu.not "not".
+pred lh.bbop.s i:lh.bbop, o:string.
+lh.bbop.s bb.add "add". lh.bbop.s bb.sub "sub". lh.bbop.s bb.mul "mul".
+lh.bbop.s bb.udiv "udiv". lh.bbop.s bb.urem "urem". lh.bbop.s bb.sdiv "sdiv".
+lh.bbop.s bb.srem "srem". lh.bbop.s bb.and "and". lh.bbop.s bb.or "or".
+lh.bbop.s bb.xor "xor". lh.bbop.s bb.shl "shl". lh.bbop.s bb.lshr "lshr".
+lh.bbop.s bb.ashr "ashr".
+pred lh.bcop.s i:lh.bcop, o:string.
+lh.bcop.s bc.eq "eq". lh.bcop.s bc.ne "ne". lh.bcop.s bc.ult "ult". lh.bcop.s bc.ule "ule".
+lh.bcop.s bc.ugt "ugt". lh.bcop.s bc.uge "uge". lh.bcop.s bc.slt "slt". lh.bcop.s bc.sle "sle".
+lh.bcop.s bc.sgt "sgt". lh.bcop.s bc.sge "sge".
+
+% An expression as a Lean `LHL.Expr` term.
+pred lh.expr.lx i:lh.expr, o:lx.
+lh.expr.lx (e.lit N) (lx.ap [lx.t "LHL.Expr.lit", {lh.int N}]).
+lh.expr.lx (e.lvar X) (lx.ap [lx.t "LHL.Expr.lvar", {lh.nm X}]).
+lh.expr.lx (e.gvar X) (lx.ap [lx.t "LHL.Expr.gvar", {lh.nm X}]).
+lh.expr.lx (e.aread A I) (lx.ap [lx.t "LHL.Expr.aread", {lh.nm A}, {lh.expr.lx I}]).
+lh.expr.lx (e.ibin O A B) (lx.ap [lx.t "LHL.Expr.intBinop", lx.t OS, {lh.expr.lx A}, {lh.expr.lx B}]) :-
+  lh.ibop.s O N _, OS is "LHL.IntBinOp." ^ N.
+lh.expr.lx (e.iun iu.neg A) (lx.ap [lx.t "LHL.Expr.intUnop", lx.t "LHL.IntUnOp.neg", {lh.expr.lx A}]).
+lh.expr.lx (e.bvlit W N) (lx.ap [lx.t "LHL.Expr.bvLit", lx.t {lh.i2s W}, {lh.int N}]).
+lh.expr.lx (e.bvcast W A) (lx.ap [lx.t "LHL.Expr.bvCast", lx.t {lh.i2s W}, {lh.expr.lx A}]).
+lh.expr.lx (e.bvscast W A) (lx.ap [lx.t "LHL.Expr.bvSCast", lx.t {lh.i2s W}, {lh.expr.lx A}]).
+lh.expr.lx (e.bvun W O A) (lx.ap [lx.t "LHL.Expr.bvUnop", lx.t {lh.i2s W}, lx.t OS, {lh.expr.lx A}]) :-
+  OS is "LHL.BvUnOp." ^ {lh.buop.s O}.
+lh.expr.lx (e.bvbin W O A B) (lx.ap [lx.t "LHL.Expr.bvBinop", lx.t {lh.i2s W}, lx.t OS, {lh.expr.lx A}, {lh.expr.lx B}]) :-
+  OS is "LHL.BvBinOp." ^ {lh.bbop.s O}.
+
+pred lh.bexpr.lx i:lh.bexpr, o:lx.
+lh.bexpr.lx b.tt (lx.t "LHL.BExpr.tt").
+lh.bexpr.lx b.ff (lx.t "LHL.BExpr.ff").
+lh.bexpr.lx (b.icmp O A B) (lx.ap [lx.t "LHL.BExpr.intCmp", lx.t OS, {lh.expr.lx A}, {lh.expr.lx B}]) :-
+  lh.icop.s O N _, OS is "LHL.IntCmpOp." ^ N.
+lh.bexpr.lx (b.bvcmp W O A B) (lx.ap [lx.t "LHL.BExpr.bvCmp", lx.t {lh.i2s W}, lx.t OS, {lh.expr.lx A}, {lh.expr.lx B}]) :-
+  OS is "LHL.BvCmpOp." ^ {lh.bcop.s O}.
+lh.bexpr.lx (b.not A) (lx.ap [lx.t "LHL.BExpr.not", {lh.bexpr.lx A}]).
+lh.bexpr.lx (b.and A B) (lx.ap [lx.t "LHL.BExpr.and", {lh.bexpr.lx A}, {lh.bexpr.lx B}]).
+lh.bexpr.lx (b.or A B) (lx.ap [lx.t "LHL.BExpr.or", {lh.bexpr.lx A}, {lh.bexpr.lx B}]).
+
+pred lh.exprs.lx i:list lh.expr, o:lx.
+lh.exprs.lx L (lx.t S) :- std.map L lh.expr.src Ss,
+  std.string.concat ", " Ss S0, S is "([" ^ S0 ^ "] : List LHL.Expr)".
+
+pred lh.expr.src i:lh.expr, o:string.
+lh.expr.src E S :- lh.expr.lx E X, lh.print X S.
+
+% States, values and exits.
+pred lh.st.loc i:lx, i:string, o:lx.
+lh.st.loc S X (lx.ap [lx.t "LHL.State.loc", S, {lh.nm X}]).
+pred lh.st.gv i:lx, i:string, o:lx.
+lh.st.gv S X (lx.ap [lx.t "LHL.GlobalState.vars", lx.ap [lx.t "LHL.State.glob", S], {lh.nm X}]).
+pred lh.st.arr i:lx, i:string, o:lx.
+lh.st.arr S X (lx.ap [lx.t "LHL.GlobalState.arrs", lx.ap [lx.t "LHL.State.glob", S], {lh.nm X}]).
+pred lh.st.glob i:lx, o:lx.
+lh.st.glob S (lx.ap [lx.t "LHL.State.glob", S]).
+pred lh.st.updl i:lx, i:string, i:lx, o:lx.
+lh.st.updl S X V (lx.ap [lx.t "LHL.State.updLocal", S, {lh.nm X}, V]).
+pred lh.st.updg i:lx, i:string, i:lx, o:lx.
+lh.st.updg S X V (lx.ap [lx.t "LHL.State.updGVar", S, {lh.nm X}, V]).
+pred lh.st.upda i:lx, i:string, i:lx, i:lx, o:lx.
+lh.st.upda S A I V (lx.ap [lx.t "LHL.State.updArr", S, {lh.nm A},
+    lx.ap [lx.t "List.set", {lh.st.arr S A}, lx.ap [lx.t "Int.toNat", I], V]]).
+pred lh.x.ok i:lx, o:lx.
+lh.x.ok S (lx.ap [lx.t "LHL.Exit.ok", S]).
+pred lh.x.ret i:lx, o:lx.
+lh.x.ret S (lx.ap [lx.t "LHL.Exit.ret", lx.t "none", S]).
+pred lh.x.retv i:lx, i:lx, o:lx.
+lh.x.retv V S (lx.ap [lx.t "LHL.Exit.ret", lx.ap [lx.t "some", V], S]).
+pred lh.okv i:lx, o:lx.
+lh.okv V (lx.ap [lx.t "Except.ok", V]).
+
+pred lh.evale i:lh.expr, i:lx, i:lx, o:lx.  % `evalExpr e σ = .ok v`
+lh.evale E S V (lx.eq (lx.ap [lx.t "LHL.evalExpr", {lh.expr.lx E}, S]) {lh.okv V}).
+pred lh.evalb i:lh.bexpr, i:lx, i:lx, o:lx.  % `evalBExpr b σ = .ok v`
+lh.evalb B S V (lx.eq (lx.ap [lx.t "LHL.evalBExpr", {lh.bexpr.lx B}, S]) {lh.okv V}).
+pred lh.evalb.def i:lh.bexpr, i:lx, o:lx.  % `∃ bv, evalBExpr b σ = .ok bv`
+lh.evalb.def B S (lx.ex "bv" "Bool" F) :- pi v\ lh.evalb B S v (F v).
+
+% ---------------------------------------------------------------------------------------------
+% Symbolic values.  `lh.val E S V R`: the value of `E` in the state `S` is the term `V`, and
+% `R` is `rfl` when `evalExpr E S = .ok V` holds by reduction (no case split on a symbolic
+% value), `obl` when it is left as an obligation.  ELPI does no arithmetic (non-goal of M3).
+
+kind lh.how type.
+type how.rfl lh.how.
+type how.obl lh.how.
+
+pred lh.how.and i:lh.how, i:lh.how, o:lh.how.
+lh.how.and how.rfl how.rfl how.rfl :- !.
+lh.how.and _ _ how.obl.
+
+pred lh.val i:lh.expr, i:lx, o:lx, o:lh.how.
+lh.val (e.lit N) _ V how.rfl :- lh.int N V.
+lh.val (e.lvar X) S V how.rfl :- lh.st.loc S X V.
+lh.val (e.gvar X) S V how.rfl :- lh.st.gv S X V.
+lh.val (e.aread A I) S (lx.geti {lh.st.arr S A} VI) how.obl :- lh.val I S VI _.
+lh.val (e.ibin O A B) S (lx.op OS VA VB) R :- lh.val A S VA RA, lh.val B S VB RB,
+  lh.ibop.s O _ OS, lh.how.and RA RB R0, lh.val.div O B R0 R.
+lh.val (e.iun iu.neg A) S (lx.ap [lx.t "Neg.neg", VA]) R :- lh.val A S VA R.
+lh.val (e.bvlit W N) _ (lx.ap [lx.t "LHL.BV.val", lx.ap [lx.t "LHL.BV.ofVal", lx.t {lh.i2s W}, {lh.int N}]]) how.rfl.
+lh.val (e.bvcast W A) S (lx.ap [lx.t "LHL.BV.val", lx.ap [lx.t "LHL.BV.ofVal", lx.t {lh.i2s W}, VA]]) R :-
+  lh.val A S VA R.
+lh.val (e.bvscast W A) S (lx.ap [lx.t "BitVec.toInt", lx.ap [lx.t "LHL.BV.ofVal", lx.t {lh.i2s W}, VA]]) R :-
+  lh.val A S VA R.
+lh.val (e.bvun W O A) S (lx.ap [lx.t "LHL.BvUnOp.apply", lx.t {lh.i2s W}, lx.t OS, VA]) R :-
+  lh.val A S VA R, OS is "LHL.BvUnOp." ^ {lh.buop.s O}.
+
+% A division or remainder reduces only with a literal non-zero divisor.
+pred lh.val.div i:lh.ibop, i:lh.expr, i:lh.how, o:lh.how.
+lh.val.div ib.div (e.lit N) R R :- not (N = 0), !.
+lh.val.div ib.mod (e.lit N) R R :- not (N = 0), !.
+lh.val.div ib.div _ _ how.obl :- !.
+lh.val.div ib.mod _ _ how.obl :- !.
+lh.val.div _ _ R R.
+
+pred lh.vals i:list lh.expr, i:lx, o:list lx, o:lh.how.
+lh.vals [] _ [] how.rfl.
+lh.vals [E|Es] S [V|Vs] R :- lh.val E S V R1, lh.vals Es S Vs R2, lh.how.and R1 R2 R.
+
+pred lh.bval i:lh.bexpr, i:lx, o:lx, o:lh.how.
+lh.bval b.tt _ (lx.t "true") how.rfl.
+lh.bval b.ff _ (lx.t "false") how.rfl.
+lh.bval (b.icmp O A B) S (lx.ap [lx.t "decide", lx.op OS VA VB]) R :-
+  lh.val A S VA RA, lh.val B S VB RB, lh.icop.s O _ OS, lh.how.and RA RB R.
+lh.bval (b.not A) S (lx.ap [lx.t "not", VA]) R :- lh.bval A S VA R.
+% `&&?` and `||?` short-circuit on the first value: they reduce only on a literal one.
+lh.bval (b.and A B) S V R :- lh.bval A S VA RA, lh.bval.sc VA RA "and" B S V R.
+lh.bval (b.or A B) S V R :- lh.bval A S VA RA, lh.bval.sc VA RA "or" B S V R.
+lh.bval (b.bvcmp W O A B) S (lx.ap [lx.t "LHL.BvCmpOp.apply", lx.t {lh.i2s W}, lx.t OS, VA, VB]) R :-
+  lh.val A S VA RA, lh.val B S VB RB, OS is "LHL.BvCmpOp." ^ {lh.bcop.s O}, lh.how.and RA RB R.
+
+pred lh.bval.sc i:lx, i:lh.how, i:string, i:lh.bexpr, i:lx, o:lx, o:lh.how.
+lh.bval.sc (lx.t "true") how.rfl "and" B S V R :- !, lh.bval B S V R.
+lh.bval.sc (lx.t "false") how.rfl "and" _ _ (lx.t "false") how.rfl :- !.
+lh.bval.sc (lx.t "false") how.rfl "or" B S V R :- !, lh.bval B S V R.
+lh.bval.sc (lx.t "true") how.rfl "or" _ _ (lx.t "true") how.rfl :- !.
+lh.bval.sc VA _ Op B S (lx.ap [lx.t Op, VA, VB]) how.obl :- lh.bval B S VB _.
+
+% ---------------------------------------------------------------------------------------------
+% Obligations.  `ob.at F P`: the formula `F`, proved by `P` (a logic variable until it is filled:
+% by a projection of an assumption, or by `?_`, a residual goal).  Obligations under a hypothesis
+% or a binder keep the proofs' dependence on it as an ELPI function.
+
+kind ob type.
+type ob.at lx -> lx -> ob.
+type ob.imp lx -> (lx -> list ob) -> ob.
+type ob.all string -> string -> (lx -> list ob) -> ob.
+
+% Shapes: obligations without their proofs, to state an intermediate assertion and to ask it again
+% at another state.
+kind sh type.
+type sh.at lx -> sh.
+type sh.imp lx -> list sh -> sh.
+type sh.all string -> string -> (lx -> list sh) -> sh.
+
+pred lh.shape i:list ob, o:list sh.
+lh.shape [] [].
+lh.shape [ob.at F _|Os] [sh.at F|Ss] :- lh.shape Os Ss.
+lh.shape [ob.imp H Of|Os] [sh.imp H S1|Ss] :- (pi h\ lh.shape (Of h) S1), lh.shape Os Ss.
+lh.shape [ob.all N T Of|Os] [sh.all N T S1|Ss] :- (pi v\ lh.shape (Of v) (S1 v)), lh.shape Os Ss.
+
+% The conjunction a shape states.
+pred lh.conj i:list sh, o:lx.
+lh.conj [] lx.true.
+lh.conj [X] F :- !, lh.conj1 X F.
+lh.conj [X|Xs] (lx.and F G) :- lh.conj1 X F, lh.conj Xs G.
+pred lh.conj1 i:sh, o:lx.
+lh.conj1 (sh.at F) F.
+lh.conj1 (sh.imp H L) (lx.imp H F) :- lh.conj L F.
+lh.conj1 (sh.all N T L) (lx.all N T F) :- pi v\ lh.conj (L v) (F v).
+
+% Fresh obligations for a shape, and the proof of its conjunction from their proofs.
+pred lh.inst i:list sh, o:list ob, o:lx.
+lh.inst [] [] (lx.t "True.intro").
+lh.inst [X] Os P :- !, lh.inst1 X Os P.
+lh.inst [X|Xs] Os (lx.ap [lx.t "And.intro", P1, P2]) :- lh.inst1 X O1 P1, lh.inst Xs O2 P2,
+  std.append O1 O2 Os.
+pred lh.inst1 i:sh, o:list ob, o:lx.
+lh.inst1 (sh.at F) [ob.at F V] V.
+lh.inst1 (sh.imp H L) [ob.imp H Os] (lx.lam "h" P) :- pi h\ lh.inst L (Os h) (P h).
+lh.inst1 (sh.all N T L) [ob.all N T Os] (lx.lam N P) :- pi v\ lh.inst (L v) (Os v) (P v).
+
+% Fill the proofs of obligations from a proof `Pr` of their conjunction.
+pred lh.fill i:list ob, i:lx.
+lh.fill [] _.
+lh.fill [X] Pr :- !, lh.fill1 X Pr.
+lh.fill [X|Xs] Pr :- lh.fill1 X (lx.p1 Pr), lh.fill Xs (lx.p2 Pr).
+pred lh.fill1 i:ob, i:lx.
+lh.fill1 (ob.at _ P) Pr :- P = Pr.
+lh.fill1 (ob.imp _ Os) Pr :- pi h\ lh.fill (Os h) (lx.ap [Pr, h]).
+lh.fill1 (ob.all _ _ Os) Pr :- pi v\ lh.fill (Os v) (lx.ap [Pr, v]).
+
+% Leave every obligation as a residual goal, stated as its formula.
+pred lh.holes i:list ob.
+lh.holes [].
+lh.holes [ob.at F P|Os] :- P = lx.show F lx.hole, lh.holes Os.
+lh.holes [ob.imp _ Of|Os] :- (pi h\ lh.holes (Of h)), lh.holes Os.
+lh.holes [ob.all _ _ Of|Os] :- (pi v\ lh.holes (Of v)), lh.holes Os.
+
+pred lh.count.obs i:list ob, o:int.
+lh.count.obs [] 0.
+lh.count.obs [ob.at _ _|Os] N :- lh.count.obs Os N0, N is N0 + 1.
+lh.count.obs [ob.imp _ Of|Os] N :- (pi h\ lh.count.obs (Of h) N1), lh.count.obs Os N0, N is N0 + N1.
+lh.count.obs [ob.all _ _ Of|Os] N :- (pi v\ lh.count.obs (Of v) N1), lh.count.obs Os N0, N is N0 + N1.
