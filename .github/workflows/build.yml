@@ -1,0 +1,48 @@
+# λHoare build. Track A (Lean: LHL + lean-elpi + LambdaHoare) and Track B (rust/) are separate
+# jobs, so Charon's nightly never blocks Track A. Charon itself does not run in CI: its LLBC
+# output is committed (rust/tests/charon/*.llbc) and checked here.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  track-a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: true
+          test: true
+          use-github-cache: true
+      - name: pins and spike records
+        run: |
+          python3 scripts/check-pins.py
+          python3 scripts/check-results.py
+
+  track-b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: cargo
+        working-directory: rust
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace -- -D warnings
+          cargo test --workspace
+      - name: committed LLBC
+        run: python3 rust/tests/charon/check_s5.py
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          lake-package-directory: rust
+          build: true
+          test: true
+          use-github-cache: true

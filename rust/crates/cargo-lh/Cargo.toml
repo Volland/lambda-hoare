@@ -1,0 +1,9 @@
+[package]
+name = "cargo-lh"
+description = "λHoare's cargo front end: Charon → ELPI translator → Lean theorems (safe Rust)."
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true

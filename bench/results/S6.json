@@ -1,0 +1,33 @@
+{
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "machine": "Darwin arm64 arm",
+  "runs": [
+    {
+      "heartbeats": 3068,
+      "name": "lf_export",
+      "ok": true,
+      "wall_ms": 209
+    },
+    {
+      "heartbeats": 156,
+      "name": "lf_certify reset_some",
+      "ok": true,
+      "wall_ms": 4
+    },
+    {
+      "heartbeats": 72032,
+      "name": "inversion reset_never_panics",
+      "ok": true,
+      "wall_ms": 6475
+    },
+    {
+      "constructors": 87,
+      "families": 19,
+      "name": "export size",
+      "wall_ms": 0
+    }
+  ],
+  "spike": "S6"
+}

@@ -232,3 +232,13 @@ flowchart LR
 - interpreter steps per second;
 - conformance inputs, agreements and disagreements per example;
 - `#total` results.
+
+## Spike outcomes (M0)
+
+S6 confirmed the LF route ([[decisions#LLBC semantics as an environment-style LF signature]]) and set these limits on the signature:
+
+- A premise that instantiates a binder (`eval (F V) R`) is outside the exportable fragment. Any binder (none at the LLBC level, per D-R1.1; R3's symbolic values) is evaluated environment-style: `pi x\ binds x V -> eval … (F x) …`.
+- Binder positions are written as λs in every clause (`let E (x\ F x)`), and a binder's domain is its own syntax family.
+- Do not name LF families `nat` or `lookup`: the export emits its own `Nat`-indexed contexts and `Lookup`, and the generated code then fails to elaborate.
+- Inversion over the export is slow (6.4 s for a five-line program by blind `cases`): R1's own meta-theorems must not rely on blind inversion; measure inversion per feature.
+- The S6 fragment exports to 19 families and 87 constructors in 0.2 s (`bench/results/S6.json`); grow it one feature at a time.

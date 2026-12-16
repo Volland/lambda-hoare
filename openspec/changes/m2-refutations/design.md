@@ -112,3 +112,8 @@ The other heads are `precondition is not decidable`, `postcondition witness need
 - **ELPI mirror bug yields a false find** → the kernel replay rejects it, and the "mirror disagreement" error adds a regression test to M1's suite.
 
 **Measurements** in `bench/results/M2.json` (sorted keys), per task: counterexample, total absolute value, candidates tried and filtered, fuel emitted, witness tier, search wall ms, kernel check wall ms and heartbeats. Totals: `examples 4/4`, `textbook_not_ok 23/23`, and `svd_not_ok k/20` (measured, not required).
+
+## Spike outcomes (M0)
+
+- D5 is confirmed ([[decisions#Refutations by kernel decide confirmed by S3]]): close `runRefutes … = true` with `decide +kernel` (10–28 ms on `arrayMaxBuggy` up to length 16). Fuel above the run's need is free; fuel below it makes all tactics fail, so take the fuel from the search's own run plus a margin.
+- Inside benchmark task files only `LHL.Core` and `LHL.Interp.Sound` are in scope ([[constraints#Benchmark refutations see only Core and Interp.Sound]]): build `IsEntryState` directly, as `LHL/Examples/WP.lean:374` does.

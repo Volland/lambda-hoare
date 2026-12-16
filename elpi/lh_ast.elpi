@@ -1,0 +1,57 @@
+% λHoare: the ELPI image of LHL's syntax (LHL/Core.lean @1cd8c69).
+% Every constructor is prefixed by its type (`e.` Expr, `b.` BExpr, `c.` Cmd, `ib.` IntBinOp,
+% …): LHL reuses short names across types (`IntBinOp.add`/`BvBinOp.add`, `BExpr.not`/`BvUnOp.not`)
+% and ELPI constants are global, so unprefixed names would collide (spike S2).
+% Variables, globals, arrays and procedure names are their `name` strings.
+
+kind lh.ibop type.   % IntBinOp — Core.lean:L83
+type ib.add, ib.sub, ib.mul, ib.div, ib.mod lh.ibop.
+kind lh.iuop type.   % IntUnOp — Core.lean:L91
+type iu.neg lh.iuop.
+kind lh.icop type.   % IntCmpOp — Core.lean:L95
+type ic.eq, ic.ne, ic.lt, ic.le, ic.gt, ic.ge lh.icop.
+kind lh.buop type.   % BvUnOp — Core.lean:L100
+type bu.neg, bu.not lh.buop.
+kind lh.bbop type.   % BvBinOp — Core.lean:L107
+type bb.add, bb.sub, bb.mul, bb.udiv, bb.urem, bb.sdiv, bb.srem, bb.and, bb.or, bb.xor, bb.shl, bb.lshr, bb.ashr lh.bbop.
+kind lh.bcop type.   % BvCmpOp — Core.lean:L115
+type bc.eq, bc.ne, bc.ult, bc.ule, bc.ugt, bc.uge, bc.slt, bc.sle, bc.sgt, bc.sge lh.bcop.
+
+kind lh.expr type.   % Expr — Core.lean:L189
+type e.lit int -> lh.expr.
+type e.lvar string -> lh.expr.
+type e.gvar string -> lh.expr.
+type e.aread string -> lh.expr -> lh.expr.
+type e.ibin lh.ibop -> lh.expr -> lh.expr -> lh.expr.
+type e.iun lh.iuop -> lh.expr -> lh.expr.
+type e.bvlit int -> int -> lh.expr.
+type e.bvcast int -> lh.expr -> lh.expr.
+type e.bvscast int -> lh.expr -> lh.expr.
+type e.bvun int -> lh.buop -> lh.expr -> lh.expr.
+type e.bvbin int -> lh.bbop -> lh.expr -> lh.expr -> lh.expr.
+
+kind lh.bexpr type.  % BExpr — Core.lean:L208
+type b.tt, b.ff lh.bexpr.
+type b.icmp lh.icop -> lh.expr -> lh.expr -> lh.bexpr.
+type b.bvcmp int -> lh.bcop -> lh.expr -> lh.expr -> lh.bexpr.
+type b.not lh.bexpr -> lh.bexpr.
+type b.and, b.or lh.bexpr -> lh.bexpr -> lh.bexpr.
+
+kind lh.cmd type.    % Cmd — Core.lean:L219
+type c.skip, c.ret lh.cmd.
+type c.lassign string -> lh.expr -> lh.cmd.
+type c.gassign string -> lh.expr -> lh.cmd.
+type c.store string -> lh.expr -> lh.expr -> lh.cmd.
+type c.havocl, c.havocg string -> lh.cmd.
+type c.assert, c.assume lh.bexpr -> lh.cmd.
+type c.retv lh.expr -> lh.cmd.
+type c.call string -> list lh.expr -> lh.cmd.
+type c.lcall string -> string -> list lh.expr -> lh.cmd.
+type c.seq lh.cmd -> lh.cmd -> lh.cmd.
+type c.ite lh.bexpr -> lh.cmd -> lh.cmd -> lh.cmd.
+type c.while lh.bexpr -> lh.cmd -> lh.cmd.
+
+kind lh.proc type.   % Proc — Core.lean:L246
+type proc.mk list string -> list string -> lh.cmd -> lh.proc.
+kind lh.prog type.   % Program — Core.lean:L254
+type prog.mk list string -> list (pair string lh.expr) -> list (pair string lh.proc) -> string -> lh.prog.

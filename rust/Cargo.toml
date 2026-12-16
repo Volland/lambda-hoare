@@ -1,0 +1,14 @@
+# @tg: implements:: [[openspec:lh-workspace#Rust sub-package skeleton]]
+[workspace]
+resolver = "3"
+members = ["crates/cargo-lh", "crates/lh-spec"]
+exclude = ["tests/charon/s5"]
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+version = "0.0.1"
+repository = "https://github.com/Volland/lambda-hoare"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

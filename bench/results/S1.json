@@ -1,0 +1,17 @@
+{
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "machine": "Darwin arm64 arm",
+  "runs": [
+    {
+      "name": "clean lake build (LHL + lean-elpi + LambdaHoare, 342 jobs)",
+      "wall_ms": 59661
+    },
+    {
+      "name": "lake env lean spikes/S1/Imports.lean",
+      "wall_ms": 2774
+    }
+  ],
+  "spike": "S1"
+}

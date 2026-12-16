@@ -1,5 +1,6 @@
 ---
 type: Concept
+openspec: [lh-workspace]
 ---
 # Overview
 
@@ -29,3 +30,10 @@ Track A: M0 spikes, M1 execution layer, M2 refutations, M3 proof layer (WP and H
 ## Trust
 
 Track A trusts only LHL's `Core.lean` and the Lean kernel; Track B trusts the exported LLBC signature and the kernel. See [[constraints]].
+
+## Workspace and spike records
+
+The root Lake package `lambda-hoare` pins LHL by commit and lean-elpi by tag on Lean 4.35.0; `rust/` is a second Lake package and a Cargo workspace. See [[decisions#Workspace pins confirmed by S1]].
+
+Spikes live in `spikes/` (Track A) and `rust/spikes/` (Track B), outside the `LambdaHoare` library. `#measure` (`spikes/Common/Measure.lean`) prints one JSON line per measured command; `scripts/spike-result.py` turns those lines into `bench/results/S<n>.json`, and each spike's answer is a section of [[decisions]]. `scripts/check-results.py` and `scripts/check-pins.py` keep both honest.
+

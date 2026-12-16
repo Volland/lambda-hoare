@@ -1,0 +1,391 @@
+% λHoare: reflection of LHL syntax between Lean terms and the ELPI AST of lh_ast.elpi.
+% Written from LHL's constructor list, one clause per constructor (spike S2 chose "reflect by hand":
+% `deriving instance Elpi` clashes on `div`, `not`, `add`, `neg`, … — see tg.md/decisions.md).
+% lh.reflect.* reads a Lean term, putting it in weak head normal form with `lean.whnf` first, so
+% notation (`LHL.Notation`), definitions and literal encodings unfold away (spike S4).
+% lh.reify.* writes the Lean term back; `lean.defeq` and `#guard` check the round trip.
+% @tg: implements:: [[openspec:lh-workspace#Program unfolding inside an ELPI tactic]]
+% @tg: implements:: [[openspec:lh-workspace#Reflection route for LHL types]]
+
+% Needs lh_ast.elpi accumulated first (the Lean side accumulates both files).
+
+% -- heads ------------------------------------------------------------------------------------
+pred lh.reflect.head i:term, o:string, o:list term.
+lh.reflect.head T N Args :- lean.whnf T T1, lh.reflect.split T1 N Args.
+pred lh.reflect.split i:term, o:string, o:list term.
+lh.reflect.split (app (const C _) Args) N Args :- !, lean.name->string C N.
+lh.reflect.split (const C _) N [] :- !, lean.name->string C N.
+lh.reflect.split (lit (nat K)) "lit.nat" [lit (nat K)] :- !.
+lh.reflect.split (lit (str S)) "lit.str" [lit (str S)] :- !.
+
+pred lh.reify.const i:string, o:term.
+lh.reify.const S (const N []) :- lean.string->name S N.
+
+% -- literals ---------------------------------------------------------------------------------
+% Nat literals: a raw literal, or Nat.zero / Nat.succ after whnf.
+pred lh.reflect.nat i:term, o:int.
+lh.reflect.nat T K :- lh.reflect.head T H Args, lh.reflect.nat.h H Args K.
+pred lh.reflect.nat.h i:string, i:list term, o:int.
+lh.reflect.nat.h "lit.nat" [lit (nat K)] K.
+lh.reflect.nat.h "Nat.zero" [] 0.
+lh.reflect.nat.h "Nat.succ" [T] K :- lh.reflect.nat T K0, K is K0 + 1.
+pred lh.reify.nat i:int, o:term.
+lh.reify.nat K (lit (nat K)).
+
+% Int literals: whnf turns `OfNat.ofNat`, `Neg.neg` and `Int.neg` into Int.ofNat / Int.negSucc.
+pred lh.reflect.int i:term, o:int.
+lh.reflect.int T K :- lh.reflect.head T H Args, lh.reflect.int.h H Args K.
+pred lh.reflect.int.h i:string, i:list term, o:int.
+lh.reflect.int.h "Int.ofNat" [N] K :- lh.reflect.nat N K.
+lh.reflect.int.h "Int.negSucc" [N] K :- lh.reflect.nat N K0, K is 0 - K0 - 1.
+pred lh.reify.int i:int, o:term.
+lh.reify.int K (app (const N []) [lit (nat K)]) :- K >= 0, !, lean.string->name "Int.ofNat" N.
+lh.reify.int K (app (const N []) [lit (nat M)]) :- M is 0 - K - 1, lean.string->name "Int.negSucc" N.
+
+pred lh.reflect.string i:term, o:string.
+lh.reflect.string T S :- lh.reflect.head T "lit.str" [lit (str S)].
+
+% Names: Var, GVar, GAVar, PName are structures over a String — Core.lean:L45–L60
+pred lh.reflect.name i:string, i:term, o:string.
+lh.reflect.name Ty T S :- lh.reflect.head T H [A], H is Ty ^ ".mk", lh.reflect.string A S.
+pred lh.reify.name i:string, i:string, o:term.
+lh.reify.name Ty S (app C [lit (str S)]) :- M is Ty ^ ".mk", lh.reify.const M C.
+
+% Lists and pairs
+pred lh.reflect.list i:(term -> A -> prop), i:term, o:list A.
+lh.reflect.list F T L :- lh.reflect.head T H Args, lh.reflect.list.h F H Args L.
+pred lh.reflect.list.h i:(term -> A -> prop), i:string, i:list term, o:list A.
+lh.reflect.list.h _ "List.nil" [_] [].
+lh.reflect.list.h F "List.cons" [_, X, Xs] [Y|Ys] :- F X Y, lh.reflect.list F Xs Ys.
+pred lh.reify.list i:term, i:(A -> term -> prop), i:list A, o:term.
+% The heads are taken at universe 0 (every LHL type is in `Type`): a bare `{{@List.nil}}`
+% leaves its level unassigned and no longer unifies with the Lean term.
+lh.reify.list Ty _ [] (app H [Ty]) :- {{@List.nil Nat}} = app H [_].
+lh.reify.list Ty F [X|Xs] (app H [Ty, T, Ts]) :-
+  {{@List.cons Nat}} = app H [_], F X T, lh.reify.list Ty F Xs Ts.
+
+pred lh.reflect.pair i:(term -> A -> prop), i:(term -> B -> prop), i:term, o:pair A B.
+lh.reflect.pair F G T (pr A B) :- lh.reflect.head T "Prod.mk" [_, _, X, Y], F X A, G Y B.
+pred lh.reify.pair i:term, i:term, i:(A -> term -> prop), i:(B -> term -> prop), i:pair A B, o:term.
+lh.reify.pair TA TB F G (pr A B) (app H [TA, TB, X, Y]) :-
+  {{@Prod.mk Nat Nat}} = app H [_, _], F A X, G B Y.
+
+% -- IntBinOp ---
+pred lh.reflect.ibop i:term, o:lh.ibop.
+lh.reflect.ibop T O :- lh.reflect.head T H [], lh.op.ibop H O.
+pred lh.reify.ibop i:lh.ibop, o:term.
+lh.reify.ibop O T :- lh.op.ibop H O, lh.reify.const H T.
+pred lh.op.ibop o:string, o:lh.ibop.
+% IntBinOp.add — Core.lean:L84
+lh.op.ibop "LHL.IntBinOp.add" ib.add.
+% IntBinOp.sub — Core.lean:L84
+lh.op.ibop "LHL.IntBinOp.sub" ib.sub.
+% IntBinOp.mul — Core.lean:L84
+lh.op.ibop "LHL.IntBinOp.mul" ib.mul.
+% IntBinOp.div — Core.lean:L86
+lh.op.ibop "LHL.IntBinOp.div" ib.div.
+% IntBinOp.mod — Core.lean:L88
+lh.op.ibop "LHL.IntBinOp.mod" ib.mod.
+
+% -- IntUnOp ---
+pred lh.reflect.iuop i:term, o:lh.iuop.
+lh.reflect.iuop T O :- lh.reflect.head T H [], lh.op.iuop H O.
+pred lh.reify.iuop i:lh.iuop, o:term.
+lh.reify.iuop O T :- lh.op.iuop H O, lh.reify.const H T.
+pred lh.op.iuop o:string, o:lh.iuop.
+% IntUnOp.neg — Core.lean:L92
+lh.op.iuop "LHL.IntUnOp.neg" iu.neg.
+
+% -- IntCmpOp ---
+pred lh.reflect.icop i:term, o:lh.icop.
+lh.reflect.icop T O :- lh.reflect.head T H [], lh.op.icop H O.
+pred lh.reify.icop i:lh.icop, o:term.
+lh.reify.icop O T :- lh.op.icop H O, lh.reify.const H T.
+pred lh.op.icop o:string, o:lh.icop.
+% IntCmpOp.eq — Core.lean:L96
+lh.op.icop "LHL.IntCmpOp.eq" ic.eq.
+% IntCmpOp.ne — Core.lean:L96
+lh.op.icop "LHL.IntCmpOp.ne" ic.ne.
+% IntCmpOp.lt — Core.lean:L96
+lh.op.icop "LHL.IntCmpOp.lt" ic.lt.
+% IntCmpOp.le — Core.lean:L96
+lh.op.icop "LHL.IntCmpOp.le" ic.le.
+% IntCmpOp.gt — Core.lean:L96
+lh.op.icop "LHL.IntCmpOp.gt" ic.gt.
+% IntCmpOp.ge — Core.lean:L96
+lh.op.icop "LHL.IntCmpOp.ge" ic.ge.
+
+% -- BvUnOp ---
+pred lh.reflect.buop i:term, o:lh.buop.
+lh.reflect.buop T O :- lh.reflect.head T H [], lh.op.buop H O.
+pred lh.reify.buop i:lh.buop, o:term.
+lh.reify.buop O T :- lh.op.buop H O, lh.reify.const H T.
+pred lh.op.buop o:string, o:lh.buop.
+% BvUnOp.neg — Core.lean:L101
+lh.op.buop "LHL.BvUnOp.neg" bu.neg.
+% BvUnOp.not — Core.lean:L101
+lh.op.buop "LHL.BvUnOp.not" bu.not.
+
+% -- BvBinOp ---
+pred lh.reflect.bbop i:term, o:lh.bbop.
+lh.reflect.bbop T O :- lh.reflect.head T H [], lh.op.bbop H O.
+pred lh.reify.bbop i:lh.bbop, o:term.
+lh.reify.bbop O T :- lh.op.bbop H O, lh.reify.const H T.
+pred lh.op.bbop o:string, o:lh.bbop.
+% BvBinOp.add — Core.lean:L108
+lh.op.bbop "LHL.BvBinOp.add" bb.add.
+% BvBinOp.sub — Core.lean:L108
+lh.op.bbop "LHL.BvBinOp.sub" bb.sub.
+% BvBinOp.mul — Core.lean:L108
+lh.op.bbop "LHL.BvBinOp.mul" bb.mul.
+% BvBinOp.udiv — Core.lean:L109
+lh.op.bbop "LHL.BvBinOp.udiv" bb.udiv.
+% BvBinOp.urem — Core.lean:L109
+lh.op.bbop "LHL.BvBinOp.urem" bb.urem.
+% BvBinOp.sdiv — Core.lean:L109
+lh.op.bbop "LHL.BvBinOp.sdiv" bb.sdiv.
+% BvBinOp.srem — Core.lean:L109
+lh.op.bbop "LHL.BvBinOp.srem" bb.srem.
+% BvBinOp.and — Core.lean:L110
+lh.op.bbop "LHL.BvBinOp.and" bb.and.
+% BvBinOp.or — Core.lean:L110
+lh.op.bbop "LHL.BvBinOp.or" bb.or.
+% BvBinOp.xor — Core.lean:L110
+lh.op.bbop "LHL.BvBinOp.xor" bb.xor.
+% BvBinOp.shl — Core.lean:L111
+lh.op.bbop "LHL.BvBinOp.shl" bb.shl.
+% BvBinOp.lshr — Core.lean:L111
+lh.op.bbop "LHL.BvBinOp.lshr" bb.lshr.
+% BvBinOp.ashr — Core.lean:L111
+lh.op.bbop "LHL.BvBinOp.ashr" bb.ashr.
+
+% -- BvCmpOp ---
+pred lh.reflect.bcop i:term, o:lh.bcop.
+lh.reflect.bcop T O :- lh.reflect.head T H [], lh.op.bcop H O.
+pred lh.reify.bcop i:lh.bcop, o:term.
+lh.reify.bcop O T :- lh.op.bcop H O, lh.reify.const H T.
+pred lh.op.bcop o:string, o:lh.bcop.
+% BvCmpOp.eq — Core.lean:L116
+lh.op.bcop "LHL.BvCmpOp.eq" bc.eq.
+% BvCmpOp.ne — Core.lean:L116
+lh.op.bcop "LHL.BvCmpOp.ne" bc.ne.
+% BvCmpOp.ult — Core.lean:L117
+lh.op.bcop "LHL.BvCmpOp.ult" bc.ult.
+% BvCmpOp.ule — Core.lean:L117
+lh.op.bcop "LHL.BvCmpOp.ule" bc.ule.
+% BvCmpOp.ugt — Core.lean:L117
+lh.op.bcop "LHL.BvCmpOp.ugt" bc.ugt.
+% BvCmpOp.uge — Core.lean:L117
+lh.op.bcop "LHL.BvCmpOp.uge" bc.uge.
+% BvCmpOp.slt — Core.lean:L118
+lh.op.bcop "LHL.BvCmpOp.slt" bc.slt.
+% BvCmpOp.sle — Core.lean:L118
+lh.op.bcop "LHL.BvCmpOp.sle" bc.sle.
+% BvCmpOp.sgt — Core.lean:L118
+lh.op.bcop "LHL.BvCmpOp.sgt" bc.sgt.
+% BvCmpOp.sge — Core.lean:L118
+lh.op.bcop "LHL.BvCmpOp.sge" bc.sge.
+
+% -- Expr ---
+pred lh.reflect.expr i:term, o:lh.expr.
+lh.reflect.expr T A :- lh.reflect.head T H Args, lh.reflect.expr.h H Args A.
+pred lh.reflect.expr.h i:string, i:list term, o:lh.expr.
+pred lh.reify.expr i:lh.expr, o:term.
+% Expr.lit — Core.lean:L190
+lh.reflect.expr.h "LHL.Expr.lit" [A0] (e.lit X0) :-
+  lh.reflect.int A0 X0.
+lh.reify.expr (e.lit X0) (app C [T0]) :-
+  lh.reify.const "LHL.Expr.lit" C, lh.reify.int X0 T0.
+% Expr.lvar — Core.lean:L191
+lh.reflect.expr.h "LHL.Expr.lvar" [A0] (e.lvar X0) :-
+  lh.reflect.name "LHL.Var" A0 X0.
+lh.reify.expr (e.lvar X0) (app C [T0]) :-
+  lh.reify.const "LHL.Expr.lvar" C, lh.reify.name "LHL.Var" X0 T0.
+% Expr.gvar — Core.lean:L192
+lh.reflect.expr.h "LHL.Expr.gvar" [A0] (e.gvar X0) :-
+  lh.reflect.name "LHL.GVar" A0 X0.
+lh.reify.expr (e.gvar X0) (app C [T0]) :-
+  lh.reify.const "LHL.Expr.gvar" C, lh.reify.name "LHL.GVar" X0 T0.
+% Expr.aread — Core.lean:L194
+lh.reflect.expr.h "LHL.Expr.aread" [A0, A1] (e.aread X0 X1) :-
+  lh.reflect.name "LHL.GAVar" A0 X0, lh.reflect.expr A1 X1.
+lh.reify.expr (e.aread X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Expr.aread" C, lh.reify.name "LHL.GAVar" X0 T0, lh.reify.expr X1 T1.
+% Expr.intBinop — Core.lean:L195
+lh.reflect.expr.h "LHL.Expr.intBinop" [A0, A1, A2] (e.ibin X0 X1 X2) :-
+  lh.reflect.ibop A0 X0, lh.reflect.expr A1 X1, lh.reflect.expr A2 X2.
+lh.reify.expr (e.ibin X0 X1 X2) (app C [T0, T1, T2]) :-
+  lh.reify.const "LHL.Expr.intBinop" C, lh.reify.ibop X0 T0, lh.reify.expr X1 T1, lh.reify.expr X2 T2.
+% Expr.intUnop — Core.lean:L196
+lh.reflect.expr.h "LHL.Expr.intUnop" [A0, A1] (e.iun X0 X1) :-
+  lh.reflect.iuop A0 X0, lh.reflect.expr A1 X1.
+lh.reify.expr (e.iun X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Expr.intUnop" C, lh.reify.iuop X0 T0, lh.reify.expr X1 T1.
+% Expr.bvLit — Core.lean:L198
+lh.reflect.expr.h "LHL.Expr.bvLit" [A0, A1] (e.bvlit X0 X1) :-
+  lh.reflect.nat A0 X0, lh.reflect.int A1 X1.
+lh.reify.expr (e.bvlit X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Expr.bvLit" C, lh.reify.nat X0 T0, lh.reify.int X1 T1.
+% Expr.bvCast — Core.lean:L200
+lh.reflect.expr.h "LHL.Expr.bvCast" [A0, A1] (e.bvcast X0 X1) :-
+  lh.reflect.nat A0 X0, lh.reflect.expr A1 X1.
+lh.reify.expr (e.bvcast X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Expr.bvCast" C, lh.reify.nat X0 T0, lh.reify.expr X1 T1.
+% Expr.bvSCast — Core.lean:L202
+lh.reflect.expr.h "LHL.Expr.bvSCast" [A0, A1] (e.bvscast X0 X1) :-
+  lh.reflect.nat A0 X0, lh.reflect.expr A1 X1.
+lh.reify.expr (e.bvscast X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Expr.bvSCast" C, lh.reify.nat X0 T0, lh.reify.expr X1 T1.
+% Expr.bvUnop — Core.lean:L203
+lh.reflect.expr.h "LHL.Expr.bvUnop" [A0, A1, A2] (e.bvun X0 X1 X2) :-
+  lh.reflect.nat A0 X0, lh.reflect.buop A1 X1, lh.reflect.expr A2 X2.
+lh.reify.expr (e.bvun X0 X1 X2) (app C [T0, T1, T2]) :-
+  lh.reify.const "LHL.Expr.bvUnop" C, lh.reify.nat X0 T0, lh.reify.buop X1 T1, lh.reify.expr X2 T2.
+% Expr.bvBinop — Core.lean:L204
+lh.reflect.expr.h "LHL.Expr.bvBinop" [A0, A1, A2, A3] (e.bvbin X0 X1 X2 X3) :-
+  lh.reflect.nat A0 X0, lh.reflect.bbop A1 X1, lh.reflect.expr A2 X2, lh.reflect.expr A3 X3.
+lh.reify.expr (e.bvbin X0 X1 X2 X3) (app C [T0, T1, T2, T3]) :-
+  lh.reify.const "LHL.Expr.bvBinop" C, lh.reify.nat X0 T0, lh.reify.bbop X1 T1, lh.reify.expr X2 T2, lh.reify.expr X3 T3.
+
+% -- BExpr ---
+pred lh.reflect.bexpr i:term, o:lh.bexpr.
+lh.reflect.bexpr T A :- lh.reflect.head T H Args, lh.reflect.bexpr.h H Args A.
+pred lh.reflect.bexpr.h i:string, i:list term, o:lh.bexpr.
+pred lh.reify.bexpr i:lh.bexpr, o:term.
+% BExpr.tt — Core.lean:L209
+lh.reflect.bexpr.h "LHL.BExpr.tt" [] b.tt.
+lh.reify.bexpr b.tt C :- lh.reify.const "LHL.BExpr.tt" C.
+% BExpr.ff — Core.lean:L210
+lh.reflect.bexpr.h "LHL.BExpr.ff" [] b.ff.
+lh.reify.bexpr b.ff C :- lh.reify.const "LHL.BExpr.ff" C.
+% BExpr.intCmp — Core.lean:L211
+lh.reflect.bexpr.h "LHL.BExpr.intCmp" [A0, A1, A2] (b.icmp X0 X1 X2) :-
+  lh.reflect.icop A0 X0, lh.reflect.expr A1 X1, lh.reflect.expr A2 X2.
+lh.reify.bexpr (b.icmp X0 X1 X2) (app C [T0, T1, T2]) :-
+  lh.reify.const "LHL.BExpr.intCmp" C, lh.reify.icop X0 T0, lh.reify.expr X1 T1, lh.reify.expr X2 T2.
+% BExpr.bvCmp — Core.lean:L212
+lh.reflect.bexpr.h "LHL.BExpr.bvCmp" [A0, A1, A2, A3] (b.bvcmp X0 X1 X2 X3) :-
+  lh.reflect.nat A0 X0, lh.reflect.bcop A1 X1, lh.reflect.expr A2 X2, lh.reflect.expr A3 X3.
+lh.reify.bexpr (b.bvcmp X0 X1 X2 X3) (app C [T0, T1, T2, T3]) :-
+  lh.reify.const "LHL.BExpr.bvCmp" C, lh.reify.nat X0 T0, lh.reify.bcop X1 T1, lh.reify.expr X2 T2, lh.reify.expr X3 T3.
+% BExpr.not — Core.lean:L213
+lh.reflect.bexpr.h "LHL.BExpr.not" [A0] (b.not X0) :-
+  lh.reflect.bexpr A0 X0.
+lh.reify.bexpr (b.not X0) (app C [T0]) :-
+  lh.reify.const "LHL.BExpr.not" C, lh.reify.bexpr X0 T0.
+% BExpr.and — Core.lean:L214
+lh.reflect.bexpr.h "LHL.BExpr.and" [A0, A1] (b.and X0 X1) :-
+  lh.reflect.bexpr A0 X0, lh.reflect.bexpr A1 X1.
+lh.reify.bexpr (b.and X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.BExpr.and" C, lh.reify.bexpr X0 T0, lh.reify.bexpr X1 T1.
+% BExpr.or — Core.lean:L215
+lh.reflect.bexpr.h "LHL.BExpr.or" [A0, A1] (b.or X0 X1) :-
+  lh.reflect.bexpr A0 X0, lh.reflect.bexpr A1 X1.
+lh.reify.bexpr (b.or X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.BExpr.or" C, lh.reify.bexpr X0 T0, lh.reify.bexpr X1 T1.
+
+% -- Cmd ---
+pred lh.reflect.cmd i:term, o:lh.cmd.
+lh.reflect.cmd T A :- lh.reflect.head T H Args, lh.reflect.cmd.h H Args A.
+pred lh.reflect.cmd.h i:string, i:list term, o:lh.cmd.
+pred lh.reify.cmd i:lh.cmd, o:term.
+% Cmd.skip — Core.lean:L220
+lh.reflect.cmd.h "LHL.Cmd.skip" [] c.skip.
+lh.reify.cmd c.skip C :- lh.reify.const "LHL.Cmd.skip" C.
+% Cmd.lassign — Core.lean:L221
+lh.reflect.cmd.h "LHL.Cmd.lassign" [A0, A1] (c.lassign X0 X1) :-
+  lh.reflect.name "LHL.Var" A0 X0, lh.reflect.expr A1 X1.
+lh.reify.cmd (c.lassign X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Cmd.lassign" C, lh.reify.name "LHL.Var" X0 T0, lh.reify.expr X1 T1.
+% Cmd.gassign — Core.lean:L222
+lh.reflect.cmd.h "LHL.Cmd.gassign" [A0, A1] (c.gassign X0 X1) :-
+  lh.reflect.name "LHL.GVar" A0 X0, lh.reflect.expr A1 X1.
+lh.reify.cmd (c.gassign X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Cmd.gassign" C, lh.reify.name "LHL.GVar" X0 T0, lh.reify.expr X1 T1.
+% Cmd.store — Core.lean:L224
+lh.reflect.cmd.h "LHL.Cmd.store" [A0, A1, A2] (c.store X0 X1 X2) :-
+  lh.reflect.name "LHL.GAVar" A0 X0, lh.reflect.expr A1 X1, lh.reflect.expr A2 X2.
+lh.reify.cmd (c.store X0 X1 X2) (app C [T0, T1, T2]) :-
+  lh.reify.const "LHL.Cmd.store" C, lh.reify.name "LHL.GAVar" X0 T0, lh.reify.expr X1 T1, lh.reify.expr X2 T2.
+% Cmd.havocL — Core.lean:L226
+lh.reflect.cmd.h "LHL.Cmd.havocL" [A0] (c.havocl X0) :-
+  lh.reflect.name "LHL.Var" A0 X0.
+lh.reify.cmd (c.havocl X0) (app C [T0]) :-
+  lh.reify.const "LHL.Cmd.havocL" C, lh.reify.name "LHL.Var" X0 T0.
+% Cmd.havocG — Core.lean:L227
+lh.reflect.cmd.h "LHL.Cmd.havocG" [A0] (c.havocg X0) :-
+  lh.reflect.name "LHL.GVar" A0 X0.
+lh.reify.cmd (c.havocg X0) (app C [T0]) :-
+  lh.reify.const "LHL.Cmd.havocG" C, lh.reify.name "LHL.GVar" X0 T0.
+% Cmd.assert — Core.lean:L229
+lh.reflect.cmd.h "LHL.Cmd.assert" [A0] (c.assert X0) :-
+  lh.reflect.bexpr A0 X0.
+lh.reify.cmd (c.assert X0) (app C [T0]) :-
+  lh.reify.const "LHL.Cmd.assert" C, lh.reify.bexpr X0 T0.
+% Cmd.assume — Core.lean:L231
+lh.reflect.cmd.h "LHL.Cmd.assume" [A0] (c.assume X0) :-
+  lh.reflect.bexpr A0 X0.
+lh.reify.cmd (c.assume X0) (app C [T0]) :-
+  lh.reify.const "LHL.Cmd.assume" C, lh.reify.bexpr X0 T0.
+% Cmd.ret — Core.lean:L233
+lh.reflect.cmd.h "LHL.Cmd.ret" [] c.ret.
+lh.reify.cmd c.ret C :- lh.reify.const "LHL.Cmd.ret" C.
+% Cmd.retv — Core.lean:L235
+lh.reflect.cmd.h "LHL.Cmd.retv" [A0] (c.retv X0) :-
+  lh.reflect.expr A0 X0.
+lh.reify.cmd (c.retv X0) (app C [T0]) :-
+  lh.reify.const "LHL.Cmd.retv" C, lh.reify.expr X0 T0.
+% Cmd.call — Core.lean:L237
+lh.reflect.cmd.h "LHL.Cmd.call" [A0, A1] (c.call X0 X1) :-
+  lh.reflect.name "LHL.PName" A0 X0, lh.reflect.list lh.reflect.expr A1 X1.
+lh.reify.cmd (c.call X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Cmd.call" C, lh.reify.name "LHL.PName" X0 T0, lh.reify.list {{LHL.Expr}} lh.reify.expr X1 T1.
+% Cmd.lcall — Core.lean:L239
+lh.reflect.cmd.h "LHL.Cmd.lcall" [A0, A1, A2] (c.lcall X0 X1 X2) :-
+  lh.reflect.name "LHL.Var" A0 X0, lh.reflect.name "LHL.PName" A1 X1, lh.reflect.list lh.reflect.expr A2 X2.
+lh.reify.cmd (c.lcall X0 X1 X2) (app C [T0, T1, T2]) :-
+  lh.reify.const "LHL.Cmd.lcall" C, lh.reify.name "LHL.Var" X0 T0, lh.reify.name "LHL.PName" X1 T1, lh.reify.list {{LHL.Expr}} lh.reify.expr X2 T2.
+% Cmd.seq — Core.lean:L240
+lh.reflect.cmd.h "LHL.Cmd.seq" [A0, A1] (c.seq X0 X1) :-
+  lh.reflect.cmd A0 X0, lh.reflect.cmd A1 X1.
+lh.reify.cmd (c.seq X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Cmd.seq" C, lh.reify.cmd X0 T0, lh.reify.cmd X1 T1.
+% Cmd.ite — Core.lean:L241
+lh.reflect.cmd.h "LHL.Cmd.ite" [A0, A1, A2] (c.ite X0 X1 X2) :-
+  lh.reflect.bexpr A0 X0, lh.reflect.cmd A1 X1, lh.reflect.cmd A2 X2.
+lh.reify.cmd (c.ite X0 X1 X2) (app C [T0, T1, T2]) :-
+  lh.reify.const "LHL.Cmd.ite" C, lh.reify.bexpr X0 T0, lh.reify.cmd X1 T1, lh.reify.cmd X2 T2.
+% Cmd.whileDo — Core.lean:L242
+lh.reflect.cmd.h "LHL.Cmd.whileDo" [A0, A1] (c.while X0 X1) :-
+  lh.reflect.bexpr A0 X0, lh.reflect.cmd A1 X1.
+lh.reify.cmd (c.while X0 X1) (app C [T0, T1]) :-
+  lh.reify.const "LHL.Cmd.whileDo" C, lh.reify.bexpr X0 T0, lh.reify.cmd X1 T1.
+
+% -- Proc, Program ---
+pred lh.reflect.proc i:term, o:lh.proc.
+% Proc.mk — Core.lean:L246
+lh.reflect.proc T (proc.mk Ps Ls B) :-
+  lh.reflect.head T "LHL.Proc.mk" [P, L, C],
+  lh.reflect.list (lh.reflect.name "LHL.Var") P Ps, lh.reflect.list (lh.reflect.name "LHL.Var") L Ls,
+  lh.reflect.cmd C B.
+pred lh.reify.proc i:lh.proc, o:term.
+lh.reify.proc (proc.mk Ps Ls B) (app C [P, L, T]) :-
+  lh.reify.const "LHL.Proc.mk" C,
+  lh.reify.list {{LHL.Var}} (lh.reify.name "LHL.Var") Ps P, lh.reify.list {{LHL.Var}} (lh.reify.name "LHL.Var") Ls L,
+  lh.reify.cmd B T.
+
+pred lh.reflect.prog i:term, o:lh.prog.
+% Program.mk — Core.lean:L254
+lh.reflect.prog T (prog.mk Is As Ps M) :-
+  lh.reflect.head T "LHL.Program.mk" [I, A, P, N],
+  lh.reflect.list (lh.reflect.name "LHL.GVar") I Is,
+  lh.reflect.list (lh.reflect.pair (lh.reflect.name "LHL.GAVar") lh.reflect.expr) A As,
+  lh.reflect.list (lh.reflect.pair (lh.reflect.name "LHL.PName") lh.reflect.proc) P Ps,
+  lh.reflect.name "LHL.PName" N M.
+pred lh.reify.prog i:lh.prog, o:term.
+lh.reify.prog (prog.mk Is As Ps M) (app C [I, A, P, N]) :-
+  lh.reify.const "LHL.Program.mk" C,
+  lh.reify.list {{LHL.GVar}} (lh.reify.name "LHL.GVar") Is I,
+  lh.reify.list {{LHL.GAVar × LHL.Expr}} (lh.reify.pair {{LHL.GAVar}} {{LHL.Expr}} (lh.reify.name "LHL.GAVar") lh.reify.expr) As A,
+  lh.reify.list {{LHL.PName × LHL.Proc}} (lh.reify.pair {{LHL.PName}} {{LHL.Proc}} (lh.reify.name "LHL.PName") lh.reify.proc) Ps P,
+  lh.reify.name "LHL.PName" M N.

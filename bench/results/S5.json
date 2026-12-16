@@ -1,0 +1,44 @@
+{
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "machine": "Darwin arm64 arm",
+  "runs": [
+    {
+      "llbc_bytes": 421308,
+      "name": "charon cargo (s5 crate, --cfg lh_verify)",
+      "wall_ms": 233
+    },
+    {
+      "llbc_bytes": 18710,
+      "name": "llbc bytes sum",
+      "wall_ms": 0
+    },
+    {
+      "llbc_bytes": 12753,
+      "name": "llbc bytes area",
+      "wall_ms": 0
+    },
+    {
+      "llbc_bytes": 6195,
+      "name": "llbc bytes bump",
+      "wall_ms": 0
+    },
+    {
+      "llbc_bytes": 5115,
+      "name": "llbc bytes route_tool::bump",
+      "wall_ms": 0
+    },
+    {
+      "llbc_bytes": 4690,
+      "name": "llbc bytes route_macro::bump",
+      "wall_ms": 0
+    },
+    {
+      "llbc_bytes": 5081,
+      "name": "llbc bytes route_doc::bump",
+      "wall_ms": 0
+    }
+  ],
+  "spike": "S5"
+}

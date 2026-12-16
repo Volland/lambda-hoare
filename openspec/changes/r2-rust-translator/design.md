@@ -188,3 +188,14 @@ Signed types read as `Int.bmod ↑x (2^w)`. `old(e)` reads the entry view, and `
 - elaboration time;
 - refusals by constructor;
 - monomorphised instance count.
+
+## Spike outcomes (M0)
+
+S5 changed the contract route ([[decisions#Contracts reach Charon as registered tool attributes]]); this supersedes the `syn` source read above, which becomes unnecessary:
+
+- Users write `#[lh_spec::requires(e)]` / `#[lh_spec::ensures(e)]`. The macro re-emits `#[cfg_attr(lh_verify, lh::requires(e))]`, the crate root carries `#![cfg_attr(lh_verify, feature(register_tool))]` and `#![cfg_attr(lh_verify, register_tool(lh))]`, and `cargo lh` runs `charon cargo --rustc-arg=--cfg=lh_verify`. A stable build never sees the tool attributes, which answers the rejection of `register_tool` above.
+- Do not alias the crate as `lh` (`use lh_spec as lh`): the re-emitted `lh::requires` would then be ambiguous between the tool and the alias.
+- Charon keeps the attributes as `Unknown { path, args }`; the macro route reverses their order and empties `source_text`, so contracts are matched by path, never by position or source text.
+- The LLBC JSON is hash-consed: `{"Deduplicated": n}` refers to an earlier `{"Value": [n, …]}`. The translator resolves these before mapping to `j.*` terms.
+- `x += 1` on `i32` is a call to `add_with_overflow` followed by an `Assert` statement with `check_kind: Overflow(Add)` and failure `panic(panic_const_add_overflow)`; panics are explicit statements, not a separate check constructor.
+- Charon is pinned in `rust/charon-version` (0.1.343, nightly-2026-11-25). `rust/tests/charon/s5.llbc` is the first committed LLBC.

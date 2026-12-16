@@ -1,0 +1,81 @@
+{
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "machine": "Darwin arm64 arm",
+  "runs": [
+    {
+      "heartbeats": 916,
+      "name": "arrayMax",
+      "ok": true,
+      "wall_ms": 111
+    },
+    {
+      "heartbeats": 932,
+      "name": "arrayMaxBuggy",
+      "ok": true,
+      "wall_ms": 113
+    },
+    {
+      "heartbeats": 884,
+      "name": "svSafe",
+      "ok": true,
+      "wall_ms": 108
+    },
+    {
+      "heartbeats": 884,
+      "name": "svBug",
+      "ok": true,
+      "wall_ms": 105
+    },
+    {
+      "heartbeats": 925,
+      "name": "factProg",
+      "ok": true,
+      "wall_ms": 115
+    },
+    {
+      "heartbeats": 928,
+      "name": "clampProg",
+      "ok": true,
+      "wall_ms": 116
+    },
+    {
+      "heartbeats": 1209,
+      "name": "bytesProg",
+      "ok": true,
+      "wall_ms": 159
+    },
+    {
+      "heartbeats": 886,
+      "name": "counterProg",
+      "ok": true,
+      "wall_ms": 105
+    },
+    {
+      "heartbeats": 999,
+      "name": "searchProg",
+      "ok": true,
+      "wall_ms": 125
+    },
+    {
+      "heartbeats": 834,
+      "name": "divProg",
+      "ok": true,
+      "wall_ms": 98
+    },
+    {
+      "heartbeats": 833,
+      "name": "noValProg",
+      "ok": true,
+      "wall_ms": 96
+    },
+    {
+      "heartbeats": 813,
+      "name": "vacuousProg",
+      "ok": true,
+      "wall_ms": 94
+    }
+  ],
+  "spike": "S4"
+}

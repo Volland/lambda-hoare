@@ -1,0 +1,12 @@
+[package]
+name = "lh-spec"
+description = "Prusti-style contract attributes for λHoare (#[lh::requires], #[lh::ensures])."
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true

@@ -14,7 +14,13 @@ Six spikes remove the risks before any design is fixed: the build, reflection, k
 - cites:: [[decisions#Rust semantics as an LF signature on LLBC]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#One repository at Volland/lambda-hoare]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m0-spikes/`, Track A. Status: proposed.
+- cites:: [[decisions#Workspace pins confirmed by S1]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Reflection of LHL syntax by hand]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Refutations by kernel decide confirmed by S3]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Contracts reach Charon as registered tool attributes]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#LLBC semantics as an environment-style LF signature]] {intent: usesConclusionsFrom}
+
+OpenSpec change m0-spikes, Track A. Status: archived, 2026-12-16 (`openspec/changes/archive/2026-12-16-m0-spikes/`). All six spikes met their "done when" conditions; S2's derive route failed and switched to reflection by hand. Numbers in `bench/results/S1.json`–`S6.json`.
 
 ## M1 — Execution layer
 

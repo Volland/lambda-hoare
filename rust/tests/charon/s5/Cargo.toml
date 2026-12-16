@@ -1,0 +1,14 @@
+# Spike S5: three safe functions for Charon, and three ways to carry a contract.
+[package]
+name = "s5"
+edition = "2024"
+version = "0.0.0"
+publish = false
+
+[dependencies]
+lh-spec = { path = "../../../crates/lh-spec" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(lh_verify)'] }
+
+[workspace]

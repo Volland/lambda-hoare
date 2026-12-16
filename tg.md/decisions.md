@@ -435,3 +435,165 @@ Default domain: integers `-3..3`; every integer constant in the program or spec,
 Only `-3..3` and lengths `0..3` (HANDOVER draft): finds Textbook bugs, misses SVD bugs that need a program constant or an overflow boundary.
 
 </option>
+
+## Workspace pins confirmed by S1
+
+LHL @1cd8c69 and lean-elpi v0.4.6 build together on Lean 4.35.0 with no Mathlib, and one file imports both. Clean build: 60 s on an M-series laptop.
+
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+- motivated_by:: [[constraints#LHL is the only trusted semantics]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Spike S1 (`spikes/S1/Imports.lean`, `bench/results/S1.json`).
+
+The pins are by commit for LHL and by tag for lean-elpi; lean-elpi `v0.4.6` is commit `707b20012b03c309941873e00ccb87d131f572de`, and `scripts/check-pins.py` fails if the tag ever moves. No file of LHL is copied or patched.
+
+<option id="pin" outcome="chosen">
+
+`require LHL from git … @ "1cd8c69…"` and `require «lean-elpi» from git … @ "v0.4.6"` in `lakefile.lean`.
+
+</option>
+
+<option id="vendor" outcome="rejected">
+
+Vendoring LHL would copy `Core.lean` into the trusted code of this repository.
+
+</option>
+
+## Reflection of LHL syntax by hand
+
+LHL syntax is reflected into ELPI by hand-written clauses in `elpi/lh_reflect.elpi`, over a type-prefixed AST (`elpi/lh_ast.elpi`), because `deriving instance Elpi` clashes on LHL's short constructor names.
+
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Spikes S2 and S4 (`spikes/S2/`, `spikes/S4/`, `bench/results/S2.json`, `S4.json`). Needs an update of `openspec/changes/m1-execution-layer` (AST constructor names).
+
+Derivation works for the name structures (`Var`, `GVar`, `GAVar`, `PName`) but fails on the operators: the derived ELPI constants are the bare constructor names, so `IntBinOp.div` and `BvUnOp.not` hit ELPI builtins (`div`, `not`), `IntUnOp.neg`/`BvUnOp.neg` collide with each other, and `IntCmpOp.eq` hits `eq`. lean-elpi has no renaming option (`Elpi/Lean/Marshal.lean:232`). `spikes/S2/Derive.lean` pins those errors.
+
+The hand-written route reads a Lean term with `lean.whnf` (spike S4), so `LHL.Notation`, definitions and literal encodings unfold away: `Int.ofNat`/`Int.negSucc` become ELPI ints, and `(-1 : Expr)` stays `e.iun iu.neg (e.lit 1)` as in Lean. All 12 example programs round-trip, checked by `lean.defeq` and by `#guard` with `DecidableEq` (85–168 ms each).
+
+<option id="derive" outcome="rejected">
+
+`deriving instance Elpi for LHL.Cmd, …`: the constructor names clash.
+
+</option>
+
+<option id="by-hand" outcome="chosen">
+
+One reflect and one reify clause per constructor, headed `% <Type>.<ctor> — Core.lean:L<n>`, over AST constructors prefixed by type (`e.lit`, `b.and`, `c.seq`, `ib.add`, `bb.add`, …).
+
+</option>
+
+<consequence kind="good">
+
+The reflected tree is the kernel's view of the program, not a printed form: no parser, no `Repr` strings.
+
+</consequence>
+
+<consequence kind="risk">
+
+A quotation such as `{{@List.nil}}` leaves its universe level unassigned and silently fails `lean.defeq`. The reify clauses take list and pair heads at a concrete level (`{{@List.nil Nat}}`), and a regression test pins it.
+
+</consequence>
+
+## Refutations by kernel decide confirmed by S3
+
+D5 stands: refutations go through `LHL.Interp.not_holds_of_runRefutes`, with the side condition closed by kernel reduction, which costs well under 0.1 s on the textbook cases.
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]]
+- motivated_by:: [[decisions#Refutation search with harvested constants]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Spike S3 (`spikes/S3/`, `bench/results/S3.json`).
+
+On `arrayMaxBuggy` with arrays of length 1, 4 and 16, `decide +kernel` takes 10–28 ms, `decide` 14–56 ms and `rfl` 15–58 ms; fuel beyond what the run needs costs nothing (fuel 100 and 1000 time the same). Fuel 10 is too little for length 16: the run is out of fuel, `runRefutes` is `false`, and all three tactics fail, as they must. `rfl` closes `evalExpr` premises of `WpD.lassign` over a symbolic state, 3 ms for one step and 14 ms for ten.
+
+M2 uses `decide +kernel` by default and picks fuel from the search's own run, plus a margin. Explicit `BigStep` derivations are not needed; they would be usable only in the opsem arm anyway, since `arms/wp.json`, `hoare.json` and `vcgen.json` forbid every `LHL.BigStep.*` constant.
+
+<option id="kernel-decide" outcome="chosen">
+
+`not_holds_of_runRefutes … (by decide +kernel)`.
+
+</option>
+
+<option id="bigstep-derivations" outcome="rejected">
+
+Explicit `BigStep` derivations: not needed by the numbers, and forbidden in three of four arms.
+
+</option>
+
+## Contracts reach Charon as registered tool attributes
+
+Contracts are written `#[lh_spec::requires(..)]`/`#[lh_spec::ensures(..)]`; the `lh-spec` macro re-emits them as `#[cfg_attr(lh_verify, lh::requires(..))]`, and Charon keeps them in the LLBC item metadata as `Unknown { path, args }`.
+
+- motivated_by:: [[decisions#Prusti-style contracts with a Lean escape hatch]]
+- motivated_by:: [[decisions#Charon front end with an ELPI translator]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Spike S5 (`rust/tests/charon/`, `bench/results/S5.json`), Charon 0.1.343 on nightly-2026-11-25 (`rust/charon-version`). Needs an update of `openspec/changes/r2-rust-translator`.
+
+The crate opts in with `#![cfg_attr(lh_verify, feature(register_tool))]` and `#![cfg_attr(lh_verify, register_tool(lh))]`; `cargo lh` runs Charon with `--rustc-arg=--cfg=lh_verify`. A normal stable build never sees the attributes. Findings the translator must respect: the macro route reverses the order of the attributes and drops `source_text`, so contracts are matched by path, never by position; the LLBC JSON is hash-consed (`{"Deduplicated": n}` refers back to `{"Value": [n, …]}`); `bump`'s `*x += 1` becomes an `add_with_overflow` call and an `Assert` statement with `check_kind: Overflow(Add)` whose failure is `panic(panic_const_add_overflow)`. Extraction of the three functions takes 1.5 s cold.
+
+<option id="tool-attr" outcome="chosen">
+
+Registered `lh::` tool attributes under `cfg(lh_verify)`, written through the `lh-spec` macro.
+
+</option>
+
+<option id="macro-expands-to-nothing" outcome="rejected">
+
+An `lh-spec` macro that expands to the bare item: the contract never reaches Charon.
+
+</option>
+
+<option id="doc-text" outcome="deferred">
+
+`#[doc = "lh::requires(..)"]`: it does reach LLBC as `DocComment`, but as free text to parse. Kept as the fallback if a future Charon drops unknown attributes.
+
+</option>
+
+<option id="s5-syn" outcome="rejected">
+
+Reading contracts with `syn` at Charon's spans: not needed, since the attributes survive.
+
+</option>
+
+## LLBC semantics as an environment-style LF signature
+
+S6 confirms the LF route for Track B with one constraint on its shape: binders are evaluated environment-style (`pi x\ binds x V -> eval … (F x) …`), never by substitution, which the export cannot express.
+
+- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Spike S6 (`rust/spikes/S6/Llbc.lean`, `bench/results/S6.json`). Needs an update of `openspec/changes/r1-llbc-semantics`.
+
+The fragment (i32, `Opt`, `Box`, `&mut` into a heap, `let`, `match`, panics) exports to 19 inductive families with 87 constructors in 0.2 s. `lf_certify` proves `reset (Opt::Some(Box::new(5)))` evaluates to `ok vnone` (4 ms, no axioms). The all-outcomes theorem, that every derivation ends in `ok vnone`, is proved by `cases` on the exported families with a 25-line inversion tactic (axioms: `propext`).
+
+Limits found: a premise `eval (F V) R` is "a higher-order variable applied to a non-variable", outside the exportable fragment; binder positions must be written as λs (`let E (x\ F x)`); a binder's domain must be its own syntax family; and LF families named `nat` or `lookup` collide with the export's own `Nat` and `Lookup`. Inversion is the slow part: 6.4 s for this five-line program.
+
+<option id="lf-env" outcome="chosen">
+
+LF signature with environment-style binders, exported by `lf_export`.
+
+</option>
+
+<option id="lf-subst" outcome="rejected">
+
+Substitution semantics for `let`: outside the exportable fragment.
+
+</option>
+
+<option id="s6-lean-deep" outcome="deferred">
+
+A Lean deep embedding of LLBC: the fallback had S6 failed; not needed.
+
+</option>
+
+<consequence kind="good">
+
+LLBC is mostly first-order (locals are places, `match` arms do not bind), so the environment shape costs little beyond `let`.
+
+</consequence>
+
+<consequence kind="risk">
+
+Inversion by `cases` grows fast with program size. R3 must not prove all-outcomes theorems by blind inversion; it needs the R3 proof rules (an invariant per loop, a contract per call) and should measure inversion separately.
+
+</consequence>

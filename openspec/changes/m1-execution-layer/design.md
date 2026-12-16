@@ -94,3 +94,10 @@ Each ELPI file stays under about 400 lines and each Lean test file checks alone 
 - **LHL upstream renames** → `scripts/list-lhl-names.py` lists every LHL constant the clause headers name and fails CI if one disappears at a new pin.
 
 **Measurements** in `bench/results/M1.json`: differential suite wall time and per-program ELPI resolution steps against `run`'s fuel use; `#lh_run` wall time on `arrayMax` with `n = 4, 64, 1024`; reflection time per example program; `BigStep` constructor coverage counts from the random suite.
+
+## Spike outcomes (M0)
+
+- **Reflection is by hand** ([[decisions#Reflection of LHL syntax by hand]]). `elpi/lh_ast.elpi` and `elpi/lh_reflect.elpi` exist from M0: the AST constructors are prefixed by type (`e.lit`, `b.and`, `c.seq`, `ib.add`, `bb.add`, …) because ELPI constants are global and LHL reuses short names. M1 extends `lh_ast.elpi` with `Fault`, `Exit` and states, and moves the reflection into `LambdaHoare/Reflect.lean`. The conditional in "Reflection" above is settled: no derived encoding.
+- Reify clauses take `List`/`Prod` heads at a concrete universe (`{{@List.nil Nat}}`); a bare `{{@List.nil}}` leaves a level metavariable and fails `lean.defeq`.
+- Nested `accumulate` inside an `.elpi` file resolves against the working directory, not the file: Lean files accumulate each `elpi/*.elpi` file explicitly.
+- Reflection of the 12 example programs takes 85–168 ms each with the round trip (`bench/results/S2.json`, `S4.json`).

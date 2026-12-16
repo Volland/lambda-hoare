@@ -1,0 +1,183 @@
+{
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "machine": "Darwin arm64 arm",
+  "runs": [
+    {
+      "heartbeats": 233,
+      "name": "decide_k1_f10",
+      "ok": true,
+      "wall_ms": 15
+    },
+    {
+      "heartbeats": 266,
+      "name": "rfl_k1_f10",
+      "ok": true,
+      "wall_ms": 15
+    },
+    {
+      "heartbeats": 148,
+      "name": "kernel_k1_f10",
+      "ok": true,
+      "wall_ms": 10
+    },
+    {
+      "heartbeats": 233,
+      "name": "decide_k1_f100",
+      "ok": true,
+      "wall_ms": 13
+    },
+    {
+      "heartbeats": 266,
+      "name": "rfl_k1_f100",
+      "ok": true,
+      "wall_ms": 14
+    },
+    {
+      "heartbeats": 148,
+      "name": "kernel_k1_f100",
+      "ok": true,
+      "wall_ms": 9
+    },
+    {
+      "heartbeats": 233,
+      "name": "decide_k1_f1000",
+      "ok": true,
+      "wall_ms": 14
+    },
+    {
+      "heartbeats": 266,
+      "name": "rfl_k1_f1000",
+      "ok": true,
+      "wall_ms": 15
+    },
+    {
+      "heartbeats": 148,
+      "name": "kernel_k1_f1000",
+      "ok": true,
+      "wall_ms": 9
+    },
+    {
+      "heartbeats": 359,
+      "name": "decide_k4_f10",
+      "ok": true,
+      "wall_ms": 21
+    },
+    {
+      "heartbeats": 391,
+      "name": "rfl_k4_f10",
+      "ok": true,
+      "wall_ms": 23
+    },
+    {
+      "heartbeats": 180,
+      "name": "kernel_k4_f10",
+      "ok": true,
+      "wall_ms": 13
+    },
+    {
+      "heartbeats": 359,
+      "name": "decide_k4_f100",
+      "ok": true,
+      "wall_ms": 21
+    },
+    {
+      "heartbeats": 391,
+      "name": "rfl_k4_f100",
+      "ok": true,
+      "wall_ms": 22
+    },
+    {
+      "heartbeats": 180,
+      "name": "kernel_k4_f100",
+      "ok": true,
+      "wall_ms": 12
+    },
+    {
+      "heartbeats": 359,
+      "name": "decide_k4_f1000",
+      "ok": true,
+      "wall_ms": 22
+    },
+    {
+      "heartbeats": 391,
+      "name": "rfl_k4_f1000",
+      "ok": true,
+      "wall_ms": 22
+    },
+    {
+      "heartbeats": 180,
+      "name": "kernel_k4_f1000",
+      "ok": true,
+      "wall_ms": 13
+    },
+    {
+      "heartbeats": 342,
+      "name": "decide_k16_f10",
+      "ok": false,
+      "wall_ms": 17
+    },
+    {
+      "heartbeats": 636,
+      "name": "rfl_k16_f10",
+      "ok": false,
+      "wall_ms": 31
+    },
+    {
+      "heartbeats": 199,
+      "name": "kernel_k16_f10",
+      "ok": false,
+      "wall_ms": 15
+    },
+    {
+      "heartbeats": 945,
+      "name": "decide_k16_f100",
+      "ok": true,
+      "wall_ms": 53
+    },
+    {
+      "heartbeats": 977,
+      "name": "rfl_k16_f100",
+      "ok": true,
+      "wall_ms": 53
+    },
+    {
+      "heartbeats": 337,
+      "name": "kernel_k16_f100",
+      "ok": true,
+      "wall_ms": 26
+    },
+    {
+      "heartbeats": 945,
+      "name": "decide_k16_f1000",
+      "ok": true,
+      "wall_ms": 52
+    },
+    {
+      "heartbeats": 977,
+      "name": "rfl_k16_f1000",
+      "ok": true,
+      "wall_ms": 53
+    },
+    {
+      "heartbeats": 337,
+      "name": "kernel_k16_f1000",
+      "ok": true,
+      "wall_ms": 25
+    },
+    {
+      "heartbeats": 56,
+      "name": "wp_lassign_symbolic",
+      "ok": true,
+      "wall_ms": 3
+    },
+    {
+      "heartbeats": 293,
+      "name": "wp_lassign_seq10_symbolic",
+      "ok": true,
+      "wall_ms": 12
+    }
+  ],
+  "spike": "S3"
+}

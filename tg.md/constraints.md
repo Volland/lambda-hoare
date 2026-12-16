@@ -38,3 +38,11 @@ ELPI search, the Charon translator and the Rust proof rules stay untrusted: each
 The project has no money for API calls. Anything that uses an LLM must run inside the owner's Claude Pro subscription, within its usage limits.
 
 - constrains:: [[decisions#LLM runs inside a Pro subscription]] {strength: must}
+
+## Benchmark refutations see only Core and Interp.Sound
+
+Inside a benchmark task file, a refutation may use only `LHL.Core` and `LHL.Interp.Sound`: every arm's scope imports `LHL.Interp.Sound` and none imports `LHL.Interp.Entry`.
+
+So `mkEntry` and `not_holds_of_runMain` are not available there; the entry state's `IsEntryState` proof is built directly, as `LHL/Examples/WP.lean:374` does.
+
+- constrains:: [[decisions#Refutations by kernel decide confirmed by S3]] {strength: must, source: "LHL docs/arms/*.md, LHL/WP/WPHelpers.lean:92"}
