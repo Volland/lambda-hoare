@@ -1,0 +1,74 @@
+\section{Introduction}
+\label{sec:intro}
+
+Foundational proof-carrying code~\citep{appel2001fpcc} trusts a proof checker and a semantics,
+and nothing else. Leanified Hoare Logic~\citep{pichardie2026lhl} revisits that idea for program
+proof by AI agents. A small imperative language gets a trusted big-step semantics in
+Lean~\citep{demoura2021lean4}. The language has procedures, global scalars and arrays, unbounded
+integers and bit-vector operators, \code{havoc}, \code{assume}, \code{assert} and early
+\code{return}. Three program logics are proved sound and relatively complete against that semantics,
+and a fourth method reasons on the semantics directly. An agent proves programs in any of them, and
+the kernel checks every proof.
+
+\LHL's experiments ask which method makes the agent's work easiest. On the 83 Textbook programs of
+its report, at a budget of 25 Lean checks, the results are:
+\begin{itemize}
+\item verification-condition generation (VCGen): 96.4\,\%;
+\item Hoare logic: 95.2\,\%;
+\item weakest preconditions (WP): 94.0\,\%;
+\item the operational method: 89.2\,\%.
+\end{itemize}
+With 5 checks VCGen keeps 80.7\,\%, and the others fall to 57.8–62.7\,\%~\citep[§6.2]{pichardie2026lhl}.
+
+The methods differ in what the agent does. In the Hoare and WP methods the agent drives the
+derivation itself, one rule application at a time. Intermediate assertions are already Lean
+metavariables, fixed by the agent's later steps rather than written out. In WP only the invariant is
+written by hand~\citep[§4.4, Fig.~9]{pichardie2026lhl}. The agent still chooses each rule, keeps the
+goals in order and closes every side goal. In VCGen the agent writes loop invariants and optional
+\emph{cuts}, assertions placed at the join after a conditional. A generator then produces the
+conditions, and the agent proves them.
+
+\paragraph{\lh.} The derivation an agent drives in the Hoare and WP methods is fixed by the
+program's syntax once the invariants are known. Only the side goals call for reasoning. λProlog~\citep{millernadathur2012} was designed for this kind of syntax-directed
+derivation. In it, assertions are λ-terms, universally quantified premises are \code{pi} goals, and
+an unknown assertion is a logic variable that higher-order pattern
+unification~\citep{miller1991llambda} solves. We restate \LHL's semantics and proof rules as
+λProlog clauses, one per rule, running inside Lean through lean-elpi~\citep{leanelpi}, an embedding
+of the ELPI interpreter~\citep{dunchev2015elpi}. The clauses are used three ways.
+\begin{itemize}
+\item \textbf{Run.} A first-order mirror of \LHL's big-step semantics executes programs. A
+  differential suite keeps it in agreement with \LHL's verified interpreter.
+\item \textbf{Search.} Backtracking over inputs and \code{havoc} choices finds counterexamples.
+  Each one becomes a kernel-checked theorem \code{¬ LHL.Holds spec prog} through \LHL's lemma
+  \code{not\_holds\_of\_runRefutes}.
+\item \textbf{Prove.} Clauses for the Hoare and WP judgments build a whole derivation from a
+  certificate of invariants and contracts. No agent is involved after the certificate.
+\end{itemize}
+
+\paragraph{Contributions.} Each one is stated against its nearest prior work (§\ref{sec:related}).
+\begin{enumerate}
+\item A proof-producing generator for the Hoare and WP judgments of a verified program logic, written
+  as one λProlog clause per rule. Unlike classic proof-producing VC generators~\citep{gordon1989mechanizing,homeier1995vcg},
+  it emits terms of an \emph{existing} judgment that an external grader re-checks under per-method
+  scope rules. Unlike Foundational Proof Certificates~\citep{chihani2017fpc}, it targets a program
+  logic in a dependently typed kernel rather than a sequent calculus
+  (§\ref{sec:approach-proof}).
+\item A refinement check of the λProlog VC generator against \LHL's generator by
+  definitional equality in Lean, condition by condition (§\ref{sec:approach-vcgen}).
+\item Counterexample search whose every result is a kernel-checked refutation through \LHL's
+  verified interpreter (§\ref{sec:approach-refute}).
+\item An evaluation plan on \LHL's Textbook benchmark, judged by \LHL's grader
+  (§\ref{sec:evaluation}). It covers certificates extracted from \LHL's references or written by
+  hand, and optionally an LLM agent that writes only certificates.
+\end{enumerate}
+
+\paragraph{What this paper does not claim.}
+\begin{itemize}
+\item A refutation proves that a program is wrong. A failed search proves nothing, and \lh never
+  reports one as evidence of correctness.
+\item A proof is about \LHL's semantics, not about any compiled program.
+\item Invariants and contracts are not always the whole of the creative input. Some side goals need
+  a lemma, such as the one-step lemma on factorial that \LHL's reference proof
+  states~\citep[§4.4]{pichardie2026lhl}. A certificate cannot carry one, so such tasks fail in \lh,
+  and we count them.
+\end{itemize}

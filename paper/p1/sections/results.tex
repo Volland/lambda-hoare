@@ -1,0 +1,56 @@
+\section{Results}
+\label{sec:results}
+
+\noindent\emph{Every value in this section is generated from the benchmark's result files. A
+\pending{key} marks a value whose result file does not exist yet.}
+
+\paragraph{Coverage without an LLM (RQ\ref{rq:coverage}).}
+Table~\ref{tab:coverage} gives the positive tasks that pass \code{lhl-check} in each arm. The
+\arm{lh} failures break down by cause as follows: unification \res{nollm.lh.fail.unif}, closer
+\res{nollm.lh.fail.closer}, rejected certificate \res{nollm.lh.fail.cert}, and mirror or generator
+mismatch \res{nollm.lh.fail.mismatch}.
+Hand-written certificates were needed for \res{nollm.hand.tasks} tasks, with a median of
+\res{nollm.hand.revisions} revisions each.
+
+\begin{table}[tbp]
+  \centering\small
+  \caption{Positive Textbook tasks passing \code{lhl-check}, without an LLM.}
+  \label{tab:coverage}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    arm & solved (of \res{nollm.positive}) & from extracted certificates \\
+    \midrule
+    \arm{lh}          & \res{nollm.lh.solved}          & \res{nollm.lh.solved_extracted} \\
+    \arm{vcgen+cuts}  & \res{nollm.vcgen_cuts.solved}  & \res{nollm.vcgen_cuts.solved_extracted} \\
+    \arm{vcgen−cuts}  & \res{nollm.vcgen_nocuts.solved} & \res{nollm.vcgen_nocuts.solved_extracted} \\
+    \arm{hoare}       & \res{nollm.hoare.solved}       & \res{nollm.hoare.solved_extracted} \\
+    \arm{wp}          & \res{nollm.wp.solved}          & \res{nollm.wp.solved_extracted} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Size of the creative input (RQ\ref{rq:size}).}
+Over \res{size.paired_tasks} positive tasks with a VCGen reference, the median ratio of certificate
+lines to reference lines is \res{size.median_ratio} (H1 predicts at most 0.25). The median exported
+script has \res{size.export_lines_median} lines.
+
+\paragraph{Where the derivation needs help (RQ\ref{rq:inference}).}
+The passing \arm{lh} proofs have these side goals, all closed by the fixed closer: definedness
+\res{side.defined}, guard \res{side.guard}, exit \res{side.exit}, and \code{strengthen}
+implications \res{side.strengthen}.
+The side goal left open on failing tasks is most often of kind \res{side.open_top_kind}.
+
+\paragraph{Refutations (RQ\ref{rq:refute}).}
+\code{lh\_refute} refuted \res{refute.textbook_not_ok} of the 23 negative tasks with no input. The
+median counterexample has a total absolute value of \res{refute.witness_size_median}, the median
+emitted fuel is \res{refute.fuel_median}, and the median kernel check takes
+\res{refute.kernel_ms_median}\,ms.
+
+\paragraph{Agent effort (RQ\ref{rq:agent}, conditional).}
+\res{llm.status}
+
+\paragraph{Cost (RQ\ref{rq:cost}).}
+On \code{chain n} for \(n = 2…10\), the best fit for the kernel term's DAG size is
+\res{m3.chain.dag_fit}, and for the exported script it is \res{m3.chain.export_fit}. The raw
+series are in the appendix. The median kernel check over all passing \arm{lh} proofs uses
+\res{m3.heartbeats_median} heartbeats.

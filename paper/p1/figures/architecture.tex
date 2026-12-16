@@ -1,0 +1,59 @@
+% Figure 1 — layers and trust. Absolute layout in millimetres; fits a 150 mm text width.
+\begin{tikzpicture}[x=1mm, y=1mm]
+  % ---- inputs ----
+  \node[box, text width=46mm] (cert) at (40,0) {\textbf{Certificate}\\[-1pt]
+    {\footnotesize \code{LHL.Vcgen.Annots}: invariants, contracts}\\[-1pt]
+    {\footnotesize\itshape written by a human or an LLM}};
+  \node[box, text width=40mm] (prog) at (100,0) {\textbf{Program and specification}\\[-1pt]
+    {\footnotesize \code{LHL.Program}, \code{LHL.Spec}}\\[-1pt]
+    {\footnotesize\itshape from the task}};
+
+  % ---- untrusted layers ----
+  \node[ubox, minimum width=108mm] (reflect) at (70,-20)
+    {\textbf{Reflection}\quad{\footnotesize \code{\{\{ \}\}} and \code{lean.whnf}: Lean term \(\to\) ELPI term}};
+  \node[ubox, text width=42mm, minimum height=20mm] (exec) at (40,-39)
+    {\textbf{Execution layer}\\[-1pt]{\footnotesize\itshape first-order}\\[2pt]
+     {\footnotesize \code{lh.run}: mirror of \code{BigStep}}\\
+     {\footnotesize \code{lh.search}: witnesses}};
+  \node[ubox, text width=42mm, minimum height=20mm] (proof) at (100,-39)
+    {\textbf{Proof layer}\\[-1pt]{\footnotesize\itshape higher-order}\\[2pt]
+     {\footnotesize one clause per \code{WpD}/\code{HoareP} rule;}\\
+     {\footnotesize assertions are λ-terms, \(M, R\) logic variables}};
+  \node[ubox, text width=42mm] (resid) at (100,-61)
+    {\textbf{Residual goals}\\[-1pt]{\footnotesize \code{omega}, \code{simp}, \code{rfl}; fixed per method}};
+  \begin{scope}[on background layer]
+    \node[zone=untrust, fill=untrustbg!60, fit=(reflect)(exec)(proof)(resid), inner xsep=7mm, inner ysep=5mm] (U) {};
+  \end{scope}
+  \node[rotate=90, font=\footnotesize\bfseries, text=untrust] at ([xshift=3.2mm]U.west) {untrusted: \lh};
+
+  % ---- reference interpreter (outside both zones) ----
+  \node[box, text width=19mm, font=\footnotesize] (interp) at (-1,-39)
+    {\textbf{\code{LHL.Interp}}\\ verified reference};
+
+  % ---- trusted base ----
+  \node[tbox, minimum width=108mm, minimum height=8mm] (kernel) at (70,-84)
+    {\textbf{Lean kernel} \;+\; \LHL \code{Core.lean} @\,\code{1cd8c69}};
+  \begin{scope}[on background layer]
+    \node[zone=trust, fill=trustbg!70, fit=(kernel), inner xsep=7mm, inner ysep=3mm] (T) {};
+  \end{scope}
+  \node[rotate=90, font=\scriptsize\bfseries, text=trust] at ([xshift=3.2mm]T.west) {trusted};
+
+  % ---- outputs ----
+  \node[box=trust, line width=0.9pt, text width=96mm] (thm) at (70,-102)
+    {\code{theorem : LHL.Hoare.ProgramProvable S P}\quad or\quad \code{theorem : ¬ LHL.Holds S P}};
+  \node[box, text width=96mm] (grader) at (70,-118)
+    {\textbf{\code{lhl-check}} {\footnotesize (\LHL's grader): elaboration, axioms, arm scope, forbidden constants}};
+
+  % ---- arrows ----
+  \draw[flow] (cert.south) -- (cert.south |- reflect.north);
+  \draw[flow] (prog.south) -- (prog.south |- reflect.north);
+  \draw[flow] (reflect.south -| exec.north) -- (exec.north);
+  \draw[flow] (reflect.south -| proof.north) -- (proof.north);
+  \draw[flow] (exec.east) -- node[above, lbl] {filters} (proof.west);
+  \draw[flow] (proof.south) -- (resid.north);
+  \draw[flow] (resid.south) -- node[right, lbl] {proof term} (resid.south |- T.north);
+  \draw[flow] (exec.south) -- node[left, lbl, align=right, pos=0.45] {witness, closed by\\ \code{not\_holds\_of\_}\\\code{runRefutes}} (exec.south |- T.north);
+  \draw[<->, line width=0.6pt, draw=ink, dashed] (interp.east) -- (interp.east -| U.west);
+  \draw[flow] (T.south -| thm.north) -- (thm.north);
+  \draw[flow, dashed] (thm.south) -- node[right, lbl] {exported script} (grader.north);
+\end{tikzpicture}

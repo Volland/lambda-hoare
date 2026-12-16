@@ -301,3 +301,14 @@ The 2–3 case-study crates are chosen against written criteria before any work 
 - motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
 
 Status: proposed, from `openspec/changes/r4-std-contracts/design.md`.
+
+## P1 plan revised after the editor review
+
+P1's main baseline is the vcgen arm, run with and without LHL's cuts. Its hypotheses are restated so that each can fail, and its size test pairs each task with its VCGen reference.
+
+- motivated_by:: [[decisions#P1 evaluates both without and with an LLM]] {note: "refines the measures; replaces the 'unification unaided' share with failure causes and side goals by kind"}
+- motivated_by:: [[decisions#Certificates hold no cuts]] {note: "the cost of refusing cuts on chain n is now H3"}
+
+Status: proposed, from the 2026-12-16 editor review (`paper/p1/reviews/editor-2026-12-16.md`); listed in the paper's §5.5.
+
+The old H1 compared certificates with LHL's reference Hoare proofs, and none exist at `1cd8c69`: `refs/textbook/` holds opsem, vcgen and wp only. The old H2, and the old H1's "zero intermediate assertions", were true by construction. H4 targeted the weakest arm at five checks (hoare, 62.7 %) instead of vcgen (80.7 %). Accepting this needs new measurements in M3 and M5: chain n = 2…10 with tree, DAG and exported-script sizes; failure causes; side goals by kind; vcgen with and without cuts; Lean elaborations per `lh` check; frozen prompts.

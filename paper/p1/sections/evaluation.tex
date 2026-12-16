@@ -1,0 +1,150 @@
+\section{Evaluation Plan}
+\label{sec:evaluation}
+
+This plan was fixed before any proof-layer result existed. Any change to its questions, metrics or
+hypotheses is listed in §\ref{sec:evaluation-changes}, with its reason.
+
+\subsection{Benchmark and arms}
+
+We use \LHL's Textbook benchmark at commit \code{1cd8c69}: 84 tasks, 61 of them positive. Negative
+tasks, whose specification does not hold, are evaluated separately (RQ4). The comparison has five
+arms:
+\begin{itemize}
+\item \arm{vcgen}, run twice: \arm{vcgen+cuts} keeps \LHL's cuts, and \arm{vcgen−cuts} drops them;
+\item \arm{wp};
+\item \arm{hoare};
+\item \arm{lh}, which is graded as a Hoare proof (Figure~\ref{fig:design}).
+\end{itemize}
+Our main comparison is \arm{lh} against \arm{vcgen}. Both take the same certificate, and they differ
+in who proves the conditions: a fixed closer in \arm{lh}, an agent or a person in \arm{vcgen}.
+\arm{hoare} and \arm{wp} are secondary comparisons. The opsem arm is out of scope, and we cite \LHL's
+results for it. Every attempt in every arm is spliced into \LHL's task template and judged by
+\code{lhl-check}, and only that verdict counts.
+
+\begin{figure}[tbp]
+  \centering
+  \input{figures/design}
+  \caption{Evaluation design. Two modes over the positive Textbook tasks. Without an LLM,
+    certificates come from \LHL's VCGen references or are written by hand. With an LLM, one model
+    writes certificates (\arm{lh}) or full proofs (the other arms) under the same budget. Both
+    modes end at \LHL's grader. The LLM mode runs only if \LHL's licence terms permit it.}
+  \label{fig:design}
+\end{figure}
+
+\subsection{Research questions}
+
+\begin{researchq}[Coverage without an LLM]\label{rq:coverage}
+How many positive tasks pass \code{lhl-check} in each arm? Certificates are extracted from \LHL's
+VCGen references (any cut dropped for \arm{lh}) or written by hand. Each \arm{lh} failure is reported
+by exactly one cause: a unification failure, a closer failure, a rejected certificate (a cut, or
+every candidate refuted by execution), or a mismatch between the mirror and \LHL or between the two
+VC generators.
+Extracted and hand-written certificates are reported separately.
+\end{researchq}
+
+\begin{researchq}[Size of the creative input]\label{rq:size}
+How large is a \lh certificate compared with \LHL's reference proof for the same task? The
+comparison is paired, task by task, over the positive tasks that have a VCGen reference. We report
+the ratio of certificate lines to reference lines for each task, and the median of the ratios. We
+also report the size of \lh's exported script, the object \code{lhl-check} actually grades.
+\end{researchq}
+
+\begin{researchq}[Where the derivation needs help]\label{rq:inference}
+In the passing \arm{lh} proofs, how many side goals of each kind (definedness, guard, exit,
+\code{strengthen} implication) does each step of the fixed closer discharge? On the failing tasks,
+which kind is left open?
+\end{researchq}
+
+\begin{researchq}[Refutations]\label{rq:refute}
+How many negative Textbook tasks does \code{lh\_refute} refute with no human input, and at what
+kernel cost? \LHL's agents already refute all 23 by running the programs~\citep[§6.2]{pichardie2026lhl}.
+So the question is about automation and kernel cost, not coverage. Metrics: tasks refuted, the size of
+the counterexample, the emitted fuel, and the kernel check time.
+\end{researchq}
+
+\begin{researchq}[Agent effort, conditional]\label{rq:agent}
+With one fixed model and the same budget, how does an agent that writes only certificates
+(\arm{lh}) compare with agents that write full proofs? Metrics, as in \LHL's report: share solved
+within \(k\) checks for \(k \le 25\), tokens and wall time.
+\end{researchq}
+
+\begin{researchq}[Cost of the proofs]\label{rq:cost}
+What do the built proofs cost? Metrics: kernel check time; heartbeats, Lean's deterministic
+measure of elaboration work; the kernel term's size, as a tree and as a DAG; and the exported
+script's size. Each is reported on \LHL's \code{chain n} for every \(n\) from 2 to 10, next to \LHL's \code{vc} and
+\code{vcj} numbers from \code{VcSize.lean}.
+\end{researchq}
+
+\paragraph{Hypotheses.} Each of these can fail.
+\begin{enumerate}
+\item[H1] Over the positive tasks that have a VCGen reference, the median ratio of \lh certificate
+  lines to reference proof lines is at most \(1/4\).
+\item[H2] No \arm{lh} failure on a positive task with an extracted certificate is caused by
+  unification. Every such failure is a closer failure or a rejected certificate.
+\item[H3] On \code{chain n} for \(n = 2…10\), the kernel term's DAG size and the exported script's
+  size both grow linearly in \(n\). A linear fit must beat an exponential fit on each series.
+\item[H4] (RQ5 only) At a budget of 5 checks, \arm{lh} solves more positive tasks than
+  \arm{vcgen}, whose agent may write cuts. As a secondary comparison, it also solves more than \arm{hoare}.
+\end{enumerate}
+A hypothesis that the results contradict is reported as contradicted. It is not reworded.
+
+\subsection{Protocol}
+
+\paragraph{Without an LLM.} One command runs every positive task in every arm from committed
+certificates. It needs no network access, and it is deterministic. Hand-written certificates are
+committed before that run. For each one we report who wrote it and how many revisions it took.
+
+\paragraph{With an LLM.} This part starts only after an accepted decision that \LHL's licence terms
+permit evaluating a model on its tasks. The runner enforces this gate. Each attempt runs
+headless Claude Code with one fixed model, \res{llm.model}, in a fresh folder, on the dates
+\res{llm.dates}. Its tools are limited to that folder and to one \code{check} command. The budget is
+25 checks, 900\,s of wall time and 120 turns.
+\begin{itemize}
+\item \textbf{A check} is one top-level submission. In \arm{lh} one check may run several Lean
+  elaborations, one for each surviving candidate. We report their number, heartbeats and wall time
+  per check.
+\item \textbf{On failure}, the \arm{lh} agent sees the rule, the program point and the open side
+  goal, the same block a person sees. The other arms see Lean's error, as in \LHL's harness.
+\item \textbf{Prompts.} All four prompts are frozen in the repository before the first run and
+  printed in an appendix.
+\end{itemize}
+There is one sample per task and arm, throttled to fit a subscription's usage limits. No paid API is
+used.
+
+\subsection{Threats to validity}
+
+\begin{itemize}
+\item \textbf{Harness.} Our harness is not \LHL's lhl-harness. We replicate its workspace, prompts
+  and limits through \LHL's runner, but absolute numbers are not comparable with \LHL's report. Only
+  the differences between arms within our runs are. The model also differs from \LHL's.
+\item \textbf{Model and samples.} One model and one sample per task give no variance estimate. We
+  report counts and paired per-task outcomes, not significance.
+\item \textbf{Certificates from references.} RQ1 uses invariants that \LHL's VCGen references
+  contain. It measures the machinery, not invariant discovery.
+\item \textbf{Selection.} The same author designs \lh and writes the hand-written certificates. We
+  report those certificates separately, and commit them before the run.
+\item \textbf{Contamination.} The tasks and \LHL's references are public. A model that has seen them
+  is helped most where the answer is the reference's invariant, that is, in \arm{lh} and \arm{vcgen}.
+  Contamination therefore favours the arms of our main comparison over \arm{hoare} and \arm{wp}.
+\item \textbf{Scope.} Textbook programs are small. The other benchmark families are out of scope:
+  SV-COMP-derived programs (SVD) and C-library functions (CLIB). A positive result says nothing
+  about larger programs.
+\end{itemize}
+
+\subsection{Changes to this plan}
+\label{sec:evaluation-changes}
+
+The first version of the plan was revised after an internal review on 2026-12-16, before any
+proof-layer result existed. The changes:
+\begin{itemize}
+\item The main baseline is now \arm{vcgen}, run with and without \LHL's cuts. It was \arm{hoare},
+  which disagreed with the introduction.
+\item H1 originally compared certificates with \LHL's reference Hoare proofs. None exist at
+  \code{1cd8c69}, so H1 now compares, task by task, with the VCGen references.
+\item H1's clause that certificates hold no intermediate assertion was dropped, and so was the old H2
+  (every \code{seq} assertion solved by unification). Both were true by construction. The new H2 is
+  about the cause of each failure.
+\item H3 used two points, \(n = 5\) and \(n = 10\). It now uses \(n = 2…10\), with tree and DAG
+  sizes, and covers the exported script as well as the kernel term.
+\item RQ5 now defines a check, says what the \lh agent sees on failure, and requires frozen prompts.
+\end{itemize}

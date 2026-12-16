@@ -2,6 +2,16 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## P1 — Paper revision after editor review (`p1-paper`), 2026-12-16
+
+- Draft (20 pages, results pending) published on Zenodo as a preprint: DOI 10.5281/zenodo.25303799. Later versions with results are to be uploaded as new versions of the same record.
+- Premise corrected against LHL's report (Fig. 9, §4.4): LHL's Hoare proofs already leave intermediate assertions as metavariables; λHoare's contribution is restated as a proof-producing generator for the Hoare and WP judgments, positioned against proof-producing VCGs and Foundational Proof Certificates.
+- "Only invariants and contracts are needed" is now an aim: tasks whose side goals need a lemma (e.g. LHL's factorial) fail by design and are counted by cause.
+- `ite`/`whileDo` clauses described through LHL's `ite_bw` and `strengthen`; the 2^n tree-size risk on conditional chains is stated and becomes H3.
+- Evaluation: vcgen is the main baseline (with and without cuts); H1–H4 restated so each can fail; paired per-task size test; `chain n` for n = 2…10; §5.5 lists the plan changes. `scripts/results.py` gains the matching keys and prints the plan's digest.
+- Figures: Fig. 3 at text width, Fig. 4 redrawn with shape-coded marks, Fig. 5 overlap fixed. Bibliography: 15 new entries, missing page numbers added.
+- Proposed decision: "P1 plan revised after the editor review" (`tg.md/decisions-proposed.md`).
+
 ## M1 — Execution layer (`m1-execution-layer`), 2026-12-16
 
 - ELPI mirror of LHL: `elpi/lh_ast.elpi` (one declaration per constructor of the syntax and result types, Fault, Exit, states), `elpi/lh_eval.elpi` (`evalExpr`/`evalBExpr`/`evalArgs`, Euclidean division and BitVec operators in clauses), `elpi/lh_bigstep.elpi` (`lh.run` mirroring `LHL.Interp.run`: 39 `BigStep` clauses, 10 propagation arms, fuel, havoc oracle and enumeration with replay), `elpi/lh_show.elpi` (entry state as `mkEntry`, printing), `elpi/lh_reify.elpi` (derivations to `LHL.BigStep` terms).

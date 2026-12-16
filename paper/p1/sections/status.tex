@@ -1,0 +1,18 @@
+\begin{center}
+\fcolorbox{rule}{pendingbg}{\parbox{0.92\linewidth}{\small
+\textbf{Status of this draft.}
+\begin{itemize}
+\item \textbf{Built:} the execution layer (§\ref{sec:approach-exec}), with its differential suite
+  against \LHL's interpreter, and six feasibility spikes. Their result files exist.
+\item \textbf{Not built:} the refutation search, the proof layer, VCGen and the benchmark runs. For
+  these, §\ref{sec:approach} and §\ref{sec:trust} describe the design, not measured behaviour.
+\item \textbf{Evaluation plan:} §\ref{sec:evaluation} was fixed before any proof-layer result
+  existed. The spike measurements (\code{arrayMax}, \code{arrayMaxBuggy}) were seen while writing
+  it. The plan's digest, \res{plan.digest}, is printed by the final build next to the results.
+  §\ref{sec:evaluation-changes} lists every change made to the plan since its first version.
+\item \textbf{Results:} each \pending{key} in §\ref{sec:results} names the result field that will
+  fill it. The final build refuses to run while any marker remains.
+\end{itemize}
+Every claim about \LHL is taken from its report~\citep{pichardie2026lhl} or its sources at commit
+\code{1cd8c69}.}}
+\end{center}

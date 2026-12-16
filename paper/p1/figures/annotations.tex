@@ -1,0 +1,54 @@
+% Figure 4 — who does each part of a proof, per arm. Marks differ by shape, not only by colour.
+\begin{tikzpicture}[font=\small, x=1cm, y=1cm]
+  \tikzset{
+    agent/.style={circle, fill=given, minimum size=3.4mm, inner sep=0pt},
+    opt/.style={diamond, draw=given, line width=1pt, fill=white, minimum size=4.2mm, inner sep=0pt},
+    mvar/.style={regular polygon, regular polygon sides=3, draw=given, line width=1pt, fill=white,
+                 minimum size=4.6mm, inner sep=0pt},
+    tool/.style={rectangle, draw=ink, fill=rule!45, minimum size=3.2mm, inner sep=0pt},
+    unif/.style={circle, draw=inferred, line width=1.3pt, fill=white, minimum size=3.4mm, inner sep=0pt},
+    refused/.style={cross out, draw=given, line width=1.2pt, minimum size=3mm, inner sep=0pt},
+    na/.style={text=rule},
+  }
+  % column heads
+  \foreach \x/\t/\s in {6.6/\arm{wp}/\LHL, 8.2/\arm{hoare}/\LHL, 9.8/\arm{vcgen}/\LHL, 11.6/\arm{lh}/\lh}
+    \node[align=center, font=\small\bfseries] at (\x,0.75) {\t\\[-2pt]{\footnotesize\mdseries\itshape \s}};
+  \fill[inferred!8, rounded corners=3pt] (10.85,0.25) rectangle (12.35,-6.35);
+  \draw[rule, line width=0.4pt] (-0.2,0.2) -- (12.4,0.2);
+
+  \foreach \y/\lab in {
+      -0.45/loop invariant,
+      -1.30/procedure contract,
+      -2.15/derivation steps (rule and order),
+      -3.00/assertion between commands,
+      -3.85/precondition of a leaf command,
+      -4.70/assertion at a join (cut),
+      -5.55/side goals}
+    \node[anchor=west] at (0,\y) {\lab};
+  \foreach \y in {-0.875,-1.725,-2.575,-3.425,-4.275,-5.125}
+    \draw[rule!50, line width=0.3pt] (-0.2,\y) -- (12.4,\y);
+
+  % invariant and contract: written in every arm
+  \foreach \x in {6.6,8.2,9.8,11.6} { \node[agent] at (\x,-0.45) {}; \node[agent] at (\x,-1.30) {}; }
+  % derivation steps
+  \node[agent] at (6.6,-2.15) {}; \node[agent] at (8.2,-2.15) {}; \node[tool] at (9.8,-2.15) {}; \node[tool] at (11.6,-2.15) {};
+  % assertion between commands
+  \node[tool] at (6.6,-3.00) {}; \node[mvar] at (8.2,-3.00) {}; \node[tool] at (9.8,-3.00) {}; \node[unif] at (11.6,-3.00) {};
+  % leaf precondition
+  \node[tool] at (6.6,-3.85) {}; \node[mvar] at (8.2,-3.85) {}; \node[tool] at (9.8,-3.85) {}; \node[unif] at (11.6,-3.85) {};
+  % cut
+  \node[na] at (6.6,-4.70) {—}; \node[na] at (8.2,-4.70) {—}; \node[opt] at (9.8,-4.70) {}; \node[refused] at (11.6,-4.70) {};
+  % side goals
+  \node[agent] at (6.6,-5.55) {}; \node[agent] at (8.2,-5.55) {}; \node[agent] at (9.8,-5.55) {}; \node[tool] at (11.6,-5.55) {};
+
+  % legend
+  \begin{scope}[shift={(0,-6.95)}, font=\footnotesize]
+    \node[agent] (a) at (0.15,0) {};     \node[anchor=west] at (a.east) {agent writes or does it};
+    \node[opt] (o) at (4.6,0) {};        \node[anchor=west] at (o.east) {agent may write};
+    \node[refused] (r) at (8.6,0) {};    \node[anchor=west] at (r.east) {refused in the certificate};
+    \node[mvar] (m) at (0.15,-0.6) {};   \node[anchor=west] at (m.east) {Lean metavariable, fixed by the agent's later steps};
+    \node[tool] (t) at (0.15,-1.2) {};   \node[anchor=west] at (t.east) {tactic, generator, clauses or fixed closer (no new lemmas)};
+    \node[unif] (u) at (0.15,-1.8) {};   \node[anchor=west] at (u.east) {logic variable, solved by unification};
+    \node[na, anchor=west] at (8.45,-1.8) {— not in the method};
+  \end{scope}
+\end{tikzpicture}

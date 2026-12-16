@@ -1,0 +1,45 @@
+\section{Trust and Comparability}
+\label{sec:trust}
+
+\paragraph{Trusted base.} The trusted base is \LHL's \code{Core.lean} at commit \code{1cd8c69}
+and the Lean kernel. \lh adds no trusted code. The following can all be wrong without making a false
+theorem provable, because each only produces a term that the kernel checks: reflection, both layers of clauses,
+certificate reading, candidate search and the residual tactics. Theorem statements mention only
+\LHL's definitions and the program and specification under test. A theorem \code{ProgramProvable S P} of a method means \code{Holds S P} through that method's soundness
+theorem, which \LHL proves.
+
+\paragraph{lean-elpi runs inside the elaborator.} ELPI is native code loaded into the Lean process
+that elaborates \lh's tactics. A defect there could corrupt that process. It cannot reach a
+benchmark verdict, for two reasons:
+\begin{itemize}
+\item Every proof is exported as a plain Lean script.
+\item \LHL's grader re-elaborates that script in a separate process, inside a container built from
+  \LHL's runner, which does not load lean-elpi.
+\end{itemize}
+For benchmark verdicts, the grader's statement matching and scope check are therefore part of what is
+trusted, as they are for \LHL's arms.
+
+\paragraph{The exported proof.} The export prints one \code{refine} step per node of the
+derivation. Each step names its constructor and writes every inferred assertion out, as in
+\code{(R := fun σ => …)}. Certificate content appears only after delta- and beta-reduction
+(§\ref{sec:approach-cert}). Each side goal is followed by the tactic that closed it. The printed
+script is re-elaborated under the task template's header before it is submitted.
+
+\paragraph{Axioms.} Every theorem is audited with \code{\#print axioms}. Only \code{propext},
+\code{Classical.choice} and \code{Quot.sound} are allowed. \code{sorry}, \code{native\_decide} and
+new axioms are forbidden, and the test suite enforces the audit.
+
+\paragraph{Comparability.} A positive proof for a method is a term of that method's judgment. It
+stays inside the arm's scope and avoids the arm's forbidden constants. A Hoare proof never touches
+\code{BigStep}. A WP proof never uses the soundness theorem to escape into \code{Safe}. \lh's own
+scope check is a convenience. Where it disagrees with \code{lhl-check}, the grader wins.
+
+\paragraph{Discipline.} Three rules govern every mirror of a reference: the interpreter
+(§\ref{sec:approach-exec}), the kernel (§\ref{sec:approach-refute}) and VCGen's generator
+(§\ref{sec:approach-vcgen}).
+\begin{enumerate}
+\item On disagreement the reference wins.
+\item A fix changes only the clauses, never the reference.
+\item The case is kept as a regression test.
+\end{enumerate}
+A specification is never weakened to make a proof pass.

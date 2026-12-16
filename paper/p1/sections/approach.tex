@@ -1,0 +1,215 @@
+\section{Semantics and Proof Rules as Clauses}
+\label{sec:approach}
+
+Figure~\ref{fig:architecture} shows the layers. A Lean program, an \LHL \code{Program} value, is
+reflected into an ELPI term with \code{\{\{ \}\}} and \code{lean.whnf}. Two layers of clauses
+work on it: the first-order \emph{execution layer} runs programs, and the higher-order
+\emph{proof layer} builds proof terms. Both are untrusted, and both hand the kernel a term to check.
+
+\begin{figure}[tbp]
+  \centering
+  \input{figures/architecture}
+  \caption{Layers of \lh. Everything in the amber zone is untrusted: the certificate, the
+    reflection, both layers of clauses and the residual tactics. The trusted base (blue) is
+    \LHL's \code{Core.lean} and the Lean kernel, unchanged from \LHL. \LHL's grader re-checks
+    every exported proof within the arm's scope.}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Execution layer: running the semantics}
+\label{sec:approach-exec}
+
+This layer is built. It mirrors \code{BigStep} constructor by constructor. Each clause is headed by
+the constructor and source line it restates, for example \code{\% BigStep.seq\_ok — Core.lean:L<n>},
+and a script checks that clauses and constructors are in bijection at the pinned commit. Following
+\LHL's interpreter \code{run}, the mirror takes a fuel argument and an \emph{oracle}, a list of the
+values \code{havoc} returns. It returns an outcome and a first-order derivation tree that names the
+constructor used at each step.
+
+The mirror is untrusted, and \LHL's verified interpreter is the reference. A differential suite
+runs \LHL's 12 example programs and about 200 generated programs on both. On any disagreement the
+reference wins: the clause is fixed and the case becomes a regression test. Because \code{run} is a
+function, the mirror must also have exactly one solution in oracle mode, so that backtracking never
+invents a second outcome.
+
+\subsection{Search: refutations through the verified interpreter}
+\label{sec:approach-refute}
+
+To refute \code{Holds S P}, \lh enumerates entry states and \code{havoc} values, smallest total
+absolute value first. Scalars range over a small interval, the integer literals of the program and
+specification, and the bit-vector boundaries. Arrays whose length is free get lengths 0 to 4, with
+elements from the same domain. A length the program fixes is kept.
+
+Each candidate is filtered by the precondition and then run by the mirror. Fuel deepens from \(10^2\)
+to \(10^3\) to \(10^4\). A run that faults or breaks the postcondition is a \emph{witness}.
+
+The witness is not trusted either (Figure~\ref{fig:refutation}). It is passed to
+\code{not\_holds\_of\_runRefutes}, a lemma \LHL derives from its interpreter's soundness. The lemma's
+remaining side condition, that \code{run} at the emitted fuel refutes the specification, is closed by
+\code{decide} in the kernel. If the kernel disagrees with the mirror, the kernel wins, and the search
+reports a mirror disagreement rather than trying another candidate. When nothing is found, \lh
+reports the domain and fuel it searched and states that this is not evidence of correctness.
+
+\begin{figure}[tbp]
+  \centering
+  \input{figures/refutation}
+  \caption{A refutation. The ELPI search is an untrusted oracle for a witness. The theorem
+    \code{¬ LHL.Holds S P} rests only on \LHL's lemma and a kernel evaluation of \LHL's
+    interpreter.}
+  \label{fig:refutation}
+\end{figure}
+
+\subsection{Proof layer: one clause per rule}
+\label{sec:approach-proof}
+
+This layer is designed but not yet built. In it, an assertion is an ELPI function from states to
+Lean propositions, of type \code{term -> term}. A goal for the Hoare method is
+\code{lh.hoare C Q P Pf}. It takes a command \code{C} and a postcondition \code{Q}, and returns a
+precondition \code{P} and a proof term \code{Pf} of \(\code{HoareP}\;F\;Γ\;P\;C\;Q\). Below we
+leave the procedure table \(F\) and the contracts \(Γ\) implicit.
+
+There is one clause per constructor. The sequence rule and the local-assignment rule are shown in
+Listing~\ref{lst:clauses}. In \LHL's notation they read
+\[
+\infer[seq]{\code{HoareP}\;P\;c_1\;(\code{SeqPost}\;R\;Q) \qquad \code{HoareP}\;R\;c_2\;Q}
+            {\code{HoareP}\;P\;(c_1 \mathbin{;} c_2)\;Q}
+\]
+\[
+\infer[lassign]{∀σ.\; P\,σ → ∃v.\;\code{evalExpr}\;e\;σ = \code{.ok}\;v ∧ Q\,(\code{.ok}\;(σ[x↦v]))}
+               {\code{HoareP}\;P\;(x \mathbin{:=} e)\;Q}
+\]
+Here \code{SeqPost R Q} passes normal completion of \(c_1\) to \(R\), and early exits straight
+to \(Q\).
+
+\begin{lstlisting}[language=elpi,caption={Two proposed clauses of the Hoare proof layer.
+  \texttt{R} and \texttt{P} are logic variables; no certificate supplies them.},
+  label={lst:clauses},captionpos=b,float=tbp]
+% HoareP.seq — Hoare/Hoare.lean:L124
+lh.hoare (app {{LHL.Cmd.seq}} [C1, C2]) Q P Pf :-
+  lh.hoare C2 Q R Pf2,               % second premise first: solves R
+  lh.seq-post R Q Q1,                % Q1 e = SeqPost R Q e
+  lh.hoare C1 Q1 P Pf1,
+  lh.assn R RL,
+  Pf = {{ @LHL.Hoare.HoareP.seq _ _ _ _ _ lp:{{RL}} _
+           lp:{{Pf1}} lp:{{Pf2}} }}.
+
+% HoareP.lassign — Hoare/Hoare.lean:L84
+lh.hoare (app {{LHL.Cmd.lassign}} [X, E]) Q P Pf :-
+  pi s\ P s = {{ ∃ v, LHL.evalExpr lp:{{E}} lp:{{s}} = .ok v ∧
+                      lp:{{Q}} (.ok (LHL.State.updLocal lp:{{s}} lp:{{X}} v)) }},
+  lh.assn P PL,
+  Pf = {{ @LHL.Hoare.HoareP.lassign _ _ lp:{{X}} lp:{{E}} lp:{{PL}} lp:{{Q}}
+           (fun _ h => h) }}.
+\end{lstlisting}
+
+\paragraph{Intermediate assertions.} In the \code{lassign} clause, the equation
+\code{pi s\textbackslash\ P s = t} is a pattern: the unknown \code{P} is applied to the
+eigenvariable \code{s}. Its unique solution, \(\code{P := s\textbackslash\ t}\), is the textbook
+assignment axiom. In the \code{seq} clause, the middle assertion \code{R} starts as a logic variable.
+Solving the second premise first instantiates it to the precondition derived for \(c_2\). The first
+premise is then proved against \code{SeqPost R Q}. Figure~\ref{fig:unification} traces this on a
+fragment of \code{arrayMax}.
+
+Lean's unifier can solve the same equations. That is how \LHL's interactive Hoare proofs leave
+assertions as metavariables~\citep[Fig.~9]{pichardie2026lhl}. What the clauses add is the rest of
+the work the agent does in those proofs: choosing the rule for each command, solving the premises
+in an order that leaves every unknown a pattern, and stating the side goals each rule creates.
+
+\paragraph{Preconditions are always outputs.} \code{HoareP} has no rule of consequence, and two of
+its rules take the precondition as an input. In \code{ite}, the branches get
+\(λσ.\,P\,σ ∧ ⟦b⟧σ = \code{true}\) and its negation. In \code{whileDo}, a premise demands
+\(∀σ.\,P\,σ → I\,σ\). If such an input reached a leaf, the leaf's equation \code{P s = t} would
+be rigid on both sides rather than a pattern. The clauses therefore never use those two rules
+directly. Instead they use derived rules that \LHL proves in \code{HoareHelpers}, inside the hoare
+arm's scope:
+\begin{itemize}
+\item For conditionals, \code{ite\_bw} takes the two branch preconditions \(P_1\) and \(P_2\) as
+  outputs. It concludes with the precondition
+  \(λσ.\,∃\,bv.\;⟦b⟧σ = \code{.ok}\;bv ∧ (bv = \code{true} → P_1\,σ) ∧ (bv = \code{false} → P_2\,σ)\).
+\item For loops, the clause sets \(P := I\), so \code{whileDo}'s first premise is
+  \code{fun \_ h => h}. The body is derived backwards from \code{LoopPost I Q} to some
+  precondition \(P_b\). \code{strengthen} then turns \(P_b\) into the rule's
+  \(λσ.\,I\,σ ∧ ⟦b⟧σ = \code{true}\), and leaves the implication between the two as a side goal.
+\end{itemize}
+Every side goal the clauses create is of one of four kinds: definedness of an expression, a loop
+guard's definedness, a loop exit, or an implication from \code{strengthen}. The evaluation counts
+them by kind.
+
+\paragraph{Size on chains of conditionals.} Solving the second premise first avoids one source of
+blow-up. The trivial choice \(M := λτ.\;\code{WpD}\;F\;Γ\;c_2\;Q\;τ\) for \code{WpD.seq} would
+re-derive \(c_2\) once for each exit of \(c_1\). A second source remains. \(P_1\) and \(P_2\) in
+\code{ite\_bw} both contain the precondition of whatever follows the conditional. On a chain of
+\(n\) conditionals, the inferred precondition is therefore a tree of size \(2^n\), even though it is
+a DAG of linear size. This is exactly why \LHL's VCGen needs a cut at each join to stay linear
+(\code{LHL/Tests/VcSize.lean}).
+
+The kernel term can share the repeated subterm. A printed proof cannot, unless the shared assertion
+is bound once by name. \lh refuses cuts written in a certificate (§\ref{sec:approach-cert}), so the
+naming has to be automatic: each join assertion is bound by a \code{let} or a \code{have}.
+Whether this keeps both the kernel term and the exported script linear is hypothesis H3
+(§\ref{sec:evaluation}). It is measured on \LHL's \code{chain n}.
+
+\begin{figure}[tbp]
+  \centering
+  \input{figures/unification}
+  \caption{Inferring the Hoare assertions of \code{i := 1 ; WHILE …} in \code{arrayMax}, in the
+    order shown. (1) The loop clause takes \(I\) (brick) from the certificate, framed and applied
+    to the entry state \(σ_0\). (2) The loop's precondition fixes the logic variable \(?R := I\)
+    (green). (3) \code{pi s\textbackslash\ P s = t} is a pattern, so \(?P := λσ.\,t\). Solid
+    boxes are sub-derivations. Dashed boxes are side goals for the fixed closer.}
+  \label{fig:unification}
+\end{figure}
+
+\paragraph{Side goals.} What the clauses leave open are facts about integers and arrays. Examples:
+a guard implies a bound, or an array read preserves an invariant. They go to a closer fixed for
+each method and drawn only from that method's scope. For instance, \LHL's \code{wp\_eval\_omega} is
+used in the WP arm only, since it lies outside the hoare arm's scope. Evaluation facts such as
+\(\code{evalExpr}\;e\;σ = \code{.ok}\;v\) for a concrete \(e\) are closed by \code{rfl}.
+
+A closer does not invent lemmas. \LHL's reference proof of \code{factorial} needs a one-step lemma
+on the factorial function, \((i-1)! \cdot i = i!\) for \(1 ≤ i\), stated over \code{Int}, and a rewrite with
+it. No certificate field can carry that lemma. Such a task fails in \lh, and the failure is
+reported as a closer failure (§\ref{sec:evaluation}).
+
+\subsection{Certificates: invariants and contracts only}
+\label{sec:approach-cert}
+
+A certificate is a value of \LHL's type \code{LHL.Vcgen.Annots}. Per procedure, a \code{ProcAnn}
+holds a contract (\code{spec}), loop invariants in pre-order (\code{invs}), cuts and an arity
+flag. We use this format unchanged, so an agent writing a \lh certificate writes the same object as
+\LHL's VCGen agent, minus the cuts. \lh refuses every \code{some} cut. A cut is an assertion at a
+join, which \lh infers, and binding the join assertion by name is \lh's job, not the certificate
+writer's (Figure~\ref{fig:annotations}). The cost of this choice on conditional chains is measured
+(H3).
+
+Three further rules make one certificate usable by every method:
+\begin{itemize}
+\item \textbf{Two-state invariants.} An \code{Inv} is \code{State → State → Prop}. As in \LHL's
+  VCGen, it is applied to the entry state of the enclosing body and conjoined with VCGen's
+  \emph{frame}: every slot the loop body does not write keeps its value. The same certificate then
+  serves WP, Hoare and VCGen.
+\item \textbf{Inlined content.} Certificate content enters proof terms only after delta- and
+  beta-reduction, so that no constant defined in a certificate file appears in a graded proof.
+\item \textbf{Candidates.} A certificate may list several candidates per procedure. ELPI discards
+  those whose invariants are false on concrete runs of the execution layer. Lean tries the
+  survivors in order.
+\end{itemize}
+
+\begin{figure}[tbp]
+  \centering
+  \input{figures/annotations}
+  \caption{Who does each part of a proof, by arm. In \LHL's hoare arm, intermediate assertions are
+    metavariables that the agent's later steps fix~\citep[Fig.~9]{pichardie2026lhl}. In wp the state
+    stays concrete. In the \lh arm, no agent acts after the certificate, and a cut in a certificate
+    is refused.}
+  \label{fig:annotations}
+\end{figure}
+
+\subsection{VCGen}
+\label{sec:approach-vcgen}
+
+For the VCGen method, the clauses mirror \code{annot}, \code{vcj} and \code{rel} equation by
+equation and keep \LHL's goal markers. Before any proof is built, \code{lean.defeq} checks the
+computed conditions against \LHL's \code{ProcVC} and \code{MainVC}. A mismatch is reported by
+marker path. The ELPI generator is thus a checked refinement of \LHL's, never a replacement. An
+opsem prover is future work.

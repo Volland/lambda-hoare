@@ -1,0 +1,42 @@
+% Figure 2 — refutation pipeline: untrusted search above, trusted check below.
+% Absolute layout in millimetres, 120 mm wide.
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \tikzset{rstep/.style={ubox, text width=23mm, minimum height=14mm},
+           rtstep/.style={tbox, text width=23mm, minimum height=14mm}}
+
+  % untrusted search
+  \node[rstep] (dom)  at (-45,0) {\textbf{Domain}\\[-1pt]{\footnotesize small range, literals, bit-vector bounds}};
+  \node[rstep] (enum) at (-15,0) {\textbf{Enumerate}\\[-1pt]{\footnotesize smallest total \(|·|\) first}};
+  \node[rstep] (pre)  at ( 15,0) {\textbf{Filter}\\[-1pt]{\footnotesize by the precondition}};
+  \node[rstep] (run)  at ( 45,0) {\textbf{Run mirror}\\[-1pt]{\footnotesize \code{lh.run}, fuel \(10^2, 10^3, 10^4\)}};
+  \begin{scope}[on background layer]
+    \node[zone=untrust, fill=untrustbg!60, fit=(dom)(enum)(pre)(run), inner sep=4mm] (U) {};
+  \end{scope}
+  \node[anchor=south west, font=\footnotesize\bfseries, text=untrust] at (U.north west) {untrusted search (ELPI)};
+
+  % trusted check
+  \node[box, text width=25mm, minimum height=14mm] (wit) at (45,-30)
+    {\textbf{Witness}\\[-1pt]{\footnotesize entry values,\\ \code{havoc} oracle, fuel \(n\)}};
+  \node[rtstep, text width=25mm] (lemma) at (12,-30) {\code{not\_holds\_of\_}\\[-2pt]\code{runRefutes}\\[-1pt]{\footnotesize \LHL's lemma}};
+  \node[rtstep] (kern) at (-18,-30) {\textbf{Kernel \code{decide}}\\[-1pt]{\footnotesize \code{run} at fuel \(n\) refutes}};
+  \node[box=trust, line width=0.9pt, text width=17mm, minimum height=14mm] (thm) at (-48,-30)
+    {\code{¬ LHL.Holds}\\\code{S P}};
+  \begin{scope}[on background layer]
+    \node[zone=trust, fill=trustbg!70, fit=(lemma)(kern), inner sep=3mm] (T) {};
+  \end{scope}
+  \node[anchor=north west, font=\footnotesize\bfseries, text=trust] at (T.south west) {trusted check (\LHL and the kernel)};
+
+  % nothing found
+  \node[box, draw=rule, text width=40mm, font=\footnotesize] (none) at (60,27)
+    {Nothing found: report the domain and fuel; \emph{not} a claim of correctness.};
+
+  \draw[flow] (dom) -- (enum);
+  \draw[flow] (enum) -- (pre);
+  \draw[flow] (pre) -- (run);
+  \draw[flow] (40,7) -- (40,15) -| node[pos=0.25, above, lbl] {next candidate} (enum.north);
+  \draw[flow, dashed] (52,7) -- (none.south -| 52,0);
+  \draw[flow] (run.south) -- node[right, lbl] {fault, or post fails} (wit.north);
+  \draw[flow] (wit) -- (lemma);
+  \draw[flow] (lemma) -- (kern);
+  \draw[flow] (kern) -- (thm);
+\end{tikzpicture}

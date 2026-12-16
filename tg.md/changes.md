@@ -113,6 +113,15 @@ A reviewed library of assumed contracts for the std API, conformance-tested agai
 
 OpenSpec change `openspec/changes/r4-std-contracts/`, Track B. Status: proposed.
 
+## P1 — Paper
+
+Paper P1 drafted ahead of its results: a LaTeX source whose every measured number is read from `bench/results/*.json`, so a draft prints pending markers and a final build refuses them.
+
+- cites:: [[decisions#Two tracks and two papers]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#P1 evaluates both without and with an LLM]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/p1-paper/`, Track A. Status: proposed; scaffold built. Revised 2026-12-16 after an editor review: premise corrected against LHL's Fig. 9 (assertions are already metavariables in LHL's Hoare proofs), the "only invariants and contracts" claim restated as an aim with failures counted by cause, vcgen as the main baseline, falsifiable hypotheses ([[decisions-proposed#P1 plan revised after the editor review]]).
+
 ## Spec rigor review
 
 Fixes from the 2026-12-16 architecture review (`openspec/reviews/2026-12-16-all.md`), folded into the owning changes M0–M6 and R1–R4 rather than kept as a change of their own.

@@ -1,0 +1,76 @@
+\section{A Certificate and a Theorem}
+\label{app:certificate}
+
+A certificate for \LHL's \code{arrayMax}, as \lh is designed to read it. It is an ordinary Lean
+value of \LHL's type. A person can write it, it can be extracted from \LHL's VCGen reference, or an
+agent can produce it.
+
+\begin{lstlisting}[language=lean]
+-- certs/arrayMax.lean
+import LHL
+open LHL LHL.Vcgen
+def arrayMax.cert : Annots :=
+  [(⟨"main"⟩, { spec := mainContract,
+                invs := [fun σ₀ σ => 0 ≤ σ.loc ⟨"i"⟩ ∧
+                           σ.loc ⟨"i"⟩ ≤ (σ.glob.arrs ⟨"a"⟩).length ∧ …] })]
+\end{lstlisting}
+
+The theorems \lh produces from it have the statements \LHL's methods define. ELPI builds their proofs
+and the kernel checks them:
+
+\begin{lstlisting}[language=lean]
+theorem arrayMax_hoare_ok : LHL.Hoare.ProgramProvable arrayMaxSpec arrayMax := by
+  lh_hoare cert := arrayMax.cert
+theorem arrayMax_wp_ok : LHL.WP.ProgramProvable arrayMaxSpec arrayMax := by
+  lh_wp cert := arrayMax.cert
+theorem arrayMaxBuggy_not_ok : ¬ LHL.Holds arrayMaxSpec arrayMaxBuggy := by
+  lh_refute          -- expected witness: n = 1, a = [-1]
+\end{lstlisting}
+
+These \code{by lh\_…} forms are what a user writes. They cannot appear in a graded file, whose
+imports are fixed. What \code{lhl-check} receives instead is the exported script
+(§\ref{sec:trust}). It has one \code{refine} per derivation node, with every inferred assertion
+written out, and LHL tactics only. Each theorem is audited with \code{\#print axioms}.
+
+\section{Cost on Chains of Conditionals}
+\label{app:chain}
+
+Table~\ref{tab:chain} gives the raw series behind RQ\ref{rq:cost}. Sizes are counted in Lean
+expression nodes: the tree counts every repeated subterm again, the DAG counts each one once.
+
+\begin{table}[h]
+  \centering\small
+  \caption{Proofs of \LHL's \code{chain n} built by \lh.}
+  \label{tab:chain}
+  \begin{tabular}{@{}rccc@{}}
+    \toprule
+    \(n\) & kernel term, tree & kernel term, DAG & exported script, lines \\
+    \midrule
+    2  & \res{m3.chain.2.tree}  & \res{m3.chain.2.dag}  & \res{m3.chain.2.export_lines} \\
+    3  & \res{m3.chain.3.tree}  & \res{m3.chain.3.dag}  & \res{m3.chain.3.export_lines} \\
+    4  & \res{m3.chain.4.tree}  & \res{m3.chain.4.dag}  & \res{m3.chain.4.export_lines} \\
+    5  & \res{m3.chain.5.tree}  & \res{m3.chain.5.dag}  & \res{m3.chain.5.export_lines} \\
+    6  & \res{m3.chain.6.tree}  & \res{m3.chain.6.dag}  & \res{m3.chain.6.export_lines} \\
+    7  & \res{m3.chain.7.tree}  & \res{m3.chain.7.dag}  & \res{m3.chain.7.export_lines} \\
+    8  & \res{m3.chain.8.tree}  & \res{m3.chain.8.dag}  & \res{m3.chain.8.export_lines} \\
+    9  & \res{m3.chain.9.tree}  & \res{m3.chain.9.dag}  & \res{m3.chain.9.export_lines} \\
+    10 & \res{m3.chain.10.tree} & \res{m3.chain.10.dag} & \res{m3.chain.10.export_lines} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Artifact}
+\label{app:artifact}
+
+The repository holds everything this paper describes:
+\begin{itemize}
+\item the clauses (\code{elpi/lh\_*.elpi});
+\item the tactics (\code{LambdaHoare/});
+\item the certificates (\code{certs/});
+\item the benchmark driver (\code{bench/});
+\item this paper's source (\code{paper/p1/}).
+\end{itemize}
+The result files are \code{bench/results/*.json}. \code{paper/p1/scripts/results.py} turns them into
+every number in §\ref{sec:results}, and \code{paper/p1/build.sh --final} refuses to build while any
+value is missing. The digest printed in the status box is the SHA-256 prefix of the evaluation plan's
+source, \code{sections/evaluation.tex}.
