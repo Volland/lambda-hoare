@@ -1,0 +1,69 @@
+% λHoare opsem proof layer: M3's WP clauses (elpi/lh_wp.elpi) over `LambdaHoare.Opsem.SafeD`.
+%
+% `SafeD` (LambdaHoare/Opsem/Rules.lean) restates `WpD`'s rules inside the opsem scope; its
+% soundness `safe_of` is proved by induction on `LHL.BigStep`.  `lh.opsem.q` runs the WP query and
+% reads every `LHL.WP.WpD.<rule>` of the term as `LambdaHoare.Opsem.SafeD.<rule>` through the table
+% below: one row per rule the WP clauses emit.  A `WpD` rule missing from the table stops the query,
+% so no `LHL.WP` constant reaches an opsem term.
+%
+/* @tg: implements:: [[openspec:lh-opsem#Opsem proofs stay inside the opsem scope]] {confidence: partial} */
+/* @tg: implements:: [[openspec:lh-opsem#Opsem sequence and loop rules]] */
+
+% `lh.opsem.rule WpD SafeD`: the opsem rule that replaces a WP rule.
+pred lh.opsem.rule o:string, o:string.
+lh.opsem.rule "skip" "skip".
+lh.opsem.rule "lassign" "lassign".
+lh.opsem.rule "gassign" "gassign".
+lh.opsem.rule "store" "store".
+lh.opsem.rule "havocL" "havocL".
+lh.opsem.rule "havocG" "havocG".
+lh.opsem.rule "assert" "assert".
+lh.opsem.rule "assume_true" "assume_true".
+lh.opsem.rule "assume_false" "assume_false".
+lh.opsem.rule "assume_iff" "assume_iff".
+lh.opsem.rule "ret" "ret".
+lh.opsem.rule "retv" "retv".
+lh.opsem.rule "seq" "seq".
+lh.opsem.rule "ite_true" "ite_true".
+lh.opsem.rule "ite_false" "ite_false".
+lh.opsem.rule "ite_cases" "ite_cases".
+lh.opsem.rule "whileDo" "whileDo".
+lh.opsem.rule "call" "call".
+lh.opsem.rule "lcall" "lcall".
+lh.opsem.rule "call_returning" "call_returning".
+lh.opsem.rule "call_void" "call_void".
+lh.opsem.rule "lcall_returning" "lcall_returning".
+
+% The WP query, its term read over `SafeD`.
+pred lh.opsem.q i:term, i:string, i:string, i:string, i:list string, i:list lh.cinfo,
+  o:string, o:int, o:int, o:int, o:int.
+lh.opsem.q ProgT Proc S0 Q Invs Cs Src N NS NI NL :-
+  lh.wp.q ProgT Proc S0 Q Invs Cs Src0 N NS NI NL,
+  lh.str.split "LHL.WP.WpD." Src0 [Hd|Parts],
+  std.map Parts lh.opsem.part Parts1,
+  std.string.concat "LambdaHoare.Opsem.SafeD." [Hd|Parts1] Src.
+
+% A piece of the term that followed `LHL.WP.WpD.`: its rule name, read through the table.
+pred lh.opsem.part i:string, o:string.
+lh.opsem.part P P1 :-
+  LP is size P, lh.str.word P 0 LP L, W is substring P 0 L, lh.opsem.rule W W1, !,
+  Rest is substring P L (LP - L), P1 is W1 ^ Rest.
+lh.opsem.part P _ :-
+  M is "lh_opsem: no SafeD rule for LHL.WP.WpD." ^ P, lean.error M.
+
+% `lh.str.word S I N J`: `J` is the end of the identifier characters of `S` from `I`.
+pred lh.str.word i:string, i:int, i:int, o:int.
+lh.str.word S I N J :- I < N, C is substring S I 1, rex.match "[A-Za-z_]" C, !,
+  I1 is I + 1, lh.str.word S I1 N J.
+lh.str.word _ I _ I.
+
+% `lh.str.split Sep S Parts`: `S` cut at every occurrence of `Sep`.
+pred lh.str.split i:string, i:string, o:list string.
+lh.str.split Sep S [Pre|Parts] :- N is size S, M is size Sep, lh.str.find Sep M S N 0 J, J >= 0, !,
+  Pre is substring S 0 J, K is J + M, Post is substring S K (N - K), lh.str.split Sep Post Parts.
+lh.str.split _ S [S].
+
+pred lh.str.find i:string, i:int, i:string, i:int, i:int, o:int.
+lh.str.find _ M _ N I -1 :- I + M > N, !.
+lh.str.find Sep M S _ I I :- X is substring S I M, X = Sep, !.
+lh.str.find Sep M S N I J :- I1 is I + 1, lh.str.find Sep M S N I1 J.

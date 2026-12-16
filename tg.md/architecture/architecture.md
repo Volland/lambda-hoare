@@ -6,3 +6,5 @@ How λHoare's layers are built, one file per layer.
 - [[refutations]] — `lh_refute`: the search domain, candidate order, precondition filter, proof term, witness tiers and failure reports (M2)
 - [[wp-rules]] — the `WpD` constructors and `WPHelpers` lemmas the WP clauses emit, with their clauses (M3)
 - [[hoare-rules]] — the `HoareP` constructors and `HoareHelpers` backward rules the Hoare clauses emit, with their clauses (M3)
+- [[vcgen-rules]] — the `annotAux`, `vcj` and `rel` equations of LHL's VCGen with their clauses, and the markers the conditions keep (M4)
+- [[opsem-rules]] — the `BigStep` constructors `safe_of` inverts, the opsem contracts and evaluation equations (M4)

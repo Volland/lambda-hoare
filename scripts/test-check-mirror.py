@@ -68,6 +68,28 @@ def main() -> int:
         code, out = run("--proof", "--elpi", str(elpi))
         ok &= check(code == 1 and "missing: LHL.WP.WpD.assume_false (LHL/WP/WP.lean:116)" in out.splitlines(),
                     "removed proof clause header is named")
+    # @tg: verifies:: [[openspec:lh-vcgen#VC clauses mirror vcj#VCGen coverage passes]]
+    code, out = run("--vcgen")
+    ok &= check(code == 0 and out.startswith("vcj 16/16, rel 15/15, annotAux 15/15"), "VCGen mirror passes")
+    with tempfile.TemporaryDirectory() as tmp:
+        elpi = pathlib.Path(tmp) / "elpi"
+        shutil.copytree(ROOT / "elpi", elpi)
+        f = elpi / "lh_vcgen.elpi"
+        f.write_text("\n".join(l for l in f.read_text().splitlines()
+                               if not l.startswith("% vcj.whileDo — Vcgen/Vcgen.lean:L568")) + "\n")
+        code, out = run("--vcgen", "--elpi", str(elpi))
+        ok &= check(code == 1 and "missing: LHL.Vcgen.vcj.whileDo (LHL/Vcgen/Vcgen.lean:568)" in out.splitlines(),
+                    "removed vcj clause header is named")
+    # @tg: verifies:: [[openspec:lh-opsem#Safe rules by BigStep inversion#Opsem coverage passes]]
+    code, out = run("--opsem")
+    ok &= check(code == 0 and out.startswith("BigStep 39/39 inverted"), "opsem inversion coverage passes")
+    with tempfile.TemporaryDirectory() as tmp:
+        rules = pathlib.Path(tmp) / "Rules.lean"
+        rules.write_text("\n".join(l for l in (ROOT / "LambdaHoare" / "Opsem" / "Rules.lean").read_text().splitlines()
+                                   if "-- BigStep.store_oob — " not in l) + "\n")
+        code, out = run("--opsem", "--rules", str(rules))
+        ok &= check(code == 1 and "missing: BigStep.store_oob (Core.lean:L452)" in out.splitlines(),
+                    "a BigStep constructor not inverted is named")
     return 0 if ok else 1
 
 

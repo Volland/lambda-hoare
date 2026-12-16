@@ -34,15 +34,26 @@ def importClosure (env : Environment) (roots : List Name) : NameSet := Id.run do
         todo := imp.module :: todo
   return seen
 
-/-- `grade/LhlCheck.lean:158`. -/
+/-- `grade/LhlCheck.lean:158`, plus the other lemmas Lean realizes on demand for a definition:
+    `congr_simp`, `congr_eq_<n>`, `hcongr_<n>`, `splitter` and `_simp_<n>`. λHoare's test files import more than
+    an arm's scope (and each other), so such a lemma may be found in a module outside it
+    (`LHL.upd.congr_simp` in `LHL.Lib.Eval`, `LHL.IsEntryState.match_1.congr_eq_2` in another test
+    file), where a submission importing the scope alone would realize it in its own module. -/
 def isRealizedSuffix (s : String) : Bool :=
   s.startsWith "eq_" || s == "eq_def" || s == "eq_unfold" || s == "induct" ||
-    s == "fun_cases" || s == "mutual_induct" || s == "induct_unfolding"
+    s == "fun_cases" || s == "mutual_induct" || s == "induct_unfolding" || s == "congr_simp" ||
+    s.startsWith "congr_eq_" || s.startsWith "hcongr_" || s == "splitter" || s.startsWith "_simp_"
 
-/-- `grade/LhlCheck.lean:166`. -/
+/-- `grade/LhlCheck.lean:166`: `some d` when `n` is a lemma realized for the definition `d` in
+    another module (a private realization is read through its user name). A lemma realized in
+    `d`'s own module is `d`'s module's anyway: `none`, and the walk treats it as a constant of its
+    module (a `thm._simp_1_2` of a proof is the proof's own auxiliary lemma). -/
 def realizedOf (env : Environment) (n : Name) : Option Name :=
-  match n with
-  | .str d s => if isRealizedSuffix s && (env.find? d).isSome then some d else none
+  let user := (privateToUserName? n).getD n
+  match user with
+  | .str d s =>
+    if isRealizedSuffix s && (env.find? d).isSome &&
+        env.getModuleIdxFor? d != env.getModuleIdxFor? n then some d else none
   | _ => none
 
 /-- The module of a constant, `none` for the current module. -/

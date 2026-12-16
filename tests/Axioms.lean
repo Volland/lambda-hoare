@@ -16,6 +16,8 @@ import Lemmas
 import WP
 import Hoare
 import ArmCheck
+import Vcgen
+import Opsem
 import Cert
 
 -- @tg: implements:: [[openspec:lh-proof-layer#Axiom-clean proof-layer theorems]] {confidence: partial}
@@ -165,3 +167,51 @@ task template. -/
 #guard_msgs in #print axioms LambdaHoare.Tests.WP.svSafe_assume_regression
 /-- info: 'LambdaHoare.Tests.Cert.arrayMax_none_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Tests.Cert.arrayMax_none_cut
+
+/-! ## M4: VCGen and opsem -/
+
+-- @tg: verifies:: [[openspec:lh-vcgen#lh_vcgen proves LHL.Vcgen.ProgramProvable#VCGen theorems are axiom-clean and in the vcgen arm]]
+/-- info: 'LambdaHoare.Tests.Vcgen.arrayMax_vcgen_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Vcgen.arrayMax_vcgen_ok
+/-- info: 'LambdaHoare.Tests.Vcgen.factProg_vcgen_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Vcgen.factProg_vcgen_ok
+/-- info: 'LambdaHoare.Tests.Vcgen.clampProg_vcgen_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Vcgen.clampProg_vcgen_ok
+/-- info: 'LambdaHoare.Tests.Vcgen.searchProg_vcgen_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Vcgen.searchProg_vcgen_ok
+-- @tg: verifies:: [[openspec:lh-opsem#lh_opsem proves LHL.Holds#Opsem theorems are axiom-clean]]
+/-- info: 'LambdaHoare.Tests.Opsem.svSafe_opsem_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Opsem.svSafe_opsem_ok
+/-- info: 'LambdaHoare.Tests.Opsem.arrayMax_opsem_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Opsem.arrayMax_opsem_ok
+/-- info: 'LambdaHoare.Tests.Opsem.factProg_opsem_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Opsem.factProg_opsem_ok
+/-- info: 'LambdaHoare.Tests.Opsem.clampProg_opsem_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Opsem.clampProg_opsem_ok
+/-- info: 'LambdaHoare.Tests.Opsem.searchProg_opsem_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Opsem.searchProg_opsem_ok
+/-- info: 'LambdaHoare.Tests.Opsem.store_oob_unsafe' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Opsem.store_oob_unsafe
+
+open Lean in
+/-- Every public theorem of the opsem rule library and of the VCGen layer, by name. -/
+def m4Theorems : CoreM (Array Name) := do
+  let env ← getEnv
+  let mut out := #[]
+  for m in [`LambdaHoare.Opsem.Rules, `LambdaHoare.Vcgen] do
+    let some idx := env.getModuleIdx? m | throwError "module {m} not imported"
+    for c in env.header.moduleData[idx.toNat]!.constants do
+      if c matches .thmInfo _ then
+        unless c.name.isInternalDetail || isPrivateName c.name do out := out.push c.name
+  return out
+
+open Lean in
+/-- info: the public theorems of LambdaHoare.Opsem.Rules and LambdaHoare.Vcgen use only propext, Classical.choice, Quot.sound -/
+#guard_msgs in
+#eval show CoreM Unit from do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for n in ← m4Theorems do
+    for a in ← collectAxioms n do
+      unless allowed.contains a do throwError "{n} depends on {a}"
+  logInfo m!"the public theorems of LambdaHoare.Opsem.Rules and LambdaHoare.Vcgen use only propext, Classical.choice, Quot.sound"
+

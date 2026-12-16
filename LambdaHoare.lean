@@ -10,3 +10,5 @@ import LambdaHoare.Proof
 import LambdaHoare.WP
 import LambdaHoare.Hoare
 import LambdaHoare.Audit
+import LambdaHoare.Opsem
+import LambdaHoare.Vcgen

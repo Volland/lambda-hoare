@@ -1,6 +1,6 @@
 ---
 type: Concept
-openspec: [lh-proof-layer, lh-certificates]
+openspec: [lh-proof-layer, lh-certificates, lh-vcgen, lh-opsem]
 ---
 # Glossary
 
@@ -18,7 +18,7 @@ This project: LHL's semantics and proof methods restated as λProlog clauses run
 
 One of LHL's ways of proving a program correct: opsem, Hoare, WP or VCGen (and conc-opsem, conc-rg for concurrency). LHL's benchmark files call a method an *arm*.
 
-Each method has its own judgment (`Holds`, `HoareP`, `WpD`, VCGen conditions) and its own `ProgramProvable`, proved equivalent to `Holds`.
+Each method has its own judgment (`Holds`, `HoareP`, `WpD`, VCGen conditions) and its own `ProgramProvable`, proved equivalent to `Holds`. λHoare proves all four from one certificate: `lh_opsem`, `lh_hoare`, `lh_wp`, `lh_vcgen`.
 
 ## Execution layer
 
@@ -26,7 +26,9 @@ The part of λHoare that runs programs: a first-order mirror of `evalExpr` and `
 
 ## Proof layer
 
-The part of λHoare that proves programs: higher-order ELPI clauses, one per rule of a method's judgment, that build that judgment's proof term. `lh_wp` and `lh_hoare` (M3) are its tactics; see [[wp-rules]] and [[hoare-rules]].
+The part of λHoare that proves programs: higher-order ELPI clauses, one per rule of a method's judgment, that build that judgment's proof term. `lh_wp` and `lh_hoare` (M3), `lh_vcgen` and `lh_opsem` (M4) are its tactics; see [[wp-rules]], [[hoare-rules]], [[vcgen-rules]] and [[opsem-rules]].
+
+For VCGen the clauses compute LHL's verification conditions (`vcj`) and a proof skeleton, checked against `vcj` by definitional equality; for opsem they are the WP clauses read over `SafeD`, whose soundness inverts `BigStep`.
 
 ## Intermediate assertion
 
