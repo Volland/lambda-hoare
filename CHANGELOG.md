@@ -54,6 +54,7 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 - `site/papers.html`: titles and status of P1 and P2 (in preparation, no abstracts or PDFs before publication) and LHL's report; linked from the navigation.
 - Site brought up to M4: status table (M1–M4 results, the SVD-100 "not refuted" count); the agent comparison corrected (LHL's Hoare/WP assertions are already metavariables; the gain is that no agent drives the derivation); `chain n` numbers as measured in M3; Rust peeks use `#[lh_spec::requires]`/`ensures` and the `cfg(lh_verify)` tool-attribute route (decision "Contracts reach Charon as registered tool attributes").
 - P1 preprint linked: `site/papers.html` gives the Zenodo record, version DOI 10.5281/zenodo.25303799, concept DOI 10.5281/zenodo.25303798 and BibTeX; landing page and mini-book sources cite it.
+- README: status updated to Track A built through M4 (Track B at spikes), P1 preprint DOI in the header, a Papers section with both DOIs and BibTeX.
 - System fonts only and no third-party requests, so the Datenschutzerklärung's "no cookies, no external content" holds.
 
 

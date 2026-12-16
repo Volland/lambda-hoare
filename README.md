@@ -3,15 +3,20 @@
 **Hoare logic as clauses: run it, search it, prove it.**
 
 Website: **[lhoare.lean4knowledge.com](https://lhoare.lean4knowledge.com)** · mini book:
-[*The Little Book of λHoare*](https://lhoare.lean4knowledge.com/book/)
+[*The Little Book of λHoare*](https://lhoare.lean4knowledge.com/book/) · paper (preprint):
+[doi:10.5281/zenodo.25303799](https://doi.org/10.5281/zenodo.25303799)
 
 λHoare restates Meta's [Leanified Hoare Logic](https://github.com/facebookresearch/leanified-hoare-logic)
 (LHL) as λProlog clauses that run inside Lean 4 through [lean-elpi](https://github.com/Volland/lean-elpi).
 One relational definition interprets programs, searches for counterexamples and builds proofs.
 The same machinery then verifies safe Rust. ELPI does the work, and the Lean kernel checks every result.
 
-> **Status: planning.** There is no code yet. This repository holds the plan of record, the design
-> decisions and one OpenSpec change per milestone. The first milestone (M0, six spikes) is next.
+> **Status: Track A built through M4; M5 (benchmarks) is next. Track B is at the spike stage.**
+> `#lh_run`, `lh_refute`, `lh_wp`, `lh_hoare`, `lh_vcgen` and `lh_opsem` work on LHL @1cd8c69: all 23
+> negative Textbook tasks refuted, 10/10 program theorems in WP and Hoare, 9/9 in VCGen and opsem, every
+> one kernel-checked and axiom-clean. Track B (Rust, R1–R4) has its route tested by spikes S5 and S6 and
+> is not built yet. Each theorem is about the program under LHL's semantics. "Not refuted" never
+> means "correct".
 
 ## The idea
 
@@ -74,8 +79,25 @@ A failed counterexample search never means the program is correct.
 | R3 | WP/Hoare-style rules over LLBC, proved sound |
 | R4 | Assumed contracts for `std`, and 2–3 real crates verified end to end |
 
-Two papers are planned: **P1** on λProlog proof search over LHL (after M5), and **P2** on a safe-Rust
-semantics as an LF signature (after R4).
+## Papers
+
+- **P1**, *Hoare Logic as Clauses: λProlog Proof Search over Leanified Hoare Logic*. Preprint on Zenodo,
+  version draft-2026-12-16, CC BY 4.0:
+  [doi:10.5281/zenodo.25303799](https://doi.org/10.5281/zenodo.25303799). The final results come with M5;
+  to cite the latest version, use [doi:10.5281/zenodo.25303798](https://doi.org/10.5281/zenodo.25303798).
+- **P2**, on a safe-Rust semantics as an LF signature, is planned after R4.
+
+```bibtex
+@misc{pavlyshyn2026clauses,
+  author    = {Pavlyshyn, Volodymyr},
+  title     = {Hoare Logic as Clauses: {λProlog} Proof Search over Leanified Hoare Logic},
+  year      = {2026},
+  publisher = {Zenodo},
+  note      = {Preprint, version draft-2026-12-16},
+  doi       = {10.5281/zenodo.25303799},
+  url       = {https://doi.org/10.5281/zenodo.25303799}
+}
+```
 
 ## Where to read
 
