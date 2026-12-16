@@ -18,11 +18,21 @@ require LHL from git
 require «lean-elpi» from git
   "https://github.com/Volland/lean-elpi" @ "v0.4.6"
 
-@[default_target] lean_lib LambdaHoare
+/-- The ELPI sources: Lean files accumulate them at elaboration, so a change to one must rebuild
+its dependents (Lake hashes only Lean sources by itself). -/
+input_dir elpiSources where
+  path := "elpi"
+  text := true
+  filter := .extension "elpi"
+
+@[default_target] lean_lib LambdaHoare where
+  needs := #[`@/elpiSources]
 
 lean_lib Tests where
+  needs := #[`@/elpiSources]
   srcDir := "tests"
-  roots := #[`Axioms]
+  roots := #[`Axioms, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
+    `Differential.Random, `Exec.Mirror, `Exec.Run, `Exec.Reflect, `Exec.Havoc, `Exec.Reify, `Exec.Fuel]
 
 /-- Spike helpers (M0). Not a default target; `spikes/` is removed at M1 archive except the
 reflection code M1 moves. -/

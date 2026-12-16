@@ -1,0 +1,156 @@
+% λHoare: reification of mirror derivations into LHL.BigStep proof terms (untrusted producer).
+% `lh.reify.bigstep D S` writes the Lean source of the BigStep term that derivation D stands for:
+% one clause per Deriv node, `rfl` for evaluation, table lookup and `retVal` premises (they hold
+% by evaluation), `by decide` for the index bounds of `store`. `lh.reify.check` elaborates it
+% against the expected type and checks it with `lean.infer`; the Lean command then adds it as
+% a declaration, so the kernel has the last word ([[openspec:lh-exec#Mirror derivations reify to BigStep terms]]).
+/* @tg: implements:: [[openspec:lh-exec#Mirror derivations reify to BigStep terms]] */
+
+pred lh.reify.bigstep i:lh.deriv, o:string.
+pred lh.reify.app i:string, i:list string, o:string.
+lh.reify.app C [] S :- S is "LHL.BigStep." ^ C.
+lh.reify.app C As S :- As = [_|_], std.string.concat " " As A, S is "(LHL.BigStep." ^ C ^ " " ^ A ^ ")".
+
+% reify: BigStep.skip
+lh.reify.bigstep d.skip S :- lh.reify.app "skip" [] S.
+% reify: BigStep.lassign_ok
+lh.reify.bigstep d.lassign_ok S :- lh.reify.app "lassign_ok" ["rfl"] S.
+% reify: BigStep.lassign_err
+lh.reify.bigstep d.lassign_err S :- lh.reify.app "lassign_err" ["rfl"] S.
+% reify: BigStep.gassign_ok
+lh.reify.bigstep d.gassign_ok S :- lh.reify.app "gassign_ok" ["rfl"] S.
+% reify: BigStep.gassign_err
+lh.reify.bigstep d.gassign_err S :- lh.reify.app "gassign_err" ["rfl"] S.
+% reify: BigStep.store_ok
+lh.reify.bigstep d.store_ok S :- lh.reify.app "store_ok" ["rfl", "rfl", "(by decide)", "(by decide)"] S.
+% reify: BigStep.store_oob
+lh.reify.bigstep d.store_oob S :- lh.reify.app "store_oob" ["rfl", "rfl", "(by decide)"] S.
+% reify: BigStep.store_err_idx
+lh.reify.bigstep d.store_err_idx S :- lh.reify.app "store_err_idx" ["rfl"] S.
+% reify: BigStep.store_err_val
+lh.reify.bigstep d.store_err_val S :- lh.reify.app "store_err_val" ["rfl", "rfl"] S.
+% reify: BigStep.havocL
+lh.reify.bigstep (d.havocL V) S :- VS is "(" ^ int_to_string V ^ ")", lh.reify.app "havocL" [VS] S.
+% reify: BigStep.havocG
+lh.reify.bigstep (d.havocG V) S :- VS is "(" ^ int_to_string V ^ ")", lh.reify.app "havocG" [VS] S.
+% reify: BigStep.assert_ok
+lh.reify.bigstep d.assert_ok S :- lh.reify.app "assert_ok" ["rfl"] S.
+% reify: BigStep.assert_false
+lh.reify.bigstep d.assert_false S :- lh.reify.app "assert_false" ["rfl"] S.
+% reify: BigStep.assert_err
+lh.reify.bigstep d.assert_err S :- lh.reify.app "assert_err" ["rfl"] S.
+% reify: BigStep.assume_ok
+lh.reify.bigstep d.assume_ok S :- lh.reify.app "assume_ok" ["rfl"] S.
+% reify: BigStep.assume_err
+lh.reify.bigstep d.assume_err S :- lh.reify.app "assume_err" ["rfl"] S.
+% reify: BigStep.ret
+lh.reify.bigstep d.ret S :- lh.reify.app "ret" [] S.
+% reify: BigStep.retv_ok
+lh.reify.bigstep d.retv_ok S :- lh.reify.app "retv_ok" ["rfl"] S.
+% reify: BigStep.retv_err
+lh.reify.bigstep d.retv_err S :- lh.reify.app "retv_err" ["rfl"] S.
+% reify: BigStep.call_err_args
+lh.reify.bigstep d.call_err_args S :- lh.reify.app "call_err_args" ["rfl"] S.
+% reify: BigStep.call_undef
+lh.reify.bigstep d.call_undef S :- lh.reify.app "call_undef" ["rfl", "rfl"] S.
+% reify: BigStep.call_err_body
+lh.reify.bigstep (d.call_err_body D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "call_err_body" ["rfl", "rfl", S0] S.
+% reify: BigStep.call_ok
+lh.reify.bigstep (d.call_ok D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "call_ok" ["rfl", "rfl", S0] S.
+% reify: BigStep.lcall_err_args
+lh.reify.bigstep d.lcall_err_args S :- lh.reify.app "lcall_err_args" ["rfl"] S.
+% reify: BigStep.lcall_undef
+lh.reify.bigstep d.lcall_undef S :- lh.reify.app "lcall_undef" ["rfl", "rfl"] S.
+% reify: BigStep.lcall_err_body
+lh.reify.bigstep (d.lcall_err_body D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "lcall_err_body" ["rfl", "rfl", S0] S.
+% reify: BigStep.lcall_ok
+lh.reify.bigstep (d.lcall_ok D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "lcall_ok" ["rfl", "rfl", S0] S.
+% reify: BigStep.lcall_noval
+lh.reify.bigstep (d.lcall_noval D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "lcall_noval" ["rfl", "rfl", S0, "rfl"] S.
+% reify: BigStep.seq_err
+lh.reify.bigstep (d.seq_err D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "seq_err" [S0] S.
+% reify: BigStep.seq_ret
+lh.reify.bigstep (d.seq_ret D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "seq_ret" [S0] S.
+% reify: BigStep.seq_ok
+lh.reify.bigstep (d.seq_ok D0 D1) S :- lh.reify.bigstep D0 S0, lh.reify.bigstep D1 S1, lh.reify.app "seq_ok" [S0, S1] S.
+% reify: BigStep.ite_err
+lh.reify.bigstep d.ite_err S :- lh.reify.app "ite_err" ["rfl"] S.
+% reify: BigStep.ite_true
+lh.reify.bigstep (d.ite_true D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "ite_true" ["rfl", S0] S.
+% reify: BigStep.ite_false
+lh.reify.bigstep (d.ite_false D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "ite_false" ["rfl", S0] S.
+% reify: BigStep.while_err
+lh.reify.bigstep d.while_err S :- lh.reify.app "while_err" ["rfl"] S.
+% reify: BigStep.while_false
+lh.reify.bigstep d.while_false S :- lh.reify.app "while_false" ["rfl"] S.
+% reify: BigStep.while_true_ok
+lh.reify.bigstep (d.while_true_ok D0 D1) S :- lh.reify.bigstep D0 S0, lh.reify.bigstep D1 S1, lh.reify.app "while_true_ok" ["rfl", S0, S1] S.
+% reify: BigStep.while_true_ret
+lh.reify.bigstep (d.while_true_ret D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "while_true_ret" ["rfl", S0] S.
+% reify: BigStep.while_true_err
+lh.reify.bigstep (d.while_true_err D0) S :- lh.reify.bigstep D0 S0, lh.reify.app "while_true_err" ["rfl", S0] S.
+lh.reify.bigstep d.none _ :- lean.error "lh_reify: the run did not end in `done`: no BigStep derivation".
+
+% The root constructor of a derivation, for error messages.
+pred lh.reify.root i:lh.deriv, o:string.
+lh.reify.root d.skip "skip".
+lh.reify.root d.lassign_ok "lassign_ok".
+lh.reify.root d.lassign_err "lassign_err".
+lh.reify.root d.gassign_ok "gassign_ok".
+lh.reify.root d.gassign_err "gassign_err".
+lh.reify.root d.store_ok "store_ok".
+lh.reify.root d.store_oob "store_oob".
+lh.reify.root d.store_err_idx "store_err_idx".
+lh.reify.root d.store_err_val "store_err_val".
+lh.reify.root (d.havocL _) "havocL".
+lh.reify.root (d.havocG _) "havocG".
+lh.reify.root d.assert_ok "assert_ok".
+lh.reify.root d.assert_false "assert_false".
+lh.reify.root d.assert_err "assert_err".
+lh.reify.root d.assume_ok "assume_ok".
+lh.reify.root d.assume_err "assume_err".
+lh.reify.root d.ret "ret".
+lh.reify.root d.retv_ok "retv_ok".
+lh.reify.root d.retv_err "retv_err".
+lh.reify.root d.call_err_args "call_err_args".
+lh.reify.root d.call_undef "call_undef".
+lh.reify.root (d.call_err_body _) "call_err_body".
+lh.reify.root (d.call_ok _) "call_ok".
+lh.reify.root d.lcall_err_args "lcall_err_args".
+lh.reify.root d.lcall_undef "lcall_undef".
+lh.reify.root (d.lcall_err_body _) "lcall_err_body".
+lh.reify.root (d.lcall_ok _) "lcall_ok".
+lh.reify.root (d.lcall_noval _) "lcall_noval".
+lh.reify.root (d.seq_err _) "seq_err".
+lh.reify.root (d.seq_ret _) "seq_ret".
+lh.reify.root (d.seq_ok _ _) "seq_ok".
+lh.reify.root d.ite_err "ite_err".
+lh.reify.root (d.ite_true _) "ite_true".
+lh.reify.root (d.ite_false _) "ite_false".
+lh.reify.root d.while_err "while_err".
+lh.reify.root d.while_false "while_false".
+lh.reify.root (d.while_true_ok _ _) "while_true_ok".
+lh.reify.root (d.while_true_ret _) "while_true_ret".
+lh.reify.root (d.while_true_err _) "while_true_err".
+lh.reify.root d.none "none".
+
+% Elaborate `(S : Ty)` and infer its type; on failure name the root constructor and the program.
+pred lh.reify.check i:string, i:string, i:string, i:lh.deriv, o:term.
+lh.reify.check Prog Ty S D T :-
+  Src is "(" ^ S ^ " : " ^ Ty ^ ")",
+  (lean.elab Src _ T, lean.infer T _, !
+  ; lh.reify.root D C, lean.last-error E,
+    M is "lh_reify: BigStep." ^ C ^ " rejected for " ^ Prog ^ ": " ^ E, lean.error M).
+
+
+% #lh_reify's entry point: run P in oracle mode, print the outcome, reify its derivation and
+% check it against the expected type `Ty` (a Lean source string with `_` for the outcome).
+pred lh.cmd.reify i:term, i:term, i:term, i:term, i:int, i:string, i:string, o:string, o:string.
+lh.cmd.reify P G A H N Name Ty S Out :-
+  lh.reflect.prog P Prog,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string lh.reflect.int) G Gs,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string (lh.reflect.list lh.reflect.int)) A As,
+  lh.reflect.list lh.reflect.int H Hs,
+  lh.entry Prog Gs As St, lh.run.main Prog N St (orc Hs) O D, !,
+  lh.show.outcome Prog N O Lines, std.string.concat "\n" Lines Out,
+  lh.reify.bigstep D S, lh.reify.check Name Ty S D _.

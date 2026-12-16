@@ -1,0 +1,55 @@
+% λHoare test support: batch runs for tests/Differential (not part of lh_exec).
+% A case is `LambdaHoare.Test.Case.mk Name Program Globals Arrays Oracle Fuel`; an expression
+% case is `LambdaHoare.Test.ECase.mk Expr Globals Locals Arrays`. Each run reports its solution
+% count with `std.findall` ([[openspec:lh-exec#Oracle-mode runs are deterministic]]) and the
+% printed outcome of its first solution.
+
+kind lh.case type.
+type case string -> lh.prog -> list (pair string int) -> list (pair string (list int)) -> list int -> int -> lh.case.
+
+pred lh.diff.case i:term, o:lh.case.
+lh.diff.case T (case N P Gs As Hs F) :-
+  lh.reflect.head T "LambdaHoare.Test.Case.mk" [TN, TP, TG, TA, TH, TF],
+  lh.reflect.string TN N, lh.reflect.prog TP P,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string lh.reflect.int) TG Gs,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string (lh.reflect.list lh.reflect.int)) TA As,
+  lh.reflect.list lh.reflect.int TH Hs, lh.reflect.nat TF F.
+
+pred lh.diff.one i:lh.case, o:string.
+lh.diff.one (case _ P Gs As Hs N) Out :-
+  lh.entry P Gs As S,
+  std.findall (lh.run.main P N S (orc Hs) O_ D_) Sols,
+  std.length Sols C, lh.diff.first P N Sols Str, lh.diff.deriv Sols DS,
+  Out is int_to_string C ^ "\n" ^ DS ^ "\n" ^ Str, !.
+lh.diff.one (case N _ _ _ _ _) Out :- Out is "0\n\nmirror failed on " ^ N.
+% the derivation of the first solution, printed (for constructor coverage)
+pred lh.diff.deriv i:list prop, o:string.
+lh.diff.deriv [lh.run.main _ _ _ _ _ D | _] S :- term_to_string D S, !.
+lh.diff.deriv _ "".
+pred lh.diff.first i:lh.prog, i:int, i:list prop, o:string.
+lh.diff.first _ _ [] "no solution".
+lh.diff.first P N [lh.run.main _ _ _ _ O _ | _] S :- lh.show.outcome P N O L, std.string.concat "\n" L S.
+
+pred lh.cmd.diffs i:term, o:list string.
+lh.cmd.diffs T Outs :- lh.reflect.list lh.diff.case T Cases, std.map Cases lh.diff.one Outs.
+
+% -- expressions ------------------------------------------------------------------------------
+pred lh.show.res i:lh.res int, o:string.
+lh.show.res (r.ok V) S :- S is "ok " ^ int_to_string V.
+lh.show.res (r.err K) S :- lh.show.fault K F, S is "error " ^ F.
+
+pred lh.ediff.one i:term, o:string.
+lh.ediff.one T Out :-
+  lh.reflect.head T "LambdaHoare.Test.ECase.mk" [TE, TG, TL, TA],
+  lh.reflect.expr TE E,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string lh.reflect.int) TG Gs,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string lh.reflect.int) TL Ls,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string (lh.reflect.list lh.reflect.int)) TA As,
+  lh.first.bindings Gs G, lh.first.bindings Ls L, lh.first.bindings As A,
+  std.findall (lh.eval E (st G A L) R_) Sols, std.length Sols C,
+  Sols = [lh.eval _ _ R | _], lh.show.res R S,
+  Out is int_to_string C ^ "\n" ^ S, !.
+lh.ediff.one _ "0\nmirror failed".
+
+pred lh.cmd.ediffs i:term, o:list string.
+lh.cmd.ediffs T Outs :- lh.reflect.list (x\ y\ y = x) T Ts, std.map Ts lh.ediff.one Outs.

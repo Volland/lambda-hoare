@@ -1,57 +1,177 @@
-% λHoare: the ELPI image of LHL's syntax (LHL/Core.lean @1cd8c69).
-% Every constructor is prefixed by its type (`e.` Expr, `b.` BExpr, `c.` Cmd, `ib.` IntBinOp,
-% …): LHL reuses short names across types (`IntBinOp.add`/`BvBinOp.add`, `BExpr.not`/`BvUnOp.not`)
-% and ELPI constants are global, so unprefixed names would collide (spike S2).
-% Variables, globals, arrays and procedure names are their `name` strings.
+% λHoare: the ELPI image of LHL's syntax and results (LHL/Core.lean @1cd8c69).
+% One `type` declaration per LHL constructor, commented `% <Type>.<ctor> — Core.lean:L<n>`
+% (scripts/check-mirror.py audits them). Constructors are prefixed by their type (`e.` Expr,
+% `b.` BExpr, `c.` Cmd, `ib.` IntBinOp, …): LHL reuses short names across types and ELPI
+% constants are global ([[decisions#Reflection of LHL syntax by hand]]). Variables, globals,
+% arrays and procedure names are their `name` strings.
+/* @tg: implements:: [[openspec:lh-exec#Core syntax in ELPI]] */
 
 kind lh.ibop type.   % IntBinOp — Core.lean:L83
-type ib.add, ib.sub, ib.mul, ib.div, ib.mod lh.ibop.
+type ib.add lh.ibop.   % IntBinOp.add — Core.lean:L84
+type ib.sub lh.ibop.   % IntBinOp.sub — Core.lean:L84
+type ib.mul lh.ibop.   % IntBinOp.mul — Core.lean:L84
+type ib.div lh.ibop.   % IntBinOp.div — Core.lean:L86
+type ib.mod lh.ibop.   % IntBinOp.mod — Core.lean:L88
+
 kind lh.iuop type.   % IntUnOp — Core.lean:L91
-type iu.neg lh.iuop.
+type iu.neg lh.iuop.   % IntUnOp.neg — Core.lean:L92
+
 kind lh.icop type.   % IntCmpOp — Core.lean:L95
-type ic.eq, ic.ne, ic.lt, ic.le, ic.gt, ic.ge lh.icop.
+type ic.eq lh.icop.   % IntCmpOp.eq — Core.lean:L96
+type ic.ne lh.icop.   % IntCmpOp.ne — Core.lean:L96
+type ic.lt lh.icop.   % IntCmpOp.lt — Core.lean:L96
+type ic.le lh.icop.   % IntCmpOp.le — Core.lean:L96
+type ic.gt lh.icop.   % IntCmpOp.gt — Core.lean:L96
+type ic.ge lh.icop.   % IntCmpOp.ge — Core.lean:L96
+
 kind lh.buop type.   % BvUnOp — Core.lean:L100
-type bu.neg, bu.not lh.buop.
+type bu.neg lh.buop.   % BvUnOp.neg — Core.lean:L101
+type bu.not lh.buop.   % BvUnOp.not — Core.lean:L101
+
 kind lh.bbop type.   % BvBinOp — Core.lean:L107
-type bb.add, bb.sub, bb.mul, bb.udiv, bb.urem, bb.sdiv, bb.srem, bb.and, bb.or, bb.xor, bb.shl, bb.lshr, bb.ashr lh.bbop.
+type bb.add lh.bbop.   % BvBinOp.add — Core.lean:L108
+type bb.sub lh.bbop.   % BvBinOp.sub — Core.lean:L108
+type bb.mul lh.bbop.   % BvBinOp.mul — Core.lean:L108
+type bb.udiv lh.bbop.   % BvBinOp.udiv — Core.lean:L109
+type bb.urem lh.bbop.   % BvBinOp.urem — Core.lean:L109
+type bb.sdiv lh.bbop.   % BvBinOp.sdiv — Core.lean:L109
+type bb.srem lh.bbop.   % BvBinOp.srem — Core.lean:L109
+type bb.and lh.bbop.   % BvBinOp.and — Core.lean:L110
+type bb.or lh.bbop.   % BvBinOp.or — Core.lean:L110
+type bb.xor lh.bbop.   % BvBinOp.xor — Core.lean:L110
+type bb.shl lh.bbop.   % BvBinOp.shl — Core.lean:L111
+type bb.lshr lh.bbop.   % BvBinOp.lshr — Core.lean:L111
+type bb.ashr lh.bbop.   % BvBinOp.ashr — Core.lean:L111
+
 kind lh.bcop type.   % BvCmpOp — Core.lean:L115
-type bc.eq, bc.ne, bc.ult, bc.ule, bc.ugt, bc.uge, bc.slt, bc.sle, bc.sgt, bc.sge lh.bcop.
+type bc.eq lh.bcop.   % BvCmpOp.eq — Core.lean:L116
+type bc.ne lh.bcop.   % BvCmpOp.ne — Core.lean:L116
+type bc.ult lh.bcop.   % BvCmpOp.ult — Core.lean:L117
+type bc.ule lh.bcop.   % BvCmpOp.ule — Core.lean:L117
+type bc.ugt lh.bcop.   % BvCmpOp.ugt — Core.lean:L117
+type bc.uge lh.bcop.   % BvCmpOp.uge — Core.lean:L117
+type bc.slt lh.bcop.   % BvCmpOp.slt — Core.lean:L118
+type bc.sle lh.bcop.   % BvCmpOp.sle — Core.lean:L118
+type bc.sgt lh.bcop.   % BvCmpOp.sgt — Core.lean:L118
+type bc.sge lh.bcop.   % BvCmpOp.sge — Core.lean:L118
+
+kind lh.fault type.   % Fault — Core.lean:L68
+type f.divisionByZero lh.fault.   % Fault.divisionByZero — Core.lean:L69
+type f.moduloByZero lh.fault.   % Fault.moduloByZero — Core.lean:L70
+type f.readOutOfBounds lh.fault.   % Fault.readOutOfBounds — Core.lean:L71
+type f.writeOutOfBounds lh.fault.   % Fault.writeOutOfBounds — Core.lean:L72
+type f.assertionFailed lh.fault.   % Fault.assertionFailed — Core.lean:L73
+type f.noReturnValue lh.fault.   % Fault.noReturnValue — Core.lean:L75
+type f.undefinedProcedure lh.fault.   % Fault.undefinedProcedure — Core.lean:L77
 
 kind lh.expr type.   % Expr — Core.lean:L189
-type e.lit int -> lh.expr.
-type e.lvar string -> lh.expr.
-type e.gvar string -> lh.expr.
-type e.aread string -> lh.expr -> lh.expr.
-type e.ibin lh.ibop -> lh.expr -> lh.expr -> lh.expr.
-type e.iun lh.iuop -> lh.expr -> lh.expr.
-type e.bvlit int -> int -> lh.expr.
-type e.bvcast int -> lh.expr -> lh.expr.
-type e.bvscast int -> lh.expr -> lh.expr.
-type e.bvun int -> lh.buop -> lh.expr -> lh.expr.
-type e.bvbin int -> lh.bbop -> lh.expr -> lh.expr -> lh.expr.
+type e.lit int -> lh.expr.   % Expr.lit — Core.lean:L190
+type e.lvar string -> lh.expr.   % Expr.lvar — Core.lean:L191
+type e.gvar string -> lh.expr.   % Expr.gvar — Core.lean:L192
+type e.aread string -> lh.expr -> lh.expr.   % Expr.aread — Core.lean:L194
+type e.ibin lh.ibop -> lh.expr -> lh.expr -> lh.expr.   % Expr.intBinop — Core.lean:L195
+type e.iun lh.iuop -> lh.expr -> lh.expr.   % Expr.intUnop — Core.lean:L196
+type e.bvlit int -> int -> lh.expr.   % Expr.bvLit — Core.lean:L198
+type e.bvcast int -> lh.expr -> lh.expr.   % Expr.bvCast — Core.lean:L200
+type e.bvscast int -> lh.expr -> lh.expr.   % Expr.bvSCast — Core.lean:L202
+type e.bvun int -> lh.buop -> lh.expr -> lh.expr.   % Expr.bvUnop — Core.lean:L203
+type e.bvbin int -> lh.bbop -> lh.expr -> lh.expr -> lh.expr.   % Expr.bvBinop — Core.lean:L204
 
-kind lh.bexpr type.  % BExpr — Core.lean:L208
-type b.tt, b.ff lh.bexpr.
-type b.icmp lh.icop -> lh.expr -> lh.expr -> lh.bexpr.
-type b.bvcmp int -> lh.bcop -> lh.expr -> lh.expr -> lh.bexpr.
-type b.not lh.bexpr -> lh.bexpr.
-type b.and, b.or lh.bexpr -> lh.bexpr -> lh.bexpr.
+kind lh.bexpr type.   % BExpr — Core.lean:L208
+type b.tt lh.bexpr.   % BExpr.tt — Core.lean:L209
+type b.ff lh.bexpr.   % BExpr.ff — Core.lean:L210
+type b.icmp lh.icop -> lh.expr -> lh.expr -> lh.bexpr.   % BExpr.intCmp — Core.lean:L211
+type b.bvcmp int -> lh.bcop -> lh.expr -> lh.expr -> lh.bexpr.   % BExpr.bvCmp — Core.lean:L212
+type b.not lh.bexpr -> lh.bexpr.   % BExpr.not — Core.lean:L213
+type b.and lh.bexpr -> lh.bexpr -> lh.bexpr.   % BExpr.and — Core.lean:L214
+type b.or lh.bexpr -> lh.bexpr -> lh.bexpr.   % BExpr.or — Core.lean:L215
 
-kind lh.cmd type.    % Cmd — Core.lean:L219
-type c.skip, c.ret lh.cmd.
-type c.lassign string -> lh.expr -> lh.cmd.
-type c.gassign string -> lh.expr -> lh.cmd.
-type c.store string -> lh.expr -> lh.expr -> lh.cmd.
-type c.havocl, c.havocg string -> lh.cmd.
-type c.assert, c.assume lh.bexpr -> lh.cmd.
-type c.retv lh.expr -> lh.cmd.
-type c.call string -> list lh.expr -> lh.cmd.
-type c.lcall string -> string -> list lh.expr -> lh.cmd.
-type c.seq lh.cmd -> lh.cmd -> lh.cmd.
-type c.ite lh.bexpr -> lh.cmd -> lh.cmd -> lh.cmd.
-type c.while lh.bexpr -> lh.cmd -> lh.cmd.
+kind lh.cmd type.   % Cmd — Core.lean:L219
+type c.skip lh.cmd.   % Cmd.skip — Core.lean:L220
+type c.lassign string -> lh.expr -> lh.cmd.   % Cmd.lassign — Core.lean:L221
+type c.gassign string -> lh.expr -> lh.cmd.   % Cmd.gassign — Core.lean:L222
+type c.store string -> lh.expr -> lh.expr -> lh.cmd.   % Cmd.store — Core.lean:L224
+type c.havocl string -> lh.cmd.   % Cmd.havocL — Core.lean:L226
+type c.havocg string -> lh.cmd.   % Cmd.havocG — Core.lean:L227
+type c.assert lh.bexpr -> lh.cmd.   % Cmd.assert — Core.lean:L229
+type c.assume lh.bexpr -> lh.cmd.   % Cmd.assume — Core.lean:L231
+type c.ret lh.cmd.   % Cmd.ret — Core.lean:L233
+type c.retv lh.expr -> lh.cmd.   % Cmd.retv — Core.lean:L235
+type c.call string -> list lh.expr -> lh.cmd.   % Cmd.call — Core.lean:L237
+type c.lcall string -> string -> list lh.expr -> lh.cmd.   % Cmd.lcall — Core.lean:L239
+type c.seq lh.cmd -> lh.cmd -> lh.cmd.   % Cmd.seq — Core.lean:L240
+type c.ite lh.bexpr -> lh.cmd -> lh.cmd -> lh.cmd.   % Cmd.ite — Core.lean:L241
+type c.while lh.bexpr -> lh.cmd -> lh.cmd.   % Cmd.whileDo — Core.lean:L242
+
+kind lh.exit type.   % Exit — Core.lean:L413
+type x.ok lh.state -> lh.exit.   % Exit.ok — Core.lean:L414
+type x.ret option int -> lh.state -> lh.exit.   % Exit.ret — Core.lean:L415
 
 kind lh.proc type.   % Proc — Core.lean:L246
-type proc.mk list string -> list string -> lh.cmd -> lh.proc.
+type proc.mk list string -> list string -> lh.cmd -> lh.proc.   % Proc.mk — Core.lean:L246
 kind lh.prog type.   % Program — Core.lean:L254
-type prog.mk list string -> list (pair string lh.expr) -> list (pair string lh.proc) -> string -> lh.prog.
+type prog.mk list string -> list (pair string lh.expr) -> list (pair string lh.proc) -> string -> lh.prog.   % Program.mk — Core.lean:L254
+
+% States: `st Globals Arrays Locals`, finite maps as association lists. An absent scalar reads
+% 0 and an absent array [] (LHL.Interp.vals/arrs, and the all-zero locals of assignParams).
+kind lh.state type.
+type st list (pair string int) -> list (pair string (list int)) -> list (pair string int) -> lh.state.
+
+% `Except Fault α`: r.ok V or r.err K.
+kind lh.res type -> type.
+type r.ok A -> lh.res A.
+type r.err lh.fault -> lh.res A.
+
+% Outcome of a run (LHL.Interp.Outcome, Interp/Sound.lean:L47) with the unused oracle.
+kind lh.oracle type.  % oracle mode: a list; enumeration mode: `enum Recorded` (reversed)
+type orc list int -> lh.oracle.
+type enum list int -> lh.oracle.
+kind lh.outcome type.
+type o.done lh.res lh.exit -> lh.oracle -> lh.outcome.
+type o.blocked lh.outcome.
+type o.out_of_fuel lh.outcome.
+
+% Derivations: one node per BigStep constructor (`d.<ctor>`), children in premise order.
+% Leaves carry what the Lean constructor needs explicitly (havoc values).
+kind lh.deriv type.
+type d.none lh.deriv.   % blocked or out of fuel: no BigStep derivation
+
+type d.skip lh.deriv.   % BigStep.skip — Core.lean:L431
+type d.lassign_ok lh.deriv.   % BigStep.lassign_ok — Core.lean:L433
+type d.lassign_err lh.deriv.   % BigStep.lassign_err — Core.lean:L436
+type d.gassign_ok lh.deriv.   % BigStep.gassign_ok — Core.lean:L439
+type d.gassign_err lh.deriv.   % BigStep.gassign_err — Core.lean:L442
+type d.store_ok lh.deriv.   % BigStep.store_ok — Core.lean:L445
+type d.store_oob lh.deriv.   % BigStep.store_oob — Core.lean:L452
+type d.store_err_idx lh.deriv.   % BigStep.store_err_idx — Core.lean:L457
+type d.store_err_val lh.deriv.   % BigStep.store_err_val — Core.lean:L460
+type d.havocL int -> lh.deriv.   % BigStep.havocL — Core.lean:L464
+type d.havocG int -> lh.deriv.   % BigStep.havocG — Core.lean:L466
+type d.assert_ok lh.deriv.   % BigStep.assert_ok — Core.lean:L468
+type d.assert_false lh.deriv.   % BigStep.assert_false — Core.lean:L471
+type d.assert_err lh.deriv.   % BigStep.assert_err — Core.lean:L474
+type d.assume_ok lh.deriv.   % BigStep.assume_ok — Core.lean:L477
+type d.assume_err lh.deriv.   % BigStep.assume_err — Core.lean:L480
+type d.ret lh.deriv.   % BigStep.ret — Core.lean:L483
+type d.retv_ok lh.deriv.   % BigStep.retv_ok — Core.lean:L485
+type d.retv_err lh.deriv.   % BigStep.retv_err — Core.lean:L488
+type d.call_err_args lh.deriv.   % BigStep.call_err_args — Core.lean:L491
+type d.call_undef lh.deriv.   % BigStep.call_undef — Core.lean:L494
+type d.call_err_body lh.deriv -> lh.deriv.   % BigStep.call_err_body — Core.lean:L498
+type d.call_ok lh.deriv -> lh.deriv.   % BigStep.call_ok — Core.lean:L503
+type d.lcall_err_args lh.deriv.   % BigStep.lcall_err_args — Core.lean:L509
+type d.lcall_undef lh.deriv.   % BigStep.lcall_undef — Core.lean:L512
+type d.lcall_err_body lh.deriv -> lh.deriv.   % BigStep.lcall_err_body — Core.lean:L516
+type d.lcall_ok lh.deriv -> lh.deriv.   % BigStep.lcall_ok — Core.lean:L521
+type d.lcall_noval lh.deriv -> lh.deriv.   % BigStep.lcall_noval — Core.lean:L527
+type d.seq_err lh.deriv -> lh.deriv.   % BigStep.seq_err — Core.lean:L533
+type d.seq_ret lh.deriv -> lh.deriv.   % BigStep.seq_ret — Core.lean:L536
+type d.seq_ok lh.deriv -> lh.deriv -> lh.deriv.   % BigStep.seq_ok — Core.lean:L539
+type d.ite_err lh.deriv.   % BigStep.ite_err — Core.lean:L543
+type d.ite_true lh.deriv -> lh.deriv.   % BigStep.ite_true — Core.lean:L546
+type d.ite_false lh.deriv -> lh.deriv.   % BigStep.ite_false — Core.lean:L550
+type d.while_err lh.deriv.   % BigStep.while_err — Core.lean:L554
+type d.while_false lh.deriv.   % BigStep.while_false — Core.lean:L557
+type d.while_true_ok lh.deriv -> lh.deriv -> lh.deriv.   % BigStep.while_true_ok — Core.lean:L560
+type d.while_true_ret lh.deriv -> lh.deriv.   % BigStep.while_true_ret — Core.lean:L565
+type d.while_true_err lh.deriv -> lh.deriv.   % BigStep.while_true_err — Core.lean:L569

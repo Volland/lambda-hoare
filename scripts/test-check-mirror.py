@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Scenario tests of scripts/check-mirror.py on copies of elpi/ and of LHL's sources.
+
+  python3 -I scripts/test-check-mirror.py      (exit 0 when every scenario holds)
+"""
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "check-mirror.py"
+LHL = ROOT / ".lake" / "packages" / "LHL"
+
+
+def run(*args):
+    r = subprocess.run([sys.executable, "-I", str(SCRIPT), *args], capture_output=True, text=True)
+    return r.returncode, r.stdout
+
+
+def check(cond, what):
+    print(("ok   " if cond else "FAIL ") + what)
+    return cond
+
+
+def main() -> int:
+    ok = True
+    # @tg: verifies:: [[openspec:lh-exec#Mirror coverage check#Complete mirror passes]]
+    code, out = run()
+    ok &= check(code == 0 and out.startswith(
+        "BigStep 39/39, evalExpr 11/11, evalBExpr 7/7, evalArgs 2/2, run propagation 10/10"),
+        "complete mirror passes")
+    # @tg: verifies:: [[openspec:lh-exec#Core syntax in ELPI#Every constructor has an ELPI counterpart]]
+    ok &= check(code == 0 and "syntax declarations 79/79" in out,
+                "every syntax constructor has one declaration in elpi/lh_ast.elpi")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        # @tg: verifies:: [[openspec:lh-exec#Mirror coverage check#Missing constructor fails]]
+        elpi = tmp / "elpi"
+        shutil.copytree(ROOT / "elpi", elpi)
+        f = elpi / "lh_bigstep.elpi"
+        f.write_text("\n".join(l for l in f.read_text().splitlines()
+                               if not l.startswith("% BigStep.while_true_ret — ")) + "\n")
+        code, out = run("--elpi", str(elpi))
+        ok &= check(code == 1 and "missing: BigStep.while_true_ret (Core.lean:L565)" in out.splitlines(),
+                    "removed header is reported missing")
+        # @tg: verifies:: [[openspec:lh-exec#Mirror coverage check#Line drift is caught]]
+        lhl = tmp / "LHL"
+        shutil.copytree(LHL / "LHL", lhl / "LHL")
+        core = lhl / "LHL" / "Core.lean"
+        lines = core.read_text().splitlines()
+        lines.insert(0, "-- a line added upstream")
+        core.write_text("\n".join(lines) + "\n")
+        code, out = run("--root", str(lhl))
+        ok &= check(code == 1 and "mislined: BigStep.while_true_ok header L560, source L561" in out.splitlines(),
+                    "line drift is reported mislined")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

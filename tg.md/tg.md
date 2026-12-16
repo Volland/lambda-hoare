@@ -10,3 +10,4 @@ This directory defines the high-level concepts, business logic and architecture 
 - [[decisions-proposed]] — decisions proposed by each change's design, awaiting acceptance
 - [[glossary]] — domain terms with one exact meaning
 - [[lean-practices]] — mini-research on Lean 4 project practice and agent-friendly Lean design
+- [[architecture]] — how each layer is built (execution layer from M1)

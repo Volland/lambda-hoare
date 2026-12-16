@@ -2,6 +2,18 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M1 — Execution layer (`m1-execution-layer`), 2026-12-16
+
+- ELPI mirror of LHL: `elpi/lh_ast.elpi` (one declaration per constructor of the syntax and result types, Fault, Exit, states), `elpi/lh_eval.elpi` (`evalExpr`/`evalBExpr`/`evalArgs`, Euclidean division and BitVec operators in clauses), `elpi/lh_bigstep.elpi` (`lh.run` mirroring `LHL.Interp.run`: 39 `BigStep` clauses, 10 propagation arms, fuel, havoc oracle and enumeration with replay), `elpi/lh_show.elpi` (entry state as `mkEntry`, printing), `elpi/lh_reify.elpi` (derivations to `LHL.BigStep` terms).
+- Commands: `#lh_run` (`LambdaHoare/Run.lean`), `#lh_reify` (`LambdaHoare/Reify.lean`, kernel-checked theorems), `lh_reflect_roundtrip` (`LambdaHoare/Reflect.lean`).
+- Checks: `scripts/check-mirror.py` (BigStep 39/39, evalExpr 11/11, evalBExpr 7/7, evalArgs 2/2, run propagation 10/10, operators 6/6, syntax declarations 79/79) with scenario tests `scripts/test-check-mirror.py`; `scripts/list-lhl-names.py` (177/177 LHL names resolve at the pin); both in CI.
+- Differential suite (`tests/Differential*.lean`): 12 example programs on 38 input sets, and 200 programs from `scripts/gen-random-programs.py` (seed 20261216), all `LHL.checkProgram`-accepted. Total `differential: 212/212 agree`, `deterministic: 238/238`; 1000/1000 random expressions agree with `LHL.evalExpr`. BigStep constructor coverage: 37/39 from the random suite, 39/39 with the regression cases.
+- Regression tests for what building found: a clause-level `_` shared across `std.map` iterations (two arrays of different sizes printed nothing); a missing cut in `lh.outcome.recorded` (spurious enumeration solutions); calls of undefined procedures; the wrong-derivation run. LHL's compiled evaluator panics on shift amounts near `2^64`, so the generator keeps shift amounts at the width boundaries.
+- Lake rebuilds Lean modules when an `elpi/*.elpi` file changes (`input_dir elpiSources`).
+- Measurements in `bench/results/M1.json` (`bench/M1.lean`): `#lh_run` on arrayMax 0.19 s (n = 4), 0.48 s (n = 64), 34 s (n = 1024); reflection 95–187 ms per program; reify 0.19 s (svBug), 0.36 s (searchProg), 158 s (factProg, five nested calls).
+- Decisions: "Euclidean division and bitwise operators computed in ELPI clauses", "Mirror run, not only BigStep", "Reified derivations are checked by elaboration", "Spikes stay as the M0 record"; `tg.md/architecture/execution-layer.md`.
+- Untrusted layer: M1's only theorems are the reified runs `exec.svBug_run` and `exec.search_run` (axioms `propext`, `Quot.sound`). A run is LHL's semantics of the program, not a statement that the program is correct.
+
 ## M0 — Spikes (`m0-spikes`), 2026-12-16
 
 - Workspace: Lake package `lambda-hoare` pinning LHL @1cd8c69 and lean-elpi v0.4.6 on Lean 4.35.0 (no Mathlib); `rust/` Lake package `lambda-hoare-rust` and Cargo workspace (`cargo-lh`, `lh-spec`); CI jobs for Track A and Track B (`.github/workflows/build.yml`).

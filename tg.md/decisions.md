@@ -597,3 +597,101 @@ LLBC is mostly first-order (locals are places, `match` arms do not bind), so the
 Inversion by `cases` grows fast with program size. R3 must not prove all-outcomes theorems by blind inversion; it needs the R3 proof rules (an invariant per loop, a contract per call) and should measure inversion separately.
 
 </consequence>
+
+## Euclidean division and bitwise operators computed in ELPI clauses
+
+The mirror computes LHL's integer division and its BitVec operators in ELPI clauses over unbounded integers, because lean-elpi's `div`/`mod` truncate and ELPI has no bitwise builtins.
+
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+- motivated_by:: [[constraints#LHL is the only trusted semantics]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M1 (`elpi/lh_eval.elpi`).
+
+`lh.ediv` turns the truncating `mod` into Euclidean division (`-7 / 2 = -4`, `-7 % 2 = 1`, as `Core.lean:85–88` state). BitVec values are read as `BV.ofVal` reads them: unsigned `a mod 2^w` (`lh.bv.u`), signed through `toInt` (`lh.bv.s`). `and`/`or`/`xor` recurse over the `w` bits, shifts by amounts `≥ w` give `0` or the sign fill, `sdiv`/`srem` truncate the signed readings and wrap. 1000 random expressions agree with `LHL.evalExpr` (`tests/Differential/Random.lean`).
+
+<option id="ediv-builtin" outcome="rejected">
+
+lean-elpi's `div`/`mod`: they are `Int.tdiv`/`Int.tmod` and give `-3` and `-1` on `-7` and `2`.
+
+</option>
+
+<option id="ediv-host" outcome="rejected">
+
+A new host builtin in lean-elpi calling Lean's `Int.ediv` and `BitVec` operations: faster, but it widens the host interface for a few clauses and ties the mirror to a lean-elpi release.
+
+</option>
+
+<option id="ediv-clauses" outcome="chosen">
+
+Clauses over unbounded ELPI integers, held to LHL by the differential suite.
+
+</option>
+
+<consequence kind="risk">
+
+LHL's compiled evaluator panics (`Nat.shiftl`) on shift amounts near `2^64`, so the reference cannot check those cases. The random generator keeps shift amounts at the width boundaries (`0, 1, w−1, w, w+1`, and `2^w−1` for `w ≤ 16`).
+
+</consequence>
+
+## Mirror run, not only BigStep
+
+The ELPI mirror is `run`, LHL's fuel-bounded interpreter, with one clause per `BigStep` constructor that yields `done`. It is not `BigStep` alone, so fuel, the havoc oracle, `blocked` and `out_of_fuel` behave exactly as in `LHL.Interp.run`.
+
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+- motivated_by:: [[decisions#Refutations by kernel decide confirmed by S3]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M1 (`elpi/lh_bigstep.elpi`).
+
+A refutation (M2) replays an ELPI run in the kernel through `not_holds_of_runRefutes`, which is stated over `run`. If the mirror only had `BigStep`'s constructors, it would have no fuel and no oracle: `blocked` would be a missing derivation, and a non-terminating loop would be an endless search. Each `done` clause is headed with its `BigStep` constructor and each propagation arm with its `run` case, so `scripts/check-mirror.py` holds both to their source lines. Every step records a `Deriv` node, so a `done` run still reifies into an `LHL.BigStep` term (`elpi/lh_reify.elpi`). Sub-runs are made once and their outcome dispatched, so oracle-mode runs have exactly one solution; the differential suite checks this with `std.findall`.
+
+<option id="mirror-bigstep" outcome="rejected">
+
+Clauses for the 39 `BigStep` constructors only, with fuel added ad hoc: fuel and `blocked` would drift from `run`, and the M2 replay would not be the run the search made.
+
+</option>
+
+<option id="mirror-run" outcome="chosen">
+
+Mirror `run`'s arms, with `BigStep` constructors as the `done` clauses and `Deriv` recording them.
+
+</option>
+
+<consequence kind="good">
+
+`#lh_run`, M2's search and M6's atomic blocks share one predicate, and its outcome is LHL's to the oracle and the fuel: 212/212 programs agree with `LHL.Interp.run`.
+
+</consequence>
+
+## Reified derivations are checked by elaboration
+
+`lh.reify.bigstep` writes a mirror derivation as Lean source for its `LHL.BigStep` term. Lean elaborates it against the expected type and the kernel checks the declaration.
+
+In that source, `rfl` closes the evaluation and lookup premises, and `by decide` closes the bounds premises of `store`.
+
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M1 (`elpi/lh_reify.elpi`, `#lh_reify`).
+
+The implicit arguments of a `BigStep` constructor include intermediate states. Those are Lean functions (`State.updLocal σ x v`, `calleeEntry …`) that the first-order mirror does not hold as Lean terms. Elaboration infers them by unification. A wrong `Deriv` node is rejected at that point: a test loads a wrong `ite` clause, and its derivation is refused. Cost: 0.2 s for `svBug`, 0.4 s for `searchProg`, but 158 s for `factProg` with five nested calls (`bench/results/M1.json`). The unifier evaluates `rfl` premises over ever larger state terms, so M2 replays runs through `run` by `decide`, not through reified derivations.
+
+<option id="reify-terms" outcome="deferred">
+
+Build the `BigStep` term directly as a reflected Lean term, carrying a Lean state term next to each ELPI state: no elaboration, but a second mirror of the state updates. Reconsider if M6's atomic blocks need deep derivations.
+
+</option>
+
+<consequence kind="risk">
+
+Deep call chains make reification slow. It is meant for short runs (M6's atomic blocks, the S3 fallback), not for every refutation.
+
+</consequence>
+
+## Spikes stay as the M0 record
+
+`spikes/` stays in the repository after M1, as the evidence of M0's spike results, so the M0 design's plan to delete it does not apply. M1's reflection lives in `LambdaHoare/Reflect.lean` and `elpi/`, and the tests no longer depend on the spikes.
+
+- motivated_by:: [[decisions#Workspace pins confirmed by S1]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
+
+The spike modules verify scenarios of the archived `lh-workspace` capability, and `tests/Axioms.lean` checks the axioms of their theorems. Deleting them would leave those requirements unverified. They cost about 10 s of `lake test`.

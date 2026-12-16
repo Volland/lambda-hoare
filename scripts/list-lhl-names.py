@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""List the LHL constants λHoare's mirror and Lean files name, and fail if one is missing at the pin.
+
+Names come from the clause headers and declaration comments in elpi/*.elpi (`% BigStep.skip —
+Core.lean:L431` names `LHL.BigStep.skip`; `% evalExpr.lit — …` names `LHL.evalExpr`; `% run.… —
+Interp/Sound.lean:…` names `LHL.Interp.run`), from string literals `"LHL.…"` in elpi/*.elpi, and
+from `LHL.…` identifiers in LambdaHoare/ and tests/. Each is resolved in the pinned LHL by Lean
+itself (`lake env lean --stdin`): the longest prefix that is a constant counts, so `LHL.X.procs`
+resolves through the constant `LHL.X`; namespaces and module names count too. Upstream renames
+fail CI here.
+
+  python3 -I scripts/list-lhl-names.py [--list]
+"""
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+HEADER = re.compile(r"%\s*([A-Za-z][\w.]*)\s+—\s+([\w/]+\.lean):L\d+")
+IDENT = re.compile(r"\bLHL(?:\.[A-Za-z_]\w*)+")
+CASE_FNS = ("evalExpr", "evalBExpr", "evalArgs", "IntBinOp.apply", "IntUnOp.apply")
+
+
+def header_name(key: str, file: str) -> str:
+    if file.startswith("Interp/"):
+        return "LHL.Interp." + key.split(".")[0]
+    for fn in CASE_FNS:
+        if key.startswith(fn + "."):
+            return "LHL." + fn
+    return "LHL." + key
+
+
+def collect():
+    names = set()
+    for f in sorted((ROOT / "elpi").glob("*.elpi")):
+        text = f.read_text()
+        for m in HEADER.finditer(text):
+            names.add(header_name(m.group(1), m.group(2)))
+        for m in re.finditer(r'"(LHL(?:\.[\w\']+)+)"', text):
+            names.add(m.group(1))
+        names.update(IDENT.findall(text))
+    for d in ("LambdaHoare", "tests"):
+        for f in sorted((ROOT / d).rglob("*.lean")):
+            names.update(IDENT.findall(f.read_text()))
+    return sorted(names)
+
+
+def main(argv) -> int:
+    names = collect()
+    if "--list" in argv:
+        print("\n".join(names))
+    lst = ", ".join(f"`{n}" for n in names)
+    src = f'''import LHL
+open Lean in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let mut missing : Array Name := #[]
+  for n in ([{lst}] : List Name) do
+    let mut m := n
+    let mut found := false
+    while !m.isAnonymous && m != `LHL do
+      -- a constant, a namespace (`open LHL.Interp`) or a module (`import LHL.Notation`)
+      if env.contains m || env.isNamespace m || (env.getModuleIdx? m).isSome then found := true; break
+      m := m.getPrefix
+    unless found do missing := missing.push n
+  for n in missing do IO.println s!"missing: {{n}}"
+  IO.println s!"LHL names: {{{len(names)} - missing.size}}/{len(names)}"
+'''
+    r = subprocess.run(["lake", "env", "lean", "--stdin"], input=src, capture_output=True, text=True, cwd=ROOT)
+    print(r.stdout.strip())
+    if r.returncode != 0 or r.stderr.strip():
+        print(r.stderr.strip())
+        return 1
+    return 0 if r.stdout.strip().endswith(f"{len(names)}/{len(names)}") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

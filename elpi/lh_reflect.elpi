@@ -4,8 +4,9 @@
 % lh.reflect.* reads a Lean term, putting it in weak head normal form with `lean.whnf` first, so
 % notation (`LHL.Notation`), definitions and literal encodings unfold away (spike S4).
 % lh.reify.* writes the Lean term back; `lean.defeq` and `#guard` check the round trip.
-% @tg: implements:: [[openspec:lh-workspace#Program unfolding inside an ELPI tactic]]
-% @tg: implements:: [[openspec:lh-workspace#Reflection route for LHL types]]
+/* @tg: implements:: [[openspec:lh-workspace#Program unfolding inside an ELPI tactic]] */
+/* @tg: implements:: [[openspec:lh-workspace#Reflection route for LHL types]] */
+/* @tg: implements:: [[openspec:lh-exec#Reflection of Lean programs]] */
 
 % Needs lh_ast.elpi accumulated first (the Lean side accumulates both files).
 
@@ -17,6 +18,13 @@ lh.reflect.split (app (const C _) Args) N Args :- !, lean.name->string C N.
 lh.reflect.split (const C _) N [] :- !, lean.name->string C N.
 lh.reflect.split (lit (nat K)) "lit.nat" [lit (nat K)] :- !.
 lh.reflect.split (lit (str S)) "lit.str" [lit (str S)] :- !.
+
+% An unreadable subterm is an error naming it and its type, never a skip.
+pred lh.reflect.fail i:term.
+lh.reflect.fail T :-
+  lean.pp T S, (lean.infer T Ty, lean.pp Ty TS ; TS = "?"),
+  M is "lh_reflect: cannot read " ^ S ^ " : " ^ TS ^ " (not a constructor after whnf)",
+  lean.error M.
 
 pred lh.reify.const i:string, o:term.
 lh.reify.const S (const N []) :- lean.string->name S N.
@@ -72,7 +80,8 @@ lh.reify.pair TA TB F G (pr A B) (app H [TA, TB, X, Y]) :-
 
 % -- IntBinOp ---
 pred lh.reflect.ibop i:term, o:lh.ibop.
-lh.reflect.ibop T O :- lh.reflect.head T H [], lh.op.ibop H O.
+lh.reflect.ibop T O :- lh.reflect.head T H [], lh.op.ibop H O, !.
+lh.reflect.ibop T _ :- lh.reflect.fail T.
 pred lh.reify.ibop i:lh.ibop, o:term.
 lh.reify.ibop O T :- lh.op.ibop H O, lh.reify.const H T.
 pred lh.op.ibop o:string, o:lh.ibop.
@@ -89,7 +98,8 @@ lh.op.ibop "LHL.IntBinOp.mod" ib.mod.
 
 % -- IntUnOp ---
 pred lh.reflect.iuop i:term, o:lh.iuop.
-lh.reflect.iuop T O :- lh.reflect.head T H [], lh.op.iuop H O.
+lh.reflect.iuop T O :- lh.reflect.head T H [], lh.op.iuop H O, !.
+lh.reflect.iuop T _ :- lh.reflect.fail T.
 pred lh.reify.iuop i:lh.iuop, o:term.
 lh.reify.iuop O T :- lh.op.iuop H O, lh.reify.const H T.
 pred lh.op.iuop o:string, o:lh.iuop.
@@ -98,7 +108,8 @@ lh.op.iuop "LHL.IntUnOp.neg" iu.neg.
 
 % -- IntCmpOp ---
 pred lh.reflect.icop i:term, o:lh.icop.
-lh.reflect.icop T O :- lh.reflect.head T H [], lh.op.icop H O.
+lh.reflect.icop T O :- lh.reflect.head T H [], lh.op.icop H O, !.
+lh.reflect.icop T _ :- lh.reflect.fail T.
 pred lh.reify.icop i:lh.icop, o:term.
 lh.reify.icop O T :- lh.op.icop H O, lh.reify.const H T.
 pred lh.op.icop o:string, o:lh.icop.
@@ -117,7 +128,8 @@ lh.op.icop "LHL.IntCmpOp.ge" ic.ge.
 
 % -- BvUnOp ---
 pred lh.reflect.buop i:term, o:lh.buop.
-lh.reflect.buop T O :- lh.reflect.head T H [], lh.op.buop H O.
+lh.reflect.buop T O :- lh.reflect.head T H [], lh.op.buop H O, !.
+lh.reflect.buop T _ :- lh.reflect.fail T.
 pred lh.reify.buop i:lh.buop, o:term.
 lh.reify.buop O T :- lh.op.buop H O, lh.reify.const H T.
 pred lh.op.buop o:string, o:lh.buop.
@@ -128,7 +140,8 @@ lh.op.buop "LHL.BvUnOp.not" bu.not.
 
 % -- BvBinOp ---
 pred lh.reflect.bbop i:term, o:lh.bbop.
-lh.reflect.bbop T O :- lh.reflect.head T H [], lh.op.bbop H O.
+lh.reflect.bbop T O :- lh.reflect.head T H [], lh.op.bbop H O, !.
+lh.reflect.bbop T _ :- lh.reflect.fail T.
 pred lh.reify.bbop i:lh.bbop, o:term.
 lh.reify.bbop O T :- lh.op.bbop H O, lh.reify.const H T.
 pred lh.op.bbop o:string, o:lh.bbop.
@@ -161,7 +174,8 @@ lh.op.bbop "LHL.BvBinOp.ashr" bb.ashr.
 
 % -- BvCmpOp ---
 pred lh.reflect.bcop i:term, o:lh.bcop.
-lh.reflect.bcop T O :- lh.reflect.head T H [], lh.op.bcop H O.
+lh.reflect.bcop T O :- lh.reflect.head T H [], lh.op.bcop H O, !.
+lh.reflect.bcop T _ :- lh.reflect.fail T.
 pred lh.reify.bcop i:lh.bcop, o:term.
 lh.reify.bcop O T :- lh.op.bcop H O, lh.reify.const H T.
 pred lh.op.bcop o:string, o:lh.bcop.
@@ -188,7 +202,8 @@ lh.op.bcop "LHL.BvCmpOp.sge" bc.sge.
 
 % -- Expr ---
 pred lh.reflect.expr i:term, o:lh.expr.
-lh.reflect.expr T A :- lh.reflect.head T H Args, lh.reflect.expr.h H Args A.
+lh.reflect.expr T A :- lh.reflect.head T H Args, lh.reflect.expr.h H Args A, !.
+lh.reflect.expr T _ :- lh.reflect.fail T.
 pred lh.reflect.expr.h i:string, i:list term, o:lh.expr.
 pred lh.reify.expr i:lh.expr, o:term.
 % Expr.lit — Core.lean:L190
@@ -249,7 +264,8 @@ lh.reify.expr (e.bvbin X0 X1 X2 X3) (app C [T0, T1, T2, T3]) :-
 
 % -- BExpr ---
 pred lh.reflect.bexpr i:term, o:lh.bexpr.
-lh.reflect.bexpr T A :- lh.reflect.head T H Args, lh.reflect.bexpr.h H Args A.
+lh.reflect.bexpr T A :- lh.reflect.head T H Args, lh.reflect.bexpr.h H Args A, !.
+lh.reflect.bexpr T _ :- lh.reflect.fail T.
 pred lh.reflect.bexpr.h i:string, i:list term, o:lh.bexpr.
 pred lh.reify.bexpr i:lh.bexpr, o:term.
 % BExpr.tt — Core.lean:L209
@@ -286,7 +302,8 @@ lh.reify.bexpr (b.or X0 X1) (app C [T0, T1]) :-
 
 % -- Cmd ---
 pred lh.reflect.cmd i:term, o:lh.cmd.
-lh.reflect.cmd T A :- lh.reflect.head T H Args, lh.reflect.cmd.h H Args A.
+lh.reflect.cmd T A :- lh.reflect.head T H Args, lh.reflect.cmd.h H Args A, !.
+lh.reflect.cmd T _ :- lh.reflect.fail T.
 pred lh.reflect.cmd.h i:string, i:list term, o:lh.cmd.
 pred lh.reify.cmd i:lh.cmd, o:term.
 % Cmd.skip — Core.lean:L220
