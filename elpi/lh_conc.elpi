@@ -1,0 +1,287 @@
+% λHoare M6: the interleaving mirror of LHLConc (concurrency/LHLConc/Semantics.lean @1cd8c69).
+% `lh.cstep F Rt S Res D`: thread Rt, whose view is S, takes one step to Res; D names the CStep
+% constructor and carries what its Lean term needs (values, the atomic body's BigStep
+% derivation). Each clause is one CStep constructor, headed `% CStep.<ctor> — Semantics.lean:L<n>`
+% (scripts/check-mirror.py --conc audits them). Nondeterminism (which thread of a `par` steps,
+% havoc values) is ELPI backtracking; the search in lh.conc.search orders and bounds it.
+% Needs lh_ast, lh_eval and lh_bigstep accumulated first. Untrusted: a found execution becomes a
+% theorem only as an explicit `Reach` term the kernel checks against Semantics.lean.
+/* @tg: implements:: [[openspec:lh-conc#Interleaving step mirror]] */
+
+% ---- syntax: CCmd (Syntax.lean), BCmd as the lh.cmd leaves of the same name -------------------
+kind lh.ccmd type.
+type cc.basic lh.cmd -> lh.ccmd.                       % CCmd.basic — Syntax.lean:L104
+type cc.seq lh.ccmd -> lh.ccmd -> lh.ccmd.             % CCmd.seq — Syntax.lean:L105
+type cc.ite lh.bexpr -> lh.ccmd -> lh.ccmd -> lh.ccmd. % CCmd.ite — Syntax.lean:L106
+type cc.while lh.bexpr -> lh.ccmd -> lh.ccmd.          % CCmd.whileDo — Syntax.lean:L107
+type cc.par lh.ccmd -> lh.ccmd -> lh.ccmd.             % CCmd.par — Syntax.lean:L110
+type cc.atomic lh.cmd -> lh.ccmd.                      % CCmd.atomic — Syntax.lean:L112
+type cc.await lh.bexpr -> lh.cmd -> lh.ccmd.           % CCmd.await — Syntax.lean:L115
+
+kind lh.cprog type.  % CProgram.mk — Syntax.lean:L150: ints, arrays, procs, locals, main
+type cprog.mk list string -> list (pair string lh.expr) -> list (pair string lh.proc) -> list string -> lh.ccmd -> lh.cprog.
+
+% Cmd.toC — Syntax.lean:L122
+pred lh.toc i:lh.cmd, o:lh.ccmd.
+lh.toc (c.seq A B) (cc.seq A1 B1) :- !, lh.toc A A1, lh.toc B B1.
+lh.toc (c.ite Bx A B) (cc.ite Bx A1 B1) :- !, lh.toc A A1, lh.toc B B1.
+lh.toc (c.while Bx A) (cc.while Bx A1) :- !, lh.toc A A1.
+lh.toc C (cc.basic C).
+
+% ---- runtime terms and step results (Semantics.lean:L73, L97) -----------------------------------
+kind lh.rt type.
+type rt.src lh.ccmd -> lh.rt.                                                    % Rt.src
+type rt.seq lh.rt -> lh.ccmd -> lh.rt.                                           % Rt.seq
+type rt.ret option int -> lh.rt.                                                 % Rt.ret
+type rt.frame option string -> list (pair string int) -> lh.rt -> lh.rt.         % Rt.frame
+type rt.par list (pair string int) -> lh.rt -> list (pair string int) -> lh.rt -> lh.rt.  % Rt.par
+
+kind lh.sres type.
+type sr.next lh.rt -> lh.state -> lh.sres.   % StepRes.next
+type sr.fault lh.fault -> lh.sres.           % StepRes.fault
+
+% Rt.isDone — Semantics.lean:L91
+pred lh.rt.done i:lh.rt.
+lh.rt.done (rt.src (cc.basic c.skip)).
+lh.rt.done (rt.ret _).
+
+% ---- step derivations: one node per CStep constructor --------------------------------------------
+kind lh.cderiv type.
+type cd.lassign_ok int -> lh.cderiv.
+type cd.lassign_err lh.cderiv.
+type cd.gassign_ok int -> lh.cderiv.
+type cd.gassign_err lh.cderiv.
+type cd.store_ok int -> int -> lh.cderiv.
+type cd.store_oob int -> int -> lh.cderiv.
+type cd.store_err_idx lh.cderiv.
+type cd.store_err_val int -> lh.cderiv.
+type cd.havocL int -> lh.cderiv.
+type cd.havocG int -> lh.cderiv.
+type cd.assert_ok lh.cderiv.
+type cd.assert_false lh.cderiv.
+type cd.assert_err lh.cderiv.
+type cd.assume_ok lh.cderiv.
+type cd.assume_err lh.cderiv.
+type cd.ret lh.cderiv.
+type cd.retv_ok int -> lh.cderiv.
+type cd.retv_err lh.cderiv.
+type cd.call list int -> lh.cderiv.
+type cd.call_err_args lh.cderiv.
+type cd.call_undef lh.cderiv.
+type cd.lcall list int -> lh.cderiv.
+type cd.lcall_err_args lh.cderiv.
+type cd.lcall_undef lh.cderiv.
+type cd.seq lh.cderiv.
+type cd.ite_true lh.cderiv.
+type cd.ite_false lh.cderiv.
+type cd.ite_err lh.cderiv.
+type cd.while_true lh.cderiv.
+type cd.while_false lh.cderiv.
+type cd.while_err lh.cderiv.
+type cd.par lh.cderiv.
+type cd.atomic lh.deriv -> lh.cderiv.
+type cd.await lh.deriv -> lh.cderiv.
+type cd.await_err lh.cderiv.
+type cd.seqStep lh.cderiv -> lh.cderiv.
+type cd.seqDone lh.cderiv.
+type cd.seqRet lh.cderiv.
+type cd.frameStep lh.cderiv -> lh.cderiv.
+type cd.frameDone lh.cderiv.
+type cd.frameRet lh.cderiv.
+type cd.parLeft lh.cderiv -> lh.cderiv.
+type cd.parRight lh.cderiv -> lh.cderiv.
+type cd.parDone lh.cderiv.
+
+% Shared-state access of a step, for scheduling: a step on locals only commutes with every other
+% thread's step and is never a scheduling point (D-M6-1).
+pred lh.cd.local i:lh.cderiv.
+lh.cd.local (cd.lassign_ok _).
+lh.cd.local cd.seq.
+lh.cd.local cd.seqDone.
+lh.cd.local cd.seqRet.
+lh.cd.local cd.frameDone.
+lh.cd.local cd.frameRet.
+lh.cd.local cd.par.
+lh.cd.local (cd.seqStep D) :- lh.cd.local D.
+lh.cd.local (cd.frameStep D) :- lh.cd.local D.
+
+% ---- the havoc domain for single steps -------------------------------------------------------------
+% `lh.conc.havoc V` (asserted by the search) lists the values tried for a havoc step.
+pred lh.conc.havoc o:int.
+
+% ---- one step --------------------------------------------------------------------------------------
+pred lh.cstep i:list (pair string lh.proc), i:lh.rt, i:lh.state, o:lh.sres, o:lh.cderiv.
+
+lh.cstep _ (rt.src (cc.basic (c.lassign X E))) S Res D :- lh.eval E S R, lh.cstep.lassign R X S Res D.
+pred lh.cstep.lassign i:lh.res int, i:string, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.lassign_ok — Semantics.lean:L139
+lh.cstep.lassign (r.ok V) X S (sr.next (rt.src (cc.basic c.skip)) S1) (cd.lassign_ok V) :- lh.st.setloc S X V S1.
+% CStep.lassign_err — Semantics.lean:L142
+lh.cstep.lassign (r.err K) _ _ (sr.fault K) cd.lassign_err.
+
+lh.cstep _ (rt.src (cc.basic (c.gassign X E))) S Res D :- lh.eval E S R, lh.cstep.gassign R X S Res D.
+pred lh.cstep.gassign i:lh.res int, i:string, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.gassign_ok — Semantics.lean:L145
+lh.cstep.gassign (r.ok V) X S (sr.next (rt.src (cc.basic c.skip)) S1) (cd.gassign_ok V) :- lh.st.setglob S X V S1.
+% CStep.gassign_err — Semantics.lean:L148
+lh.cstep.gassign (r.err K) _ _ (sr.fault K) cd.gassign_err.
+
+lh.cstep _ (rt.src (cc.basic (c.store A I E))) S Res D :- lh.eval I S RI, lh.cstep.store RI A E S Res D.
+pred lh.cstep.store i:lh.res int, i:string, i:lh.expr, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.store_err_idx — Semantics.lean:L163
+lh.cstep.store (r.err K) _ _ _ (sr.fault K) cd.store_err_idx.
+lh.cstep.store (r.ok I) A E S Res D :- lh.eval E S RV, lh.cstep.store.v RV I A S Res D.
+pred lh.cstep.store.v i:lh.res int, i:int, i:string, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.store_err_val — Semantics.lean:L166
+lh.cstep.store.v (r.err K) I _ _ (sr.fault K) (cd.store_err_val I).
+% CStep.store_ok — Semantics.lean:L151
+lh.cstep.store.v (r.ok V) I A S (sr.next (rt.src (cc.basic c.skip)) S1) (cd.store_ok I V) :-
+  I >= 0, lh.st.arr S A L, std.length L Len, I < Len, !,
+  lh.list.set L I V L1, lh.st.setarr S A L1 S1.
+% CStep.store_oob — Semantics.lean:L158
+lh.cstep.store.v (r.ok V) I _ _ (sr.fault f.writeOutOfBounds) (cd.store_oob I V).
+
+% CStep.havocL — Semantics.lean:L170
+lh.cstep _ (rt.src (cc.basic (c.havocl X))) S (sr.next (rt.src (cc.basic c.skip)) S1) (cd.havocL V) :-
+  lh.conc.havoc V, lh.st.setloc S X V S1.
+% CStep.havocG — Semantics.lean:L172
+lh.cstep _ (rt.src (cc.basic (c.havocg X))) S (sr.next (rt.src (cc.basic c.skip)) S1) (cd.havocG V) :-
+  lh.conc.havoc V, lh.st.setglob S X V S1.
+
+lh.cstep _ (rt.src (cc.basic (c.assert B))) S Res D :- lh.beval B S R, lh.cstep.assert R S Res D.
+pred lh.cstep.assert i:lh.res bool, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.assert_ok — Semantics.lean:L174
+lh.cstep.assert (r.ok tt) S (sr.next (rt.src (cc.basic c.skip)) S) cd.assert_ok.
+% CStep.assert_false — Semantics.lean:L177
+lh.cstep.assert (r.ok ff) _ (sr.fault f.assertionFailed) cd.assert_false.
+% CStep.assert_err — Semantics.lean:L180
+lh.cstep.assert (r.err K) _ (sr.fault K) cd.assert_err.
+
+lh.cstep _ (rt.src (cc.basic (c.assume B))) S Res D :- lh.beval B S R, lh.cstep.assume R S Res D.
+pred lh.cstep.assume i:lh.res bool, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.assume_ok — Semantics.lean:L185
+lh.cstep.assume (r.ok tt) S (sr.next (rt.src (cc.basic c.skip)) S) cd.assume_ok.
+% CStep.assume_err — Semantics.lean:L188
+lh.cstep.assume (r.err K) _ (sr.fault K) cd.assume_err.
+
+% CStep.ret — Semantics.lean:L191
+lh.cstep _ (rt.src (cc.basic c.ret)) S (sr.next (rt.ret none) S) cd.ret.
+
+lh.cstep _ (rt.src (cc.basic (c.retv E))) S Res D :- lh.eval E S R, lh.cstep.retv R S Res D.
+pred lh.cstep.retv i:lh.res int, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.retv_ok — Semantics.lean:L193
+lh.cstep.retv (r.ok V) S (sr.next (rt.ret (some V)) S) (cd.retv_ok V).
+% CStep.retv_err — Semantics.lean:L196
+lh.cstep.retv (r.err K) _ (sr.fault K) cd.retv_err.
+
+lh.cstep F (rt.src (cc.basic (c.call P Args))) S Res D :- lh.evalargs Args S R, lh.cstep.call R F P S Res D.
+pred lh.cstep.call i:lh.res (list int), i:list (pair string lh.proc), i:string, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.call_err_args — Semantics.lean:L206
+lh.cstep.call (r.err K) _ _ _ (sr.fault K) cd.call_err_args.
+lh.cstep.call (r.ok Vs) F P S Res D :- lh.find.proc F P MP, lh.cstep.call.p MP Vs S Res D.
+pred lh.cstep.call.p i:option lh.proc, i:list int, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.call_undef — Semantics.lean:L209
+lh.cstep.call.p none _ _ (sr.fault f.undefinedProcedure) cd.call_undef.
+% CStep.call — Semantics.lean:L201
+lh.cstep.call.p (some Proc) Vs (st G A L) (sr.next (rt.frame none L (rt.src B)) S0) (cd.call Vs) :-
+  lh.callee.entry (st G A L) Proc Vs S0, Proc = proc.mk _ _ Body, lh.toc Body B.
+
+lh.cstep F (rt.src (cc.basic (c.lcall X P Args))) S Res D :- lh.evalargs Args S R, lh.cstep.lcall R F X P S Res D.
+pred lh.cstep.lcall i:lh.res (list int), i:list (pair string lh.proc), i:string, i:string, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.lcall_err_args — Semantics.lean:L218
+lh.cstep.lcall (r.err K) _ _ _ _ (sr.fault K) cd.lcall_err_args.
+lh.cstep.lcall (r.ok Vs) F X P S Res D :- lh.find.proc F P MP, lh.cstep.lcall.p MP X Vs S Res D.
+pred lh.cstep.lcall.p i:option lh.proc, i:string, i:list int, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.lcall_undef — Semantics.lean:L221
+lh.cstep.lcall.p none _ _ _ (sr.fault f.undefinedProcedure) cd.lcall_undef.
+% CStep.lcall — Semantics.lean:L213
+lh.cstep.lcall.p (some Proc) X Vs (st G A L) (sr.next (rt.frame (some X) L (rt.src B)) S0) (cd.lcall Vs) :-
+  lh.callee.entry (st G A L) Proc Vs S0, Proc = proc.mk _ _ Body, lh.toc Body B.
+
+% CStep.seq — Semantics.lean:L226
+lh.cstep _ (rt.src (cc.seq C1 C2)) S (sr.next (rt.seq (rt.src C1) C2) S) cd.seq.
+
+lh.cstep _ (rt.src (cc.ite B C1 C2)) S Res D :- lh.beval B S R, lh.cstep.ite R C1 C2 S Res D.
+pred lh.cstep.ite i:lh.res bool, i:lh.ccmd, i:lh.ccmd, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.ite_true — Semantics.lean:L228
+lh.cstep.ite (r.ok tt) C1 _ S (sr.next (rt.src C1) S) cd.ite_true.
+% CStep.ite_false — Semantics.lean:L231
+lh.cstep.ite (r.ok ff) _ C2 S (sr.next (rt.src C2) S) cd.ite_false.
+% CStep.ite_err — Semantics.lean:L234
+lh.cstep.ite (r.err K) _ _ _ (sr.fault K) cd.ite_err.
+
+lh.cstep _ (rt.src (cc.while B C)) S Res D :- lh.beval B S R, lh.cstep.while R B C S Res D.
+pred lh.cstep.while i:lh.res bool, i:lh.bexpr, i:lh.ccmd, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.while_true — Semantics.lean:L237
+lh.cstep.while (r.ok tt) B C S (sr.next (rt.seq (rt.src C) (cc.while B C)) S) cd.while_true.
+% CStep.while_false — Semantics.lean:L240
+lh.cstep.while (r.ok ff) _ _ S (sr.next (rt.src (cc.basic c.skip)) S) cd.while_false.
+% CStep.while_err — Semantics.lean:L243
+lh.cstep.while (r.err K) _ _ _ (sr.fault K) cd.while_err.
+
+% CStep.par — Semantics.lean:L248
+lh.cstep _ (rt.src (cc.par C1 C2)) (st G A L) (sr.next (rt.par L (rt.src C1) L (rt.src C2)) (st G A L)) cd.par.
+
+% CStep.atomic — Semantics.lean:L252
+lh.cstep F (rt.src (cc.atomic C)) S Res (cd.atomic D) :-
+  lh.conc.atomic.fuel N, lh.run N F C S (enum []) O D, lh.cstep.ofbig O Res.
+
+lh.cstep F (rt.src (cc.await B C)) S Res D :- lh.beval B S R, lh.cstep.await R F C S Res D.
+pred lh.cstep.await i:lh.res bool, i:list (pair string lh.proc), i:lh.cmd, i:lh.state, o:lh.sres, o:lh.cderiv.
+% CStep.await — Semantics.lean:L256
+lh.cstep.await (r.ok tt) F C S Res (cd.await D) :-
+  lh.conc.atomic.fuel N, lh.run N F C S (enum []) O D, lh.cstep.ofbig O Res.
+% CStep.await_err — Semantics.lean:L260
+lh.cstep.await (r.err K) _ _ _ (sr.fault K) cd.await_err.
+% (`await` with a false guard has no step: no clause.)
+
+% CStep.seqDone — Semantics.lean:L267
+lh.cstep _ (rt.seq (rt.src (cc.basic c.skip)) C) S (sr.next (rt.src C) S) cd.seqDone :- !.
+% CStep.seqRet — Semantics.lean:L270
+lh.cstep _ (rt.seq (rt.ret MV) _) S (sr.next (rt.ret MV) S) cd.seqRet :- !.
+% CStep.seqStep — Semantics.lean:L264
+lh.cstep F (rt.seq R C) S Res (cd.seqStep D) :-
+  lh.cstep F R S Res1 D, lh.sres.map Res1 (r\ rt.seq r C) Res.
+
+% CStep.frameDone — Semantics.lean:L276
+lh.cstep _ (rt.frame Dst L (rt.src (cc.basic c.skip))) (st G A _) Res cd.frameDone :- !,
+  lh.return.to Dst L G A none Res.
+% CStep.frameRet — Semantics.lean:L279
+lh.cstep _ (rt.frame Dst L (rt.ret MV)) (st G A _) Res cd.frameRet :- !,
+  lh.return.to Dst L G A MV Res.
+% CStep.frameStep — Semantics.lean:L272
+lh.cstep F (rt.frame Dst L R) S Res (cd.frameStep D) :-
+  lh.cstep F R S Res1 D, lh.sres.map Res1 (r\ rt.frame Dst L r) Res.
+
+% CStep.parDone — Semantics.lean:L290
+lh.cstep _ (rt.par L1 R1 _ R2) (st G A _) (sr.next (rt.src (cc.basic c.skip)) (st G A L1)) cd.parDone :-
+  lh.rt.done R1, lh.rt.done R2.
+% CStep.parLeft — Semantics.lean:L281
+lh.cstep F (rt.par L1 R1 L2 R2) (st G A L) Res (cd.parLeft D) :-
+  lh.cstep F R1 (st G A L1) Res1 D, lh.sres.inpar Res1 L (r\ l\ rt.par l r L2 R2) Res.
+% CStep.parRight — Semantics.lean:L284
+lh.cstep F (rt.par L1 R1 L2 R2) (st G A L) Res (cd.parRight D) :-
+  lh.cstep F R2 (st G A L2) Res1 D, lh.sres.inpar Res1 L (r\ l\ rt.par L1 R1 l r) Res.
+
+% StepRes.mapRt — Semantics.lean:L104
+pred lh.sres.map i:lh.sres, i:(lh.rt -> lh.rt), o:lh.sres.
+lh.sres.map (sr.next R S) Fn (sr.next R1 S) :- R1 = Fn R.
+lh.sres.map (sr.fault K) _ (sr.fault K).
+% StepRes.inPar — Semantics.lean:L111: the parent keeps its locals L.
+pred lh.sres.inpar i:lh.sres, i:list (pair string int), i:(lh.rt -> list (pair string int) -> lh.rt), o:lh.sres.
+lh.sres.inpar (sr.next R (st G A L1)) L Place (sr.next R1 (st G A L)) :- R1 = Place R L1.
+lh.sres.inpar (sr.fault K) _ _ (sr.fault K).
+% StepRes.ofBigStep — Semantics.lean:L117
+pred lh.cstep.ofbig i:lh.outcome, o:lh.sres.
+lh.cstep.ofbig (o.done (r.ok (x.ok S)) _) (sr.next (rt.src (cc.basic c.skip)) S).
+lh.cstep.ofbig (o.done (r.ok (x.ret MV S)) _) (sr.next (rt.ret MV) S).
+lh.cstep.ofbig (o.done (r.err K) _) (sr.fault K).
+% returnTo — Semantics.lean:L126
+pred lh.return.to i:option string, i:list (pair string int), i:list (pair string int), i:list (pair string (list int)), i:option int, o:lh.sres.
+lh.return.to none L G A _ (sr.next (rt.src (cc.basic c.skip)) (st G A L)).
+lh.return.to (some X) L G A (some V) (sr.next (rt.src (cc.basic c.skip)) (st G A L1)) :- lh.map.set L X V L1.
+lh.return.to (some _) _ _ _ none (sr.fault f.noReturnValue).
+
+% Atomic bodies run by the big-step mirror in enumeration mode: havoc values come from
+% `lh.havoc.candidate` (asserted by the search) and are recorded in the derivation's leaves.
+pred lh.conc.atomic.fuel o:int.

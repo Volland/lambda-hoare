@@ -8,3 +8,4 @@ How λHoare's layers are built, one file per layer.
 - [[hoare-rules]] — the `HoareP` constructors and `HoareHelpers` backward rules the Hoare clauses emit, with their clauses (M3)
 - [[vcgen-rules]] — the `annotAux`, `vcj` and `rel` equations of LHL's VCGen with their clauses, and the markers the conditions keep (M4)
 - [[opsem-rules]] — the `BigStep` constructors `safe_of` inverts, the opsem contracts and evaluation equations (M4)
+- [[benchmarks]] — `lh_export`, grading through LHL's grader, the no-LLM evaluation and the gated LLM harness (M5)

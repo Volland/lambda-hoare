@@ -19,6 +19,7 @@ import ArmCheck
 import Vcgen
 import Opsem
 import Cert
+import Export
 
 -- @tg: implements:: [[openspec:lh-proof-layer#Axiom-clean proof-layer theorems]] {confidence: partial}
 /-!
@@ -198,7 +199,7 @@ open Lean in
 def m4Theorems : CoreM (Array Name) := do
   let env ← getEnv
   let mut out := #[]
-  for m in [`LambdaHoare.Opsem.Rules, `LambdaHoare.Vcgen] do
+  for m in [`LambdaHoare.Opsem.Rules, `LambdaHoare.Vcgen, `LambdaHoare.Region.Vcgen] do
     let some idx := env.getModuleIdx? m | throwError "module {m} not imported"
     for c in env.header.moduleData[idx.toNat]!.constants do
       if c matches .thmInfo _ then
@@ -206,12 +207,21 @@ def m4Theorems : CoreM (Array Name) := do
   return out
 
 open Lean in
-/-- info: the public theorems of LambdaHoare.Opsem.Rules and LambdaHoare.Vcgen use only propext, Classical.choice, Quot.sound -/
+/-- info: the public theorems of LambdaHoare.Opsem.Rules, LambdaHoare.Vcgen and LambdaHoare.Region.Vcgen use only propext, Classical.choice, Quot.sound -/
 #guard_msgs in
 #eval show CoreM Unit from do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for n in ← m4Theorems do
     for a in ← collectAxioms n do
       unless allowed.contains a do throwError "{n} depends on {a}"
-  logInfo m!"the public theorems of LambdaHoare.Opsem.Rules and LambdaHoare.Vcgen use only propext, Classical.choice, Quot.sound"
+  logInfo m!"the public theorems of LambdaHoare.Opsem.Rules, LambdaHoare.Vcgen and LambdaHoare.Region.Vcgen use only propext, Classical.choice, Quot.sound"
 
+-- M5: the λHoare proofs behind the exported regions.  Each region's own theorem is checked
+-- by `lh_export` itself, with `#print axioms` after the re-elaborated template.
+-- @tg: verifies:: [[openspec:lh-bench#Proof export within the arm scope#Exported arrayMaxB proof is axiom-clean]]
+/-- info: 'LambdaHoare.Tests.Export.arrayMaxB_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Export.arrayMaxB_ok
+/-- info: 'LambdaHoare.Tests.Export.clamp_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Export.clamp_ok
+/-- info: 'LambdaHoare.Tests.Export.arraySum_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Export.arraySum_ok

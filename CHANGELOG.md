@@ -2,6 +2,37 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M5 — Benchmarks (`m5-benchmarks`), 2026-12-16
+
+- `lh_export` (`LambdaHoare/Export.lean`) wraps `lh_wp`, `lh_hoare` or `lh_vcgen`. It records the script the tactic ran and prints it as an LHL task region. The region writes out every intermediate assertion (`LHL.Hoare.seq_bw (R := …)`), inlines definitions outside the template's import closure as `def lhx_k`, and turns a `using` tactic into a region macro. It refuses constants outside the arm's closure and forbidden constants, naming the rule that introduced them. The region is re-elaborated under the template's header in a fresh `lean` process, and its axioms are checked. Errors point to `docs/lh/export.md`.
+  - The recorded script is keyed per `lh_export` run, because Lean elaborates theorem bodies in parallel.
+- Grading goes through LHL's own grader (`bench/grader.py`, natively, with the comparator in `.lake/comparator`). Attempts are recorded in LHL's `lhl-attempt/1` schema. `bench/run_lhl_tasks.py` has `export`, `nollm`, `llm` and `summary`, plus single-region grading, with a per-task cache stamped by the pin, the certificate, the driver and λHoare's sources.
+- Certificates for the positive Textbook benches (`certs/textbook/`):
+  - 53 extracted from Meta's VCGen references by `bench/extract_certs.py`, with 13 cuts dropped.
+  - 5 written by hand from the WP references.
+  - 3 benches have none (`mergeSortBU`, `quickSortIter`, `quickSortRec`, in `INDEX.json`).
+- **No-LLM evaluation** (`bench/results/M5-nollm.json`, `M5-nollm/attempts.jsonl`), with the committed certificate and the default automation on all 61 positive Textbook tasks. Solved means LHL's grader returned `pass`:
+
+  | Arm | Solved |
+  |---|---|
+  | `hoare` | 19/61 |
+  | `vcgen` | 19/61 |
+  | `lh` | 19/61 (graded in the hoare arm) |
+  | `wp` | 5/61 |
+
+  Unsolved says nothing about the program.
+- **Unification measure** (`bench/results/M5-unif.json`): 43 `seq_bw` nodes, and all 43 `R` were found by unification (0 from candidates). This covers 19 proofs plus the `factorial` probe (`bench/unif_probes.json`: the same certificate plus a residual tactic, never counted as solved).
+- **LLM evaluation: built, gated, not run.**
+  - The decision *LHL's license limits P1 to the no-LLM evaluation* closes the gate. `run_lhl_tasks.py llm` exits 2.
+  - The harness is in `bench/agent/`: a headless Claude Code adapter with tools limited to the task folder and `./check`, a 25-check budget, token mapping from the CLI's `usage`, and a throttled queue with rate-limit pause. It is tested against a fake `claude`.
+  - The README's *Benchmarks* section states the scope: 61 tasks, four arms, one sample, one Sonnet model, and a harness that replaces `lhlrun`, so pass rates are not comparable with Meta's.
+- Tests:
+  - `tests/Export.lean`: the arrayMaxB hoare export, a broken region, an inlined helper, a forbidden constant and the arraySum vcgen export. `tests/Axioms.lean` covers the exported theorems.
+  - `bench/tests/`: 24 tests covering the gate, driver, agent, no-LLM and commands.
+- Decisions: the license decision, the export, the lh arm and grading decisions, and *M5 scenarios amended to the built benchmark* (ten amendments, among them the native grading, the script printing, the unbuilt container, the pilot not run and the factorial probe). Constraint: *Pro plan usage limits*.
+- Docs: `docs/lh/README.md`, `docs/lh/export.md`, `tg.md/architecture/benchmarks.md`.
+- A solved task is a kernel-checked proof about the program under LHL's semantics (LHL @1cd8c69), accepted by LHL's grader. An unsolved task is not evidence of a bug.
+
 ## M4 — VCGen and opsem (`m4-vcgen-opsem`), 2026-12-16
 
 - `lh_vcgen` (`LambdaHoare/Vcgen.lean`, `elpi/lh_vcgen.elpi`) proves `LHL.Vcgen.ProgramProvable` by `ProgramProvable.intro A invs [] procs main` from the M3 certificates. ELPI mirrors LHL's `annotAux` (15 equations), `vcj` (16) and `rel` (15) clause by clause, keeping LHL's markers. It computes each body's conditions and a proof skeleton. Lean checks the conditions against `vcj` by definitional equality before building any proof: 3–6 ms per body. A mismatch names the first marker path (`vc mismatch at main/while1/wframe`), and a fault-injection option keeps that path tested. Residual goals are tagged as LHL names them (`main.while1.inductive`) and go through LHL's `vc_gen`, `vc_intros` and `vc_entry`, then `vc_arith | omega | simp_all`, then `using`. Options `lh.discharge`, `trace.lh.bench`; tactics `lh_goal_tags`, `lh_vcgen_close`. Errors follow M3's format and point to `docs/vcgen.md#loops`, `#calls` and `#residual-goals`.

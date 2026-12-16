@@ -47,3 +47,12 @@ So `mkEntry` and `not_holds_of_runMain` are not available there; the entry state
 
 - constrains:: [[decisions#Refutations by kernel decide confirmed by S3]] {strength: must, source: "LHL docs/arms/*.md, LHL/WP/WPHelpers.lean:92"}
 - constrains:: [[decisions#Refutation terms with an explicit entry state]] {strength: must, source: "LHL docs/arms/*.md"}
+
+## Pro plan usage limits
+
+LLM runs share the owner's Claude Pro plan, whose usage limits reset on a rolling window; a run that hits them must pause, not fail, and must never move to paid API usage.
+
+- constrains:: [[decisions#LLM runs inside a Pro subscription]] {strength: must, source: "Anthropic Pro plan terms"}
+
+The queue (`bench/agent/queue.py`) runs a few attempts a day, records a usage-limit stop as `rate_limit` (excluded from denominators) and requeues the attempt.
+

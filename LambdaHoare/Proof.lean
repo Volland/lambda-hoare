@@ -1,6 +1,7 @@
 import LambdaHoare.Cert
 import LambdaHoare.Candidates
 import LambdaHoare.Exec
+import LambdaHoare.Region.Tactics
 import LHL.WP.WPHelpers
 import LHL.Hoare.HoareHelpers
 
@@ -57,6 +58,60 @@ initialize registerTraceClass `lh.proof
 initialize registerTraceClass `lh.bench
 
 def strLit (s : String) : String := (repr s).pretty
+
+register_option lh.export : Bool := {
+  defValue := false
+  descr := "record the tactic script lh_wp / lh_hoare / lh_vcgen run, as Lean source, for lh_export"
+}
+
+register_option lh.export.id : Nat := {
+  defValue := 0
+  descr := "internal: the lh_export run a recorded script belongs to"
+}
+
+/-- The scripts recorded when `lh.export` is set (`LambdaHoare/Export.lean` assembles the task
+    region from them), as source lines, and the constants the printed expressions use, per
+    `lh_export` run: Lean elaborates theorem bodies in parallel, so one shared record would mix
+    two exports' scripts. -/
+initialize exportStore : IO.Ref (Std.HashMap Nat (Array String × NameSet)) ← IO.mkRef {}
+
+def exportId : CoreM Nat := return lh.export.id.get (← getOptions)
+def scriptSet (out : Array String) : CoreM Unit := do
+  let i ← exportId
+  exportStore.modify fun m => m.insert i (out, (m.getD i (#[], {})).2)
+def scriptGet : CoreM (Array String) := do
+  return ((← exportStore.get).getD (← exportId) (#[], {})).1
+def constsModify (f : NameSet → NameSet) : CoreM Unit := do
+  let i ← exportId
+  exportStore.modify fun m => let (s, c) := m.getD i (#[], {}); m.insert i (s, f c)
+def constsGet : CoreM NameSet := do
+  return ((← exportStore.get).getD (← exportId) (#[], {})).2
+
+def recording : CoreM Bool := return lh.export.get (← getOptions)
+
+/-- Lean source for `e` that parses back to it: full names, binder types, typed numerals, no field
+    notation, no elision (`bench/` round-trips every exported region).  The constants are
+    recorded for the export's closure check. -/
+def exprSrc (e : Expr) : MetaM String := do
+  let e ← instantiateMVars e
+  constsModify fun s => e.getUsedConstants.foldl (·.insert ·) s
+  let opts := (← getOptions)
+    |>.setBool `pp.fullNames true |>.setBool `pp.funBinderTypes true
+    |>.setBool `pp.numericTypes true |>.setBool `pp.fieldNotation false
+    |>.setBool `pp.structureInstances false |>.setBool `pp.proofs true
+    |>.setBool `pp.coercions false |>.setBool `pp.deepTerms true |>.setBool `pp.mvars false
+    |>.setBool `pp.letVarTypes true |>.set `pp.maxSteps (100000000 : Nat)
+    |>.set `format.width (100000 : Nat)
+  withOptions (fun _ => opts) do
+    return toString (← ppExpr e)
+
+/-- Indent every line of `s` after the first by `n` more spaces. -/
+def indentRest (n : Nat) (s : String) : String :=
+  ("\n" ++ String.ofList (List.replicate n ' ')).intercalate (s.splitOn "\n")
+
+/-- A tactic line at `indent`, continuation lines kept under it. -/
+def line (indent : Nat) (s : String) : String :=
+  String.ofList (List.replicate indent ' ') ++ indentRest (indent + 4) s
 
 -- @tg: implements:: [[openspec:lh-proof-layer#Residual goals by method]]
 /-- A method: its tactic name, arm, LHL namespace and residual tactics. -/
@@ -161,6 +216,8 @@ structure Body where
   query : String
   locals : Array Name
   src : String := ""
+  /-- With `lh.export`: the `let` and `change` lines that prepare the goal, as source. -/
+  prep : Array String := #[]
   /-- Obligations left to Lean, and the assertions inferred: per `seq`, conditional, leaf. -/
   obls : Nat := 0
   seqs : Nat := 0
@@ -173,8 +230,15 @@ def prepareBody (m : Method) (cert : Cert) (g : MVarId) (proc : String) (entry p
     (rebuild : Expr → Expr → MetaM Expr) : MetaM Body := do
   let stTy := mkConst ``LHL.State
   let exTy := mkConst ``LHL.Exit
+  let rec_ ← recording
+  let mut prep : Array String := #[]
+  let letLine (g : MVarId) (n : Name) (ty v : Expr) : MetaM String := g.withContext do
+    return s!"let {n} : {← exprSrc ty} := {← exprSrc v}"
+  if rec_ then prep := prep.push (← letLine g `lh_s0 stTy entry)
   let (g, s0) ← defineLocal g `lh_s0 stTy entry
-  let (g, q) ← defineLocal g `lh_Q (← mkArrow exTy (mkSort .zero)) post
+  let qTy ← mkArrow exTy (mkSort .zero)
+  if rec_ then prep := prep.push (← letLine g `lh_Q qTy post)
+  let (g, q) ← defineLocal g `lh_Q qTy post
   let mut gl := g
   let mut locals : Array Name := #[`lh_s0, `lh_Q]
   let mut invNames : Array String := #[]
@@ -183,6 +247,7 @@ def prepareBody (m : Method) (cert : Cert) (g : MVarId) (proc : String) (entry p
     let mut k := 0
     for inv in pc.invs do
       let n := Name.mkSimple s!"lh_inv_{idPart proc}_{k}"
+      if rec_ then prep := prep.push (← letLine gl n invTy inv)
       let (g', _) ← defineLocal gl n invTy inv
       gl := g'; locals := locals.push n; invNames := invNames.push n.toString
       k := k + 1
@@ -193,7 +258,9 @@ def prepareBody (m : Method) (cert : Cert) (g : MVarId) (proc : String) (entry p
     | some pre, some post =>
       let pn := Name.mkSimple s!"lh_pre_{idPart pc.name}"
       let qn := Name.mkSimple s!"lh_post_{idPart pc.name}"
+      if rec_ then prep := prep.push (← letLine gl pn (← inferType pre) pre)
       let (g1, _) ← defineLocal gl pn (← inferType pre) pre
+      if rec_ then prep := prep.push (← letLine g1 qn (← inferType post) post)
       let (g2, _) ← defineLocal g1 qn (← inferType post) post
       gl := g2; locals := locals.push pn |>.push qn
       cinfos := cinfos.push s!"cinfo {strLit pc.name} {strLit pc.kind} {strLit pn.toString} {strLit qn.toString}"
@@ -204,13 +271,14 @@ def prepareBody (m : Method) (cert : Cert) (g : MVarId) (proc : String) (entry p
     let some s0d := lctx.findFromUserName? `lh_s0 | throwError "lh: lost lh_s0"
     let some qd := lctx.findFromUserName? `lh_Q | throwError "lh: lost lh_Q"
     rebuild s0d.toExpr qd.toExpr
+  if rec_ then prep := prep.push (← gl.withContext do return s!"change {← exprSrc ty}")
   let g ← gl.replaceTargetDefEq ty
   let _ := s0
   let _ := q
   let invs := ", ".intercalate (invNames.toList.map strLit)
   let query := s!"{m.query} \{\{LambdaHoare.Proof.auxProg}} {strLit proc} \"lh_s0\" \"lh_Q\" " ++
     s!"[{invs}] [{", ".intercalate cinfos.toList}] Src N NS NI NL"
-  return { goal := g, proc, query, locals }
+  return { goal := g, proc, query, locals, prep }
 
 /-- The 1-based pre-order index of the first call of `callee` in `c`, LHL's `call<k>` marker. -/
 def callIndex (c : LHL.Cmd) (callee : String) : Option Nat :=
@@ -266,71 +334,49 @@ unsafe def runQueries (m : Method) (prog : Expr) (bodies : Array Body) (cert : S
       | none => throwError "{m.tactic}: no clause applies to the body of {b.proc}"
     return out
 
-/-- Split every hypothesis that is a conjunction or an existential, then substitute equations
-    whose side is a variable: the obligations' hypotheses in the shape the tactics use. -/
-partial def destructHyps (g : MVarId) : MetaM MVarId := g.withContext do
-  for d in (← getLCtx) do
-    if d.isImplementationDetail || d.isLet then continue
-    let t ← whnf (← instantiateMVars d.type)
-    if t.isAppOfArity ``And 2 || t.isAppOfArity ``Exists 2 then
-      let gs ← g.cases d.fvarId
-      if h : gs.size = 1 then return ← destructHyps gs[0].mvarId
-  return g
-
-/-- The frame equations among the hypotheses: `τ.glob = e` and `τ.loc x = e` with `τ` a variable,
-    by which the later state is rewritten to the earlier one. -/
-def frameEqs (g : MVarId) : MetaM (Array FVarId) := g.withContext do
-  let mut out := #[]
-  for d in (← getLCtx) do
-    if d.isImplementationDetail || d.isLet then continue
-    let some (_, l, _) := (← instantiateMVars d.type).eq? | continue
-    let isFrame := (l.isAppOfArity ``LHL.State.glob 1 && l.appArg!.isFVar) ||
-      (l.isAppOfArity ``LHL.State.loc 2 && (l.getArg! 0).isFVar)
-    if isFrame then out := out.push d.fvarId
-  return out
-
-elab "lh_destruct" : tactic => do
-  let [g] ← getUnsolvedGoals | return
-  setGoals [← destructHyps g]
-  try evalTactic (← `(tactic| subst_vars)) catch _ => pure ()
-  let [g] ← getUnsolvedGoals | return
-  let mut g := g
-  for h in ← frameEqs g do
-    let r : Option MVarId ← g.withContext do
-      unless (← getLCtx).contains h do return some g
-      let thms ← ({} : SimpTheorems).add (.fvar h) #[] (mkFVar h)
-      let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
-      let others := (← getLCtx).foldl (init := #[]) fun acc d =>
-        if d.isImplementationDetail || d.isLet || d.fvarId == h then acc else acc.push d.fvarId
-      let others ← others.filterM fun f => do return (← inferType (← f.getType)).isProp
-      try
-        match (← simpGoal g ctx (fvarIdsToSimp := others)).1 with
-        | none => return none
-        | some (_, g') => return some g'
-      catch _ => return some g
-    match r with
-    | none => setGoals []; return
-    | some g' => g := g'
-  setGoals [g]
-
 /-- Close a residual goal with the method's list (each entry must close it), then the `using`
     tactic; `.ok` with the tactic that closed it, else `.error` with the goal as text. -/
+def residualPre (m : Method) (unfold : Array Name) : String :=
+  let names := ", ".intercalate (unfold.toList.map toString)
+  s!"(intros; (try simp only [{names}] at *); (try simp only [LHL.State.gv, LHL.State.arr, LHL.GlobalState.gv, LHL.GlobalState.arr, LHL.Exit.state, LHL.Exit.retVal, LHL.calleeEntry, LHL.assignParams, LHL.Contract.returning, LHL.Contract.void] at *); lh_destruct; (try {m.normalize}); all_goals intros; all_goals lh_destruct)"
+
+/-- A `using` tactic as it appears in an exported script: the region defines `lh_using` from the
+    tactic's own source (`LambdaHoare/Export.lean`), so its layout is kept. -/
+def usingSrc (_u : Syntax) : CoreM String := return "lh_using"
+
+/-- The residual closing `closeResidual` runs, as one tactic for every residual goal of a body:
+    the first alternative that closes the goal. -/
+def residualScript (m : Method) (unfold : Array Name) (usingTac? : Option Syntax) : CoreM String := do
+  let pre := residualPre m unfold
+  let alts := m.residual.map fun tac => s!"(({pre} <;> {tac}); done)"
+  let alts ← match usingTac? with
+    | some u => pure (alts ++ [s!"({pre}; done)", s!"({pre}; ({← usingSrc u}); done)"])
+    | none => pure alts
+  return s!"set_option linter.unusedSimpArgs false in all_goals first {String.join (alts.map (" | " ++ ·))}"
+
 def closeResidual (m : Method) (unfold : Array Name) (g : MVarId) (usingTac? : Option Syntax) :
     TacticM (Except String String) := do
-  let names := ", ".intercalate (unfold.toList.map toString)
-  let pre := s!"(intros; (try simp only [{names}] at *); (try simp only [LHL.State.gv, LHL.State.arr, LHL.GlobalState.gv, LHL.GlobalState.arr, LHL.Exit.state, LHL.Exit.retVal, LHL.calleeEntry, LHL.assignParams, LHL.Contract.returning, LHL.Contract.void] at *); lh_destruct; (try {m.normalize}); all_goals intros; all_goals lh_destruct)"
+  let pre := residualPre m unfold
   for tac in m.residual do
     if ← closes g s!"set_option linter.unusedSimpArgs false in ({pre} <;> {tac})" then return .ok tac
   if let some u := usingTac? then
     let s ← saveState
+    let mut normalized := ""
     try
       setGoals [g]
       runTac s!"set_option linter.unusedSimpArgs false in {pre}"
       if (← getUnsolvedGoals).isEmpty then return .ok "normalization"
+      normalized := "\n".intercalate ((← (← getUnsolvedGoals).mapM fun g => do return toString (← ppGoal g)))
       evalTactic u
       if (← getUnsolvedGoals).isEmpty then return .ok "using"
+      trace[lh.proof] "using left {(← getUnsolvedGoals).length} goals"
       s.restore
-    catch _ => s.restore
+    catch e =>
+      let msg ← match e with
+        | .internal id _ => pure s!"internal exception {← id.getName}"
+        | _ => e.toMessageData.toString
+      s.restore
+      trace[lh.proof] "using failed: {msg.take 3000}\n  on the goal after normalization:\n{normalized}"
   return .error (toString (← ppGoal g))
 
 /-- A failed residual goal, located: rule and premise, position, certificate entry, doc. -/
@@ -398,10 +444,11 @@ def failureMessage (m : Method) (usingTac? : Option Syntax) (fs : Array Failure)
 
 /-- At `main`'s entry: `hlen_<a> : (σ₀.glob.arrs a).length = v.toNat` for each declared array whose
     size evaluates (by reduction) to `v` in `σ₀`, from `hentry : IsEntryState prog σ₀`. -/
-def entryLengths (prog : Expr) (g : MVarId) : TacticM MVarId := g.withContext do
+def entryLengths (prog : Expr) (g : MVarId) : TacticM (MVarId × Array String) := g.withContext do
   let lctx ← getLCtx
-  let some s0 := lctx.findFromUserName? `σ₀ | return g
+  let some s0 := lctx.findFromUserName? `σ₀ | return (g, #[])
   let mut g := g
+  let mut lines : Array String := #[]
   for a in ← Cert.listElems (mkApp (mkConst ``LHL.Program.arrays) prog) do
     let a ← whnf a
     let (``Prod.mk, #[_, _, ga, size]) := a.getAppFnArgs | continue
@@ -415,12 +462,15 @@ def entryLengths (prog : Expr) (g : MVarId) : TacticM MVarId := g.withContext do
     let pf ← mkFreshExprSyntheticOpaqueMVar ty
     let saved ← getGoals
     setGoals [pf.mvarId!]
-    runTac s!"(obtain ⟨gv, ct, hσ, hl⟩ := hentry; have h := hl ⟨{strLit name}⟩; subst hσ; exact h)"
+    let tac := s!"(obtain ⟨gv, ct, hσ, hl⟩ := hentry; have h := hl ⟨{strLit name}⟩; subst hσ; exact h)"
+    runTac tac
     setGoals saved
+    if ← recording then
+      lines := lines.push s!"have hlen_{idPart name} : {← exprSrc ty} := by {tac}"
     let g' ← g.assert (Name.mkSimple s!"hlen_{idPart name}") ty pf
     let (_, g'') ← g'.intro1P
     g := g''
-  return g
+  return (g, lines)
 
 /-- The tactic on one certificate: split the statement per procedure, build each body's term in
     ELPI, close the residual goals. -/
@@ -431,12 +481,15 @@ unsafe def runWith (m : Method) (cert : Cert) (usingTac? : Option Syntax) : Tact
   let specs ← Cert.specsExpr cert "main"
   let specsStx ← Term.exprToSyntax specs
   let ofSpecs := mkIdent m.ofSpecs
+  let rec_ ← recording
+  let headSrc ← if rec_ then pure s!"refine {m.ofSpecs} (specs := {← exprSrc specs}) ?_ ?_" else pure ""
   evalTactic (← `(tactic| refine $ofSpecs (specs := $specsStx) ?_ ?_))
   let [gProcs, gMain] ← getGoals | throwError "{m.tactic}: unexpected goals after splitting"
   let mut todo : Array (MVarId × String) := #[]
   setGoals [gProcs]
   runTac "intro p s hs"
   runTac s!"simp only [{m.specOf}] at hs"
+  let procIntro := "rename_i hp; cases hs; subst hp; refine ⟨_, rfl, ?_⟩; rintro ⟨γ, vs⟩ hlen hpre"
   for pc in cert.procs do
     if pc.name == "main" then continue
     if (← getGoals).isEmpty then break
@@ -444,14 +497,16 @@ unsafe def runWith (m : Method) (cert : Cert) (usingTac? : Option Syntax) : Tact
     let gs ← getGoals
     let some gT := gs.head? | break
     setGoals [gT]
-    runTac "rename_i hp; cases hs; subst hp; refine ⟨_, rfl, ?_⟩; rintro ⟨γ, vs⟩ hlen hpre"
+    runTac procIntro
     todo := todo.push (← getMainGoal, pc.name)
     setGoals gs.tail
-  unless (← getGoals).isEmpty do
+  let tailClose := !(← getGoals).isEmpty
+  if tailClose then
     runTac "first | cases hs | simp at hs"
   setGoals [gMain]
-  runTac "refine ⟨_, rfl, fun σ₀ hentry hpre => ?_⟩"
-  let gm ← entryLengths prog (← getMainGoal)
+  let mainIntro := "refine ⟨_, rfl, fun σ₀ hentry hpre => ?_⟩"
+  runTac mainIntro
+  let (gm, haves) ← entryLengths prog (← getMainGoal)
   todo := todo.push (gm, "main")
   let mut prepared := #[]
   for (bg, p) in todo do
@@ -471,6 +526,9 @@ unsafe def runWith (m : Method) (cert : Cert) (usingTac? : Option Syntax) : Tact
     let stx ← parseTerm b.src
     let mvs ← withMainContext do
       let (e, mvs) ← elabTermWithHoles stx (← b.goal.getType) m.tactic.toName
+      if rec_ then
+        let e' ← instantiateMVars e
+        constsModify fun s => e'.getUsedConstants.foldl (·.insert ·) s
       b.goal.assign e
       pure mvs
     for mv in mvs do residuals := residuals.push (mv, b.locals ++ unfold0, b.proc)
@@ -496,6 +554,26 @@ unsafe def runWith (m : Method) (cert : Cert) (usingTac? : Option Syntax) : Tact
   trace[lh.proof] "{residuals.size} residual goals, {failed.size} not closed; closed by: {", ".intercalate by_}"
   unless failed.isEmpty do
     throwError (← failureMessage m usingTac? failed)
+  if rec_ then
+    -- the script this run executed, body by body, in the goals' order
+    let block (b : Body) (ind : Nat) : CoreM (Array String) := do
+      let close ← residualScript m (b.locals ++ unfold0) usingTac?
+      return (b.prep.map (line ind ·)) ++ #[line ind s!"refine {b.src}", line ind close]
+    let mut out : Array String := #[line 0 headSrc, line 0 "· intro p s hs", line 2 s!"simp only [{m.specOf}] at hs"]
+    for b in bodies do
+      if b.proc == "main" then continue
+      out := out ++ #[line 2 "split at hs", line 2 s!"· {procIntro}"] ++ (← block b 4)
+    if tailClose then out := out.push (line 2 "first | cases hs | simp at hs")
+    out := out.push (line 0 s!"· {mainIntro}")
+    out := out ++ haves.map (line 2 ·)
+    for b in bodies do
+      if b.proc == "main" then out := out ++ (← block b 2)
+    scriptSet out
+    let mut cs : NameSet := ← constsGet
+    for n in unfold0 do cs := cs.insert n
+    for b in bodies do
+      for c in (← instantiateMVars (mkMVar b.goal)).getUsedConstants do cs := cs.insert c
+    constsModify fun _ => cs
   setGoals []
 
 register_option lh.maxCandidates : Nat := {

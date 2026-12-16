@@ -1,0 +1,415 @@
+{
+  "absValA": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 294,
+    "source": "vcgen"
+  },
+  "arrayMaxB": {
+    "chars": 316,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 837,
+    "source": "vcgen"
+  },
+  "arrayMin": {
+    "chars": 314,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 827,
+    "source": "vcgen"
+  },
+  "arraySum": {
+    "chars": 251,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 916,
+    "source": "vcgen"
+  },
+  "averageA": {
+    "chars": 251,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 1237,
+    "source": "vcgen"
+  },
+  "binaryInsertionSort": {
+    "chars": 2287,
+    "cuts_dropped": 0,
+    "invariants": 3,
+    "reference_chars": 10332,
+    "source": "vcgen"
+  },
+  "binarySearchA": {
+    "chars": 530,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 2343,
+    "source": "vcgen"
+  },
+  "bubbleSortB": {
+    "chars": 1570,
+    "cuts_dropped": 1,
+    "invariants": 2,
+    "reference_chars": 6204,
+    "source": "vcgen"
+  },
+  "bucketizeA": {
+    "chars": 868,
+    "cuts_dropped": 0,
+    "invariants": 2,
+    "reference_chars": 2791,
+    "source": "vcgen"
+  },
+  "clamp": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 282,
+    "source": "vcgen"
+  },
+  "collatz": {
+    "chars": 189,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 509,
+    "source": "vcgen"
+  },
+  "countUpDown": {
+    "chars": 167,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 519,
+    "source": "vcgen"
+  },
+  "dedupSorted": {
+    "chars": 564,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 3589,
+    "source": "vcgen"
+  },
+  "digitSum": {
+    "chars": 242,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 1110,
+    "source": "vcgen"
+  },
+  "divModB": {
+    "chars": 184,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 504,
+    "source": "vcgen"
+  },
+  "divSafeA": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 300,
+    "source": "vcgen"
+  },
+  "dutchFlag": {
+    "chars": 796,
+    "cuts_dropped": 2,
+    "invariants": 1,
+    "reference_chars": 6630,
+    "source": "vcgen"
+  },
+  "extGcd": {
+    "chars": 458,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 1825,
+    "source": "vcgen"
+  },
+  "factorial": {
+    "chars": 225,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 990,
+    "source": "vcgen"
+  },
+  "fibIter": {
+    "chars": 305,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 1072,
+    "source": "vcgen"
+  },
+  "firstTwoSum": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 336,
+    "source": "vcgen"
+  },
+  "gaussSumA": {
+    "chars": 217,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 683,
+    "source": "vcgen"
+  },
+  "gcdSub": {
+    "chars": 260,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 1343,
+    "source": "vcgen"
+  },
+  "gnomeSort": {
+    "chars": 451,
+    "cuts_dropped": 1,
+    "invariants": 1,
+    "reference_chars": 4069,
+    "source": "vcgen"
+  },
+  "heapSort": {
+    "chars": 3486,
+    "cuts_dropped": 4,
+    "invariants": 4,
+    "reference_chars": 19435,
+    "source": "vcgen"
+  },
+  "horner3": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "source": "hand"
+  },
+  "insertionSortB": {
+    "chars": 1357,
+    "cuts_dropped": 0,
+    "invariants": 2,
+    "reference_chars": 7256,
+    "source": "vcgen"
+  },
+  "isPrime": {
+    "chars": 377,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "source": "hand"
+  },
+  "isqrtA": {
+    "chars": 159,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 471,
+    "source": "vcgen"
+  },
+  "kadaneA": {
+    "chars": 860,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 4895,
+    "source": "vcgen"
+  },
+  "kmpFailure": {
+    "chars": 1784,
+    "cuts_dropped": 1,
+    "invariants": 2,
+    "reference_chars": 7420,
+    "source": "vcgen"
+  },
+  "linearSearch": {
+    "chars": 871,
+    "cuts_dropped": 1,
+    "invariants": 1,
+    "reference_chars": 3166,
+    "source": "vcgen"
+  },
+  "majority": {
+    "chars": 875,
+    "cuts_dropped": 2,
+    "invariants": 1,
+    "reference_chars": 2732,
+    "source": "vcgen"
+  },
+  "matElemA": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 690,
+    "source": "vcgen"
+  },
+  "matMul": {
+    "chars": 2368,
+    "cuts_dropped": 0,
+    "invariants": 3,
+    "reference_chars": 6812,
+    "source": "vcgen"
+  },
+  "max3A": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 289,
+    "source": "vcgen"
+  },
+  "meanPositiveB": {
+    "chars": 452,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "source": "hand"
+  },
+  "median3": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 1231,
+    "source": "vcgen"
+  },
+  "mergeSortBU": {
+    "reason": "the reference proves four nested loops with 500 lines of WP lemmas; no certificate written in M5",
+    "source": "none"
+  },
+  "mulByAdd": {
+    "chars": 203,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 531,
+    "source": "vcgen"
+  },
+  "naiveMatchA": {
+    "chars": 1222,
+    "cuts_dropped": 0,
+    "invariants": 2,
+    "reference_chars": 3187,
+    "source": "vcgen"
+  },
+  "nestedCountA": {
+    "chars": 456,
+    "cuts_dropped": 0,
+    "invariants": 2,
+    "reference_chars": 856,
+    "source": "vcgen"
+  },
+  "oddSquares": {
+    "chars": 193,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 537,
+    "source": "vcgen"
+  },
+  "parityLoopA": {
+    "chars": 236,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 588,
+    "source": "vcgen"
+  },
+  "powFastB": {
+    "chars": 223,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 1339,
+    "source": "vcgen"
+  },
+  "prefixSums": {
+    "chars": 441,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 1738,
+    "source": "vcgen"
+  },
+  "quickSortIter": {
+    "reason": "the reference's two loops carry an explicit stack invariant over 550 lines; no certificate written in M5",
+    "source": "none"
+  },
+  "quickSortRec": {
+    "reason": "recursive: needs a procedure contract for qsort; no certificate written in M5",
+    "source": "none"
+  },
+  "reverseArr": {
+    "chars": 499,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "source": "hand"
+  },
+  "reverseInPlaceB": {
+    "chars": 634,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 2833,
+    "source": "vcgen"
+  },
+  "rotateLeft": {
+    "chars": 512,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 3229,
+    "source": "vcgen"
+  },
+  "runLength": {
+    "chars": 1820,
+    "cuts_dropped": 0,
+    "invariants": 2,
+    "reference_chars": 5983,
+    "source": "vcgen"
+  },
+  "selectionSortB": {
+    "chars": 1626,
+    "cuts_dropped": 1,
+    "invariants": 2,
+    "reference_chars": 6162,
+    "source": "vcgen"
+  },
+  "sieve": {
+    "chars": 1391,
+    "cuts_dropped": 0,
+    "invariants": 3,
+    "reference_chars": 7415,
+    "source": "vcgen"
+  },
+  "signOf": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 376,
+    "source": "vcgen"
+  },
+  "sum01": {
+    "chars": 180,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 484,
+    "source": "vcgen"
+  },
+  "swapIdxA": {
+    "chars": 0,
+    "cuts_dropped": 0,
+    "invariants": 0,
+    "reference_chars": 318,
+    "source": "vcgen"
+  },
+  "transposeA": {
+    "chars": 1396,
+    "cuts_dropped": 0,
+    "invariants": 2,
+    "source": "hand"
+  },
+  "twoSpeeds": {
+    "chars": 182,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 518,
+    "source": "vcgen"
+  },
+  "twoSumSorted": {
+    "chars": 856,
+    "cuts_dropped": 0,
+    "invariants": 1,
+    "reference_chars": 2835,
+    "source": "vcgen"
+  },
+  "upThenDown": {
+    "chars": 286,
+    "cuts_dropped": 0,
+    "invariants": 2,
+    "reference_chars": 668,
+    "source": "vcgen"
+  }
+}

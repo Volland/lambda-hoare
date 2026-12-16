@@ -1,0 +1,3 @@
+{
+  "factorial": "first\n| exact ⟨by omega, rfl⟩\n| (refine ⟨⟨rfl, by omega, by omega, ?_⟩, rfl⟩\n   have h1 : (τ_1.loc ⟨\"i\"⟩ + 1).toNat - 1 = ((τ_1.loc ⟨\"i\"⟩).toNat - 1) + 1 := (by omega)\n   have h2 : (((τ_1.loc ⟨\"i\"⟩).toNat - 1 + 1 : Nat) : Int) = τ_1.loc ⟨\"i\"⟩ := (by omega)\n   rw [h1, Factorial.fact, Int.ofNat_eq_natCast, Int.ofNat_eq_natCast, Int.natCast_mul, h2, Int.mul_comm])\n"
+}

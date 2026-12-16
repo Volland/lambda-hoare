@@ -1,0 +1,5315 @@
+{
+  "arms": {
+    "hoare": {
+      "absValA": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 206,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 4073,
+          "total": 10909
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 294,
+          "heartbeats": 4311,
+          "lines": 7
+        },
+        "region_chars": 6462,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "arrayMaxB": {
+        "axioms": null,
+        "certificate_chars": 440,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arrayMaxB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 837,
+          "heartbeats": 17327,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise exit",
+        "solved": false,
+        "verdict": null
+      },
+      "arrayMin": {
+        "axioms": null,
+        "certificate_chars": 436,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arrayMin.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 827,
+          "heartbeats": 17344,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise exit",
+        "solved": false,
+        "verdict": null
+      },
+      "arraySum": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arraySum.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 916,
+          "heartbeats": 7982,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "averageA": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.averageA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1237,
+          "heartbeats": 12944,
+          "lines": 25
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "binaryInsertionSort": {
+        "axioms": null,
+        "certificate_chars": 2233,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.binaryInsertionSort.cert.main.invs[2]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 10332,
+          "heartbeats": 56110,
+          "lines": 192
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "binarySearchA": {
+        "axioms": null,
+        "certificate_chars": 627,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.binarySearchA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2343,
+          "heartbeats": 24530,
+          "lines": 50
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "bubbleSortB": {
+        "axioms": null,
+        "certificate_chars": 1532,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6204,
+          "heartbeats": 28368,
+          "lines": 116
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "bucketizeA": {
+        "axioms": null,
+        "certificate_chars": 912,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.bucketizeA.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2791,
+          "heartbeats": 47337,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "clamp": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 9913,
+          "total": 16749
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 282,
+          "heartbeats": 4708,
+          "lines": 7
+        },
+        "region_chars": 11168,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "collatz": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 351,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 11589,
+          "total": 18425
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 509,
+          "heartbeats": 7004,
+          "lines": 10
+        },
+        "region_chars": 9938,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "countUpDown": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 350,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7094,
+          "total": 13930
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 519,
+          "heartbeats": 4232,
+          "lines": 10
+        },
+        "region_chars": 8531,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "dedupSorted": {
+        "axioms": null,
+        "certificate_chars": 651,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.dedupSorted.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3589,
+          "heartbeats": 35244,
+          "lines": 71
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "digitSum": {
+        "axioms": null,
+        "certificate_chars": 400,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.digitSum.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1110,
+          "heartbeats": 7814,
+          "lines": 23
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "divModB": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 353,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7664,
+          "total": 14500
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 504,
+          "heartbeats": 4918,
+          "lines": 10
+        },
+        "region_chars": 8923,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "divSafeA": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 5179,
+          "total": 12015
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 300,
+          "heartbeats": 3248,
+          "lines": 7
+        },
+        "region_chars": 6720,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "dutchFlag": {
+        "axioms": null,
+        "certificate_chars": 895,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 2,
+        "entry": "LambdaHoare.Certs.Textbook.dutchFlag.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6630,
+          "heartbeats": 38339,
+          "lines": 127
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "extGcd": {
+        "axioms": null,
+        "certificate_chars": 520,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.extGcd.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1825,
+          "heartbeats": 18418,
+          "lines": 37
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "factorial": {
+        "axioms": null,
+        "certificate_chars": 391,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.factorial.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 990,
+          "heartbeats": 7467,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "fibIter": {
+        "axioms": null,
+        "certificate_chars": 442,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.fibIter.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1072,
+          "heartbeats": 11096,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "firstTwoSum": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 214,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 2732,
+          "total": 9296
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 336,
+          "heartbeats": 2937,
+          "lines": 9
+        },
+        "region_chars": 7111,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "gaussSumA": {
+        "axioms": null,
+        "certificate_chars": 382,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.gaussSumA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 683,
+          "heartbeats": 6610,
+          "lines": 14
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise exit",
+        "solved": false,
+        "verdict": null
+      },
+      "gcdSub": {
+        "axioms": null,
+        "certificate_chars": 398,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.gcdSub.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1343,
+          "heartbeats": 11184,
+          "lines": 20
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "gnomeSort": {
+        "axioms": null,
+        "certificate_chars": 598,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.gnomeSort.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 4069,
+          "heartbeats": 17148,
+          "lines": 80
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "heapSort": {
+        "axioms": null,
+        "certificate_chars": 2999,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 4,
+        "entry": "LambdaHoare.Certs.Textbook.heapSort.cert.main.invs[3]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 4,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 19435,
+          "heartbeats": 137653,
+          "lines": 345
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "horner3": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 2732,
+          "total": 9162
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "wp",
+          "chars": 297,
+          "heartbeats": 444,
+          "lines": 6
+        },
+        "region_chars": 6346,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "insertionSortB": {
+        "axioms": null,
+        "certificate_chars": 1395,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7256,
+          "heartbeats": 32982,
+          "lines": 142
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "isPrime": {
+        "axioms": null,
+        "certificate_chars": 495,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.isPrime.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 2300,
+          "heartbeats": 5288,
+          "lines": 47
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "isqrtA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 330,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 6767,
+          "total": 13603
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 471,
+          "heartbeats": 3856,
+          "lines": 10
+        },
+        "region_chars": 7576,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "kadaneA": {
+        "axioms": null,
+        "certificate_chars": 813,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.kadaneA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 4895,
+          "heartbeats": 26803,
+          "lines": 98
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "kmpFailure": {
+        "axioms": null,
+        "certificate_chars": 1704,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.kmpFailure.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7420,
+          "heartbeats": 95271,
+          "lines": 151
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "linearSearch": {
+        "axioms": null,
+        "certificate_chars": 854,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.linearSearch.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3166,
+          "heartbeats": 9105,
+          "lines": 58
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise exit",
+        "solved": false,
+        "verdict": null
+      },
+      "majority": {
+        "axioms": null,
+        "certificate_chars": 950,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 2,
+        "entry": "LambdaHoare.Certs.Textbook.majority.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2732,
+          "heartbeats": 42272,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "matElemA": {
+        "axioms": null,
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 690,
+          "heartbeats": 7650,
+          "lines": 16
+        },
+        "region_chars": null,
+        "rule": "HoareP leaf \u2014 Hoare/Hoare.lean:L79, premise evaluation fact",
+        "solved": false,
+        "verdict": null
+      },
+      "matMul": {
+        "axioms": null,
+        "certificate_chars": 2159,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.matMul.cert.main.invs[2]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6812,
+          "heartbeats": 85880,
+          "lines": 132
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "max3A": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 9989,
+          "total": 16825
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 289,
+          "heartbeats": 8606,
+          "lines": 7
+        },
+        "region_chars": 11263,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "meanPositiveB": {
+        "axioms": null,
+        "certificate_chars": 521,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.meanPositiveB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 2099,
+          "heartbeats": 11746,
+          "lines": 36
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "median3": {
+        "axioms": null,
+        "certificate_chars": 206,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1231,
+          "heartbeats": 10203,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "HoareP.ret/retv/skip \u2014 Hoare/Hoare.lean:L81, premise postcondition",
+        "solved": false,
+        "verdict": null
+      },
+      "mergeSortBU": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": {
+          "arm": "wp",
+          "chars": 25469,
+          "heartbeats": 149792,
+          "lines": 542
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "mulByAdd": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 373,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7789,
+          "total": 14625
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 531,
+          "heartbeats": 6084,
+          "lines": 11
+        },
+        "region_chars": 8729,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "naiveMatchA": {
+        "axioms": null,
+        "certificate_chars": 1141,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.naiveMatchA.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3187,
+          "heartbeats": 50973,
+          "lines": 68
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "nestedCountA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 623,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 13757,
+          "total": 20593
+        },
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 856,
+          "heartbeats": 9299,
+          "lines": 16
+        },
+        "region_chars": 10885,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "oddSquares": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 372,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7689,
+          "total": 14525
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 537,
+          "heartbeats": 6088,
+          "lines": 11
+        },
+        "region_chars": 8719,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "parityLoopA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 402,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 13349,
+          "total": 20185
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 588,
+          "heartbeats": 9650,
+          "lines": 11
+        },
+        "region_chars": 10099,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "powFastB": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.powFastB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1339,
+          "heartbeats": 10210,
+          "lines": 22
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "prefixSums": {
+        "axioms": null,
+        "certificate_chars": 546,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.prefixSums.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1738,
+          "heartbeats": 12921,
+          "lines": 41
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "quickSortIter": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": {
+          "arm": "wp",
+          "chars": 25621,
+          "heartbeats": 55456,
+          "lines": 578
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "quickSortRec": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": null,
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "reverseArr": {
+        "axioms": null,
+        "certificate_chars": 562,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.reverseArr.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 1850,
+          "heartbeats": 8341,
+          "lines": 28
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "reverseInPlaceB": {
+        "axioms": null,
+        "certificate_chars": 766,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2833,
+          "heartbeats": 42367,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "rotateLeft": {
+        "axioms": null,
+        "certificate_chars": 596,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.rotateLeft.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3229,
+          "heartbeats": 27665,
+          "lines": 66
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "runLength": {
+        "axioms": null,
+        "certificate_chars": 1753,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.runLength.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 5983,
+          "heartbeats": 263241,
+          "lines": 127
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "selectionSortB": {
+        "axioms": null,
+        "certificate_chars": 1624,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6162,
+          "heartbeats": 36895,
+          "lines": 116
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "sieve": {
+        "axioms": null,
+        "certificate_chars": 1341,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7415,
+          "heartbeats": 73915,
+          "lines": 147
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "signOf": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 204,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 6740,
+          "total": 13576
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 376,
+          "heartbeats": 4147,
+          "lines": 9
+        },
+        "region_chars": 6737,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "sum01": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 343,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7325,
+          "total": 14161
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 484,
+          "heartbeats": 4507,
+          "lines": 10
+        },
+        "region_chars": 8408,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "swapIdxA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 20611,
+          "total": 27447
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 318,
+          "heartbeats": 10761,
+          "lines": 9
+        },
+        "region_chars": 19260,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "transposeA": {
+        "axioms": null,
+        "certificate_chars": 1367,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.transposeA.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "wp",
+          "chars": 4350,
+          "heartbeats": 8694,
+          "lines": 70
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "twoSpeeds": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 358,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7319,
+          "total": 14155
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 518,
+          "heartbeats": 4505,
+          "lines": 10
+        },
+        "region_chars": 8471,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "twoSumSorted": {
+        "axioms": null,
+        "certificate_chars": 853,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.twoSumSorted.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2835,
+          "heartbeats": 23066,
+          "lines": 53
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "upThenDown": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 464,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 11322,
+          "total": 18158
+        },
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 668,
+          "heartbeats": 5178,
+          "lines": 13
+        },
+        "region_chars": 9232,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      }
+    },
+    "lh": {
+      "absValA": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 206,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 4073,
+          "total": 10909
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 294,
+          "heartbeats": 4311,
+          "lines": 7
+        },
+        "region_chars": 6462,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "arrayMaxB": {
+        "axioms": null,
+        "certificate_chars": 440,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arrayMaxB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 837,
+          "heartbeats": 17327,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise exit",
+        "solved": false,
+        "verdict": null
+      },
+      "arrayMin": {
+        "axioms": null,
+        "certificate_chars": 436,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arrayMin.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 827,
+          "heartbeats": 17344,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise exit",
+        "solved": false,
+        "verdict": null
+      },
+      "arraySum": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arraySum.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 916,
+          "heartbeats": 7982,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "averageA": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.averageA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1237,
+          "heartbeats": 12944,
+          "lines": 25
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "binaryInsertionSort": {
+        "axioms": null,
+        "certificate_chars": 2233,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.binaryInsertionSort.cert.main.invs[2]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 10332,
+          "heartbeats": 56110,
+          "lines": 192
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "binarySearchA": {
+        "axioms": null,
+        "certificate_chars": 627,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.binarySearchA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2343,
+          "heartbeats": 24530,
+          "lines": 50
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "bubbleSortB": {
+        "axioms": null,
+        "certificate_chars": 1532,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6204,
+          "heartbeats": 28368,
+          "lines": 116
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "bucketizeA": {
+        "axioms": null,
+        "certificate_chars": 912,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.bucketizeA.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2791,
+          "heartbeats": 47337,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "clamp": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 9913,
+          "total": 16749
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 282,
+          "heartbeats": 4708,
+          "lines": 7
+        },
+        "region_chars": 11168,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "collatz": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 351,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 11589,
+          "total": 18425
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 509,
+          "heartbeats": 7004,
+          "lines": 10
+        },
+        "region_chars": 9938,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "countUpDown": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 350,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7094,
+          "total": 13930
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 519,
+          "heartbeats": 4232,
+          "lines": 10
+        },
+        "region_chars": 8531,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "dedupSorted": {
+        "axioms": null,
+        "certificate_chars": 651,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.dedupSorted.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3589,
+          "heartbeats": 35244,
+          "lines": 71
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "digitSum": {
+        "axioms": null,
+        "certificate_chars": 400,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.digitSum.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1110,
+          "heartbeats": 7814,
+          "lines": 23
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "divModB": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 353,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7664,
+          "total": 14500
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 504,
+          "heartbeats": 4918,
+          "lines": 10
+        },
+        "region_chars": 8923,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "divSafeA": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 5179,
+          "total": 12015
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 300,
+          "heartbeats": 3248,
+          "lines": 7
+        },
+        "region_chars": 6720,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "dutchFlag": {
+        "axioms": null,
+        "certificate_chars": 895,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 2,
+        "entry": "LambdaHoare.Certs.Textbook.dutchFlag.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6630,
+          "heartbeats": 38339,
+          "lines": 127
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "extGcd": {
+        "axioms": null,
+        "certificate_chars": 520,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.extGcd.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1825,
+          "heartbeats": 18418,
+          "lines": 37
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "factorial": {
+        "axioms": null,
+        "certificate_chars": 391,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.factorial.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 990,
+          "heartbeats": 7467,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "fibIter": {
+        "axioms": null,
+        "certificate_chars": 442,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.fibIter.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1072,
+          "heartbeats": 11096,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "firstTwoSum": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 214,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 2732,
+          "total": 9296
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 336,
+          "heartbeats": 2937,
+          "lines": 9
+        },
+        "region_chars": 7111,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "gaussSumA": {
+        "axioms": null,
+        "certificate_chars": 382,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.gaussSumA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 683,
+          "heartbeats": 6610,
+          "lines": 14
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise exit",
+        "solved": false,
+        "verdict": null
+      },
+      "gcdSub": {
+        "axioms": null,
+        "certificate_chars": 398,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.gcdSub.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1343,
+          "heartbeats": 11184,
+          "lines": 20
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "gnomeSort": {
+        "axioms": null,
+        "certificate_chars": 598,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.gnomeSort.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 4069,
+          "heartbeats": 17148,
+          "lines": 80
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "heapSort": {
+        "axioms": null,
+        "certificate_chars": 2999,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 4,
+        "entry": "LambdaHoare.Certs.Textbook.heapSort.cert.main.invs[3]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 4,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 19435,
+          "heartbeats": 137653,
+          "lines": 345
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "horner3": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 2732,
+          "total": 9162
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "wp",
+          "chars": 297,
+          "heartbeats": 444,
+          "lines": 6
+        },
+        "region_chars": 6346,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "insertionSortB": {
+        "axioms": null,
+        "certificate_chars": 1395,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7256,
+          "heartbeats": 32982,
+          "lines": 142
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "isPrime": {
+        "axioms": null,
+        "certificate_chars": 495,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.isPrime.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 2300,
+          "heartbeats": 5288,
+          "lines": 47
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "isqrtA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 330,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 6767,
+          "total": 13603
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 471,
+          "heartbeats": 3856,
+          "lines": 10
+        },
+        "region_chars": 7576,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "kadaneA": {
+        "axioms": null,
+        "certificate_chars": 813,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.kadaneA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 4895,
+          "heartbeats": 26803,
+          "lines": 98
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "kmpFailure": {
+        "axioms": null,
+        "certificate_chars": 1704,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.kmpFailure.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7420,
+          "heartbeats": 95271,
+          "lines": 151
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "linearSearch": {
+        "axioms": null,
+        "certificate_chars": 854,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.linearSearch.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3166,
+          "heartbeats": 9105,
+          "lines": 58
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise exit",
+        "solved": false,
+        "verdict": null
+      },
+      "majority": {
+        "axioms": null,
+        "certificate_chars": 950,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 2,
+        "entry": "LambdaHoare.Certs.Textbook.majority.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2732,
+          "heartbeats": 42272,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "matElemA": {
+        "axioms": null,
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 690,
+          "heartbeats": 7650,
+          "lines": 16
+        },
+        "region_chars": null,
+        "rule": "HoareP leaf \u2014 Hoare/Hoare.lean:L79, premise evaluation fact",
+        "solved": false,
+        "verdict": null
+      },
+      "matMul": {
+        "axioms": null,
+        "certificate_chars": 2159,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.matMul.cert.main.invs[2]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6812,
+          "heartbeats": 85880,
+          "lines": 132
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "max3A": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 9989,
+          "total": 16825
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 289,
+          "heartbeats": 8606,
+          "lines": 7
+        },
+        "region_chars": 11263,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "meanPositiveB": {
+        "axioms": null,
+        "certificate_chars": 521,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.meanPositiveB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 2099,
+          "heartbeats": 11746,
+          "lines": 36
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "median3": {
+        "axioms": null,
+        "certificate_chars": 206,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1231,
+          "heartbeats": 10203,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "HoareP.ret/retv/skip \u2014 Hoare/Hoare.lean:L81, premise postcondition",
+        "solved": false,
+        "verdict": null
+      },
+      "mergeSortBU": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": {
+          "arm": "wp",
+          "chars": 25469,
+          "heartbeats": 149792,
+          "lines": 542
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "mulByAdd": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 373,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7789,
+          "total": 14625
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 531,
+          "heartbeats": 6084,
+          "lines": 11
+        },
+        "region_chars": 8729,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "naiveMatchA": {
+        "axioms": null,
+        "certificate_chars": 1141,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.naiveMatchA.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3187,
+          "heartbeats": 50973,
+          "lines": 68
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "nestedCountA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 623,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 13757,
+          "total": 20593
+        },
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 856,
+          "heartbeats": 9299,
+          "lines": 16
+        },
+        "region_chars": 10885,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "oddSquares": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 372,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7689,
+          "total": 14525
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 537,
+          "heartbeats": 6088,
+          "lines": 11
+        },
+        "region_chars": 8719,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "parityLoopA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 402,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 13349,
+          "total": 20185
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 588,
+          "heartbeats": 9650,
+          "lines": 11
+        },
+        "region_chars": 10099,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "powFastB": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.powFastB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1339,
+          "heartbeats": 10210,
+          "lines": 22
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "prefixSums": {
+        "axioms": null,
+        "certificate_chars": 546,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.prefixSums.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1738,
+          "heartbeats": 12921,
+          "lines": 41
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "quickSortIter": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": {
+          "arm": "wp",
+          "chars": 25621,
+          "heartbeats": 55456,
+          "lines": 578
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "quickSortRec": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": null,
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "reverseArr": {
+        "axioms": null,
+        "certificate_chars": 562,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.reverseArr.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 1850,
+          "heartbeats": 8341,
+          "lines": 28
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "reverseInPlaceB": {
+        "axioms": null,
+        "certificate_chars": 766,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2833,
+          "heartbeats": 42367,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "rotateLeft": {
+        "axioms": null,
+        "certificate_chars": 596,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.rotateLeft.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3229,
+          "heartbeats": 27665,
+          "lines": 66
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "runLength": {
+        "axioms": null,
+        "certificate_chars": 1753,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.runLength.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 5983,
+          "heartbeats": 263241,
+          "lines": 127
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "selectionSortB": {
+        "axioms": null,
+        "certificate_chars": 1624,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6162,
+          "heartbeats": 36895,
+          "lines": 116
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "sieve": {
+        "axioms": null,
+        "certificate_chars": 1341,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7415,
+          "heartbeats": 73915,
+          "lines": 147
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "signOf": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 204,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 6740,
+          "total": 13576
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 376,
+          "heartbeats": 4147,
+          "lines": 9
+        },
+        "region_chars": 6737,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "sum01": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 343,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7325,
+          "total": 14161
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 484,
+          "heartbeats": 4507,
+          "lines": 10
+        },
+        "region_chars": 8408,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "swapIdxA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 20611,
+          "total": 27447
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 318,
+          "heartbeats": 10761,
+          "lines": 9
+        },
+        "region_chars": 19260,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "transposeA": {
+        "axioms": null,
+        "certificate_chars": 1367,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.transposeA.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "wp",
+          "chars": 4350,
+          "heartbeats": 8694,
+          "lines": 70
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "twoSpeeds": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 358,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7319,
+          "total": 14155
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 518,
+          "heartbeats": 4505,
+          "lines": 10
+        },
+        "region_chars": 8471,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "twoSumSorted": {
+        "axioms": null,
+        "certificate_chars": 853,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.twoSumSorted.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2835,
+          "heartbeats": 23066,
+          "lines": 53
+        },
+        "region_chars": null,
+        "rule": "HoareP.whileDo \u2014 Hoare/Hoare.lean:L133, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "upThenDown": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 464,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 11322,
+          "total": 18158
+        },
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 668,
+          "heartbeats": 5178,
+          "lines": 13
+        },
+        "region_chars": 9232,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      }
+    },
+    "vcgen": {
+      "absValA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 206,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 4272,
+          "total": 11210
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 294,
+          "heartbeats": 4311,
+          "lines": 7
+        },
+        "region_chars": 6573,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "arrayMaxB": {
+        "axioms": null,
+        "certificate_chars": 440,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 837,
+          "heartbeats": 17327,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "vcj \u2014 Vcgen/Vcgen.lean:L516, premise post",
+        "solved": false,
+        "verdict": null
+      },
+      "arrayMin": {
+        "axioms": null,
+        "certificate_chars": 436,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 827,
+          "heartbeats": 17344,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "vcj \u2014 Vcgen/Vcgen.lean:L516, premise post",
+        "solved": false,
+        "verdict": null
+      },
+      "arraySum": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arraySum.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 916,
+          "heartbeats": 7982,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "averageA": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.averageA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1237,
+          "heartbeats": 12944,
+          "lines": 25
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "binaryInsertionSort": {
+        "axioms": null,
+        "certificate_chars": 2233,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.binaryInsertionSort.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 10332,
+          "heartbeats": 56110,
+          "lines": 192
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "binarySearchA": {
+        "axioms": null,
+        "certificate_chars": 627,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.binarySearchA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2343,
+          "heartbeats": 24530,
+          "lines": 50
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "bubbleSortB": {
+        "axioms": null,
+        "certificate_chars": 1532,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.bubbleSortB.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6204,
+          "heartbeats": 28368,
+          "lines": 116
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "bucketizeA": {
+        "axioms": null,
+        "certificate_chars": 912,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2791,
+          "heartbeats": 47337,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "vcj.store \u2014 Vcgen/Vcgen.lean:L523, premise eval",
+        "solved": false,
+        "verdict": null
+      },
+      "clamp": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 4671,
+          "total": 11609
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 282,
+          "heartbeats": 4708,
+          "lines": 7
+        },
+        "region_chars": 7491,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "collatz": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 351,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 12228,
+          "total": 19166
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 509,
+          "heartbeats": 7004,
+          "lines": 10
+        },
+        "region_chars": 10807,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "countUpDown": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 350,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7729,
+          "total": 14667
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 519,
+          "heartbeats": 4232,
+          "lines": 10
+        },
+        "region_chars": 8364,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "dedupSorted": {
+        "axioms": null,
+        "certificate_chars": 651,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3589,
+          "heartbeats": 35244,
+          "lines": 71
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "digitSum": {
+        "axioms": null,
+        "certificate_chars": 400,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.digitSum.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1110,
+          "heartbeats": 7814,
+          "lines": 23
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "divModB": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 353,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 8519,
+          "total": 15457
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 504,
+          "heartbeats": 4918,
+          "lines": 10
+        },
+        "region_chars": 8460,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "divSafeA": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 4168,
+          "total": 11106
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 300,
+          "heartbeats": 3248,
+          "lines": 7
+        },
+        "region_chars": 6774,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "dutchFlag": {
+        "axioms": null,
+        "certificate_chars": 895,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 2,
+        "entry": "LambdaHoare.Certs.Textbook.dutchFlag.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6630,
+          "heartbeats": 38339,
+          "lines": 127
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "extGcd": {
+        "axioms": null,
+        "certificate_chars": 520,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.extGcd.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1825,
+          "heartbeats": 18418,
+          "lines": 37
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "factorial": {
+        "axioms": null,
+        "certificate_chars": 391,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.factorial.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 990,
+          "heartbeats": 7467,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "fibIter": {
+        "axioms": null,
+        "certificate_chars": 442,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.fibIter.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1072,
+          "heartbeats": 11096,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "firstTwoSum": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 214,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 3833,
+          "total": 10771
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 336,
+          "heartbeats": 2937,
+          "lines": 9
+        },
+        "region_chars": 6165,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "gaussSumA": {
+        "axioms": null,
+        "certificate_chars": 382,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 683,
+          "heartbeats": 6610,
+          "lines": 14
+        },
+        "region_chars": null,
+        "rule": "vcj \u2014 Vcgen/Vcgen.lean:L516, premise post",
+        "solved": false,
+        "verdict": null
+      },
+      "gcdSub": {
+        "axioms": null,
+        "certificate_chars": 398,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.gcdSub.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1343,
+          "heartbeats": 11184,
+          "lines": 20
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "gnomeSort": {
+        "axioms": null,
+        "certificate_chars": 598,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.gnomeSort.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 4069,
+          "heartbeats": 17148,
+          "lines": 80
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "heapSort": {
+        "axioms": null,
+        "certificate_chars": 2999,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 4,
+        "entry": "LambdaHoare.Certs.Textbook.heapSort.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 4,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 19435,
+          "heartbeats": 137653,
+          "lines": 345
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "horner3": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 3108,
+          "total": 10046
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "wp",
+          "chars": 297,
+          "heartbeats": 444,
+          "lines": 6
+        },
+        "region_chars": 5723,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "insertionSortB": {
+        "axioms": null,
+        "certificate_chars": 1395,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.insertionSortB.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7256,
+          "heartbeats": 32982,
+          "lines": 142
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "isPrime": {
+        "axioms": null,
+        "certificate_chars": 495,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.isPrime.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 2300,
+          "heartbeats": 5288,
+          "lines": 47
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "isqrtA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 330,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 7157,
+          "total": 14095
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 471,
+          "heartbeats": 3856,
+          "lines": 10
+        },
+        "region_chars": 7687,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "kadaneA": {
+        "axioms": null,
+        "certificate_chars": 813,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.kadaneA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 4895,
+          "heartbeats": 26803,
+          "lines": 98
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "kmpFailure": {
+        "axioms": null,
+        "certificate_chars": 1704,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.kmpFailure.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7420,
+          "heartbeats": 95271,
+          "lines": 151
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "linearSearch": {
+        "axioms": null,
+        "certificate_chars": 854,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3166,
+          "heartbeats": 9105,
+          "lines": 58
+        },
+        "region_chars": null,
+        "rule": "vcj \u2014 Vcgen/Vcgen.lean:L516, premise post",
+        "solved": false,
+        "verdict": null
+      },
+      "majority": {
+        "axioms": null,
+        "certificate_chars": 950,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 2,
+        "entry": "LambdaHoare.Certs.Textbook.majority.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2732,
+          "heartbeats": 42272,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "matElemA": {
+        "axioms": null,
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 690,
+          "heartbeats": 7650,
+          "lines": 16
+        },
+        "region_chars": null,
+        "rule": "vcj.lassign \u2014 Vcgen/Vcgen.lean:L519, premise eval",
+        "solved": false,
+        "verdict": null
+      },
+      "matMul": {
+        "axioms": null,
+        "certificate_chars": 2159,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6812,
+          "heartbeats": 85880,
+          "lines": 132
+        },
+        "region_chars": null,
+        "rule": "vcj.lassign \u2014 Vcgen/Vcgen.lean:L519, premise eval",
+        "solved": false,
+        "verdict": null
+      },
+      "max3A": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 8769,
+          "total": 15707
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 289,
+          "heartbeats": 8606,
+          "lines": 7
+        },
+        "region_chars": 7515,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "meanPositiveB": {
+        "axioms": null,
+        "certificate_chars": 521,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.meanPositiveB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 2099,
+          "heartbeats": 11746,
+          "lines": 36
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "median3": {
+        "axioms": null,
+        "certificate_chars": 206,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1231,
+          "heartbeats": 10203,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "vcj \u2014 Vcgen/Vcgen.lean:L516, premise post",
+        "solved": false,
+        "verdict": null
+      },
+      "mergeSortBU": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": {
+          "arm": "wp",
+          "chars": 25469,
+          "heartbeats": 149792,
+          "lines": 542
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "mulByAdd": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 373,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 9759,
+          "total": 16697
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 531,
+          "heartbeats": 6084,
+          "lines": 11
+        },
+        "region_chars": 8574,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "naiveMatchA": {
+        "axioms": null,
+        "certificate_chars": 1141,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3187,
+          "heartbeats": 50973,
+          "lines": 68
+        },
+        "region_chars": null,
+        "rule": "vcj.ite_none \u2014 Vcgen/Vcgen.lean:L546, premise eval",
+        "solved": false,
+        "verdict": null
+      },
+      "nestedCountA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 623,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 20068,
+          "total": 27006
+        },
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 856,
+          "heartbeats": 9299,
+          "lines": 16
+        },
+        "region_chars": 12460,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "oddSquares": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 372,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 9572,
+          "total": 16510
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 537,
+          "heartbeats": 6088,
+          "lines": 11
+        },
+        "region_chars": 8856,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "parityLoopA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 402,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 14376,
+          "total": 21314
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 588,
+          "heartbeats": 9650,
+          "lines": 11
+        },
+        "region_chars": 10927,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "powFastB": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.powFastB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1339,
+          "heartbeats": 10210,
+          "lines": 22
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "prefixSums": {
+        "axioms": null,
+        "certificate_chars": 546,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1738,
+          "heartbeats": 12921,
+          "lines": 41
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "quickSortIter": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": {
+          "arm": "wp",
+          "chars": 25621,
+          "heartbeats": 55456,
+          "lines": 578
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "quickSortRec": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": null,
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "reverseArr": {
+        "axioms": null,
+        "certificate_chars": 562,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.reverseArr.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 1850,
+          "heartbeats": 8341,
+          "lines": 28
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "reverseInPlaceB": {
+        "axioms": null,
+        "certificate_chars": 766,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.reverseInPlaceB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2833,
+          "heartbeats": 42367,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "rotateLeft": {
+        "axioms": null,
+        "certificate_chars": 596,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3229,
+          "heartbeats": 27665,
+          "lines": 66
+        },
+        "region_chars": null,
+        "rule": "vcj.store \u2014 Vcgen/Vcgen.lean:L523, premise eval",
+        "solved": false,
+        "verdict": null
+      },
+      "runLength": {
+        "axioms": null,
+        "certificate_chars": 1753,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.runLength.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 5983,
+          "heartbeats": 263241,
+          "lines": 127
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "selectionSortB": {
+        "axioms": null,
+        "certificate_chars": 1624,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.selectionSortB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6162,
+          "heartbeats": 36895,
+          "lines": 116
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "sieve": {
+        "axioms": null,
+        "certificate_chars": 1341,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7415,
+          "heartbeats": 73915,
+          "lines": 147
+        },
+        "region_chars": null,
+        "rule": "vcj.ite_none \u2014 Vcgen/Vcgen.lean:L546, premise eval",
+        "solved": false,
+        "verdict": null
+      },
+      "signOf": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 204,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 4236,
+          "total": 11174
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 376,
+          "heartbeats": 4147,
+          "lines": 9
+        },
+        "region_chars": 7982,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "sum01": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 343,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 8101,
+          "total": 15039
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 484,
+          "heartbeats": 4507,
+          "lines": 10
+        },
+        "region_chars": 8435,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "swapIdxA": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 15589,
+          "total": 22527
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 318,
+          "heartbeats": 10761,
+          "lines": 9
+        },
+        "region_chars": 8187,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "transposeA": {
+        "axioms": null,
+        "certificate_chars": 1367,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.transposeA.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "wp",
+          "chars": 4350,
+          "heartbeats": 8694,
+          "lines": 70
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "twoSpeeds": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 358,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 8100,
+          "total": 15038
+        },
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 518,
+          "heartbeats": 4505,
+          "lines": 10
+        },
+        "region_chars": 8464,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "twoSumSorted": {
+        "axioms": null,
+        "certificate_chars": 853,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.twoSumSorted.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2835,
+          "heartbeats": 23066,
+          "lines": 53
+        },
+        "region_chars": null,
+        "rule": "vcj.whileDo \u2014 Vcgen/Vcgen.lean:L568, premise inductive",
+        "solved": false,
+        "verdict": null
+      },
+      "upThenDown": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 464,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 13659,
+          "total": 20597
+        },
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 668,
+          "heartbeats": 5178,
+          "lines": 13
+        },
+        "region_chars": 9569,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      }
+    },
+    "wp": {
+      "absValA": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 206,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 2732,
+          "total": 8606
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 294,
+          "heartbeats": 4311,
+          "lines": 7
+        },
+        "region_chars": 5461,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "arrayMaxB": {
+        "axioms": null,
+        "certificate_chars": 440,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arrayMaxB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 837,
+          "heartbeats": 17327,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "arrayMin": {
+        "axioms": null,
+        "certificate_chars": 436,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arrayMin.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 827,
+          "heartbeats": 17344,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "arraySum": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.arraySum.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 916,
+          "heartbeats": 7982,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "averageA": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.averageA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1237,
+          "heartbeats": 12944,
+          "lines": 25
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "binaryInsertionSort": {
+        "axioms": null,
+        "certificate_chars": 2233,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.binaryInsertionSort.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 10332,
+          "heartbeats": 56110,
+          "lines": 192
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "binarySearchA": {
+        "axioms": null,
+        "certificate_chars": 627,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.binarySearchA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2343,
+          "heartbeats": 24530,
+          "lines": 50
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "bubbleSortB": {
+        "axioms": null,
+        "certificate_chars": 1532,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.bubbleSortB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6204,
+          "heartbeats": 28368,
+          "lines": 116
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "bucketizeA": {
+        "axioms": null,
+        "certificate_chars": 912,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.bucketizeA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2791,
+          "heartbeats": 47337,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "clamp": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 202,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 4998,
+          "total": 11835
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 282,
+          "heartbeats": 4708,
+          "lines": 7
+        },
+        "region_chars": 8961,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "collatz": {
+        "axioms": null,
+        "certificate_chars": 351,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.collatz.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 509,
+          "heartbeats": 7004,
+          "lines": 10
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "countUpDown": {
+        "axioms": null,
+        "certificate_chars": 350,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.countUpDown.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 519,
+          "heartbeats": 4232,
+          "lines": 10
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "dedupSorted": {
+        "axioms": null,
+        "certificate_chars": 651,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.dedupSorted.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3589,
+          "heartbeats": 35244,
+          "lines": 71
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "digitSum": {
+        "axioms": null,
+        "certificate_chars": 400,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.digitSum.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1110,
+          "heartbeats": 7814,
+          "lines": 23
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "divModB": {
+        "axioms": null,
+        "certificate_chars": 353,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.divModB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 504,
+          "heartbeats": 4918,
+          "lines": 10
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "divSafeA": {
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ],
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 2772,
+          "total": 9609
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 300,
+          "heartbeats": 3248,
+          "lines": 7
+        },
+        "region_chars": 5722,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "dutchFlag": {
+        "axioms": null,
+        "certificate_chars": 895,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 2,
+        "entry": "LambdaHoare.Certs.Textbook.dutchFlag.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6630,
+          "heartbeats": 38339,
+          "lines": 127
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "extGcd": {
+        "axioms": null,
+        "certificate_chars": 520,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.extGcd.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1825,
+          "heartbeats": 18418,
+          "lines": 37
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "factorial": {
+        "axioms": null,
+        "certificate_chars": 391,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.factorial.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 990,
+          "heartbeats": 7467,
+          "lines": 18
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "fibIter": {
+        "axioms": null,
+        "certificate_chars": 442,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.fibIter.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1072,
+          "heartbeats": 11096,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "firstTwoSum": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 214,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 2732,
+          "total": 8719
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 336,
+          "heartbeats": 2937,
+          "lines": 9
+        },
+        "region_chars": 6230,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "gaussSumA": {
+        "axioms": null,
+        "certificate_chars": 382,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.gaussSumA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 683,
+          "heartbeats": 6610,
+          "lines": 14
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "gcdSub": {
+        "axioms": null,
+        "certificate_chars": 398,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.gcdSub.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1343,
+          "heartbeats": 11184,
+          "lines": 20
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "gnomeSort": {
+        "axioms": null,
+        "certificate_chars": 598,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.gnomeSort.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 4069,
+          "heartbeats": 17148,
+          "lines": 80
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "heapSort": {
+        "axioms": null,
+        "certificate_chars": 2999,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 4,
+        "entry": "LambdaHoare.Certs.Textbook.heapSort.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 4,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 19435,
+          "heartbeats": 137653,
+          "lines": 345
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "horner3": {
+        "axioms": null,
+        "certificate_chars": 202,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "wp",
+          "chars": 297,
+          "heartbeats": 444,
+          "lines": 6
+        },
+        "region_chars": null,
+        "rule": "WpD.ret/retv/skip \u2014 WP/WP.lean:L84, premise postcondition",
+        "solved": false,
+        "verdict": null
+      },
+      "insertionSortB": {
+        "axioms": null,
+        "certificate_chars": 1395,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.insertionSortB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7256,
+          "heartbeats": 32982,
+          "lines": 142
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "isPrime": {
+        "axioms": null,
+        "certificate_chars": 495,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.isPrime.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 2300,
+          "heartbeats": 5288,
+          "lines": 47
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "isqrtA": {
+        "axioms": null,
+        "certificate_chars": 330,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.isqrtA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 471,
+          "heartbeats": 3856,
+          "lines": 10
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "kadaneA": {
+        "axioms": null,
+        "certificate_chars": 813,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.kadaneA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 4895,
+          "heartbeats": 26803,
+          "lines": 98
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "kmpFailure": {
+        "axioms": null,
+        "certificate_chars": 1704,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7420,
+          "heartbeats": 95271,
+          "lines": 151
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "linearSearch": {
+        "axioms": null,
+        "certificate_chars": 854,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.linearSearch.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3166,
+          "heartbeats": 9105,
+          "lines": 58
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "majority": {
+        "axioms": null,
+        "certificate_chars": 950,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 2,
+        "entry": "LambdaHoare.Certs.Textbook.majority.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2732,
+          "heartbeats": 42272,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "matElemA": {
+        "axioms": null,
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 690,
+          "heartbeats": 7650,
+          "lines": 16
+        },
+        "region_chars": null,
+        "rule": "WpD leaf \u2014 WP/WP.lean:L83, premise evaluation fact",
+        "solved": false,
+        "verdict": null
+      },
+      "matMul": {
+        "axioms": null,
+        "certificate_chars": 2159,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.matMul.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6812,
+          "heartbeats": 85880,
+          "lines": 132
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "max3A": {
+        "axioms": null,
+        "certificate_chars": 202,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 289,
+          "heartbeats": 8606,
+          "lines": 7
+        },
+        "region_chars": null,
+        "rule": "WpD.ret/retv/skip \u2014 WP/WP.lean:L84, premise postcondition",
+        "solved": false,
+        "verdict": null
+      },
+      "meanPositiveB": {
+        "axioms": null,
+        "certificate_chars": 521,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 2099,
+          "heartbeats": 11746,
+          "lines": 36
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "median3": {
+        "axioms": null,
+        "certificate_chars": 206,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1231,
+          "heartbeats": 10203,
+          "lines": 19
+        },
+        "region_chars": null,
+        "rule": "WpD.ret/retv/skip \u2014 WP/WP.lean:L84, premise postcondition",
+        "solved": false,
+        "verdict": null
+      },
+      "mergeSortBU": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": {
+          "arm": "wp",
+          "chars": 25469,
+          "heartbeats": 149792,
+          "lines": 542
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "mulByAdd": {
+        "axioms": null,
+        "certificate_chars": 373,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.mulByAdd.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 531,
+          "heartbeats": 6084,
+          "lines": 11
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "naiveMatchA": {
+        "axioms": null,
+        "certificate_chars": 1141,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.naiveMatchA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3187,
+          "heartbeats": 50973,
+          "lines": 68
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "nestedCountA": {
+        "axioms": null,
+        "certificate_chars": 623,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.nestedCountA.cert.main.invs[1]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 856,
+          "heartbeats": 9299,
+          "lines": 16
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "oddSquares": {
+        "axioms": null,
+        "certificate_chars": 372,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.oddSquares.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 537,
+          "heartbeats": 6088,
+          "lines": 11
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "parityLoopA": {
+        "axioms": null,
+        "certificate_chars": 402,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.parityLoopA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 588,
+          "heartbeats": 9650,
+          "lines": 11
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "powFastB": {
+        "axioms": null,
+        "certificate_chars": 390,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.powFastB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1339,
+          "heartbeats": 10210,
+          "lines": 22
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "prefixSums": {
+        "axioms": null,
+        "certificate_chars": 546,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.prefixSums.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 1738,
+          "heartbeats": 12921,
+          "lines": 41
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "quickSortIter": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": {
+          "arm": "wp",
+          "chars": 25621,
+          "heartbeats": 55456,
+          "lines": 578
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "quickSortRec": {
+        "axioms": null,
+        "certificate_chars": null,
+        "certificate_source": "none",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": null,
+        "reference": null,
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "reverseArr": {
+        "axioms": null,
+        "certificate_chars": 562,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.reverseArr.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "wp",
+          "chars": 1850,
+          "heartbeats": 8341,
+          "lines": 28
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "reverseInPlaceB": {
+        "axioms": null,
+        "certificate_chars": 766,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.reverseInPlaceB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2833,
+          "heartbeats": 42367,
+          "lines": 56
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "rotateLeft": {
+        "axioms": null,
+        "certificate_chars": 596,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.rotateLeft.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 3229,
+          "heartbeats": 27665,
+          "lines": 66
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "runLength": {
+        "axioms": null,
+        "certificate_chars": 1753,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 5983,
+          "heartbeats": 263241,
+          "lines": 127
+        },
+        "region_chars": null,
+        "rule": null,
+        "solved": false,
+        "verdict": null
+      },
+      "selectionSortB": {
+        "axioms": null,
+        "certificate_chars": 1624,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 1,
+        "entry": "LambdaHoare.Certs.Textbook.selectionSortB.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 6162,
+          "heartbeats": 36895,
+          "lines": 116
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "sieve": {
+        "axioms": null,
+        "certificate_chars": 1341,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.sieve.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 3,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 7415,
+          "heartbeats": 73915,
+          "lines": 147
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "signOf": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "certificate_chars": 204,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": null,
+        "exported": true,
+        "heartbeats": {
+          "max_decl": 3217,
+          "total": 10054
+        },
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 376,
+          "heartbeats": 4147,
+          "lines": 9
+        },
+        "region_chars": 5531,
+        "rule": null,
+        "solved": true,
+        "verdict": "pass"
+      },
+      "sum01": {
+        "axioms": null,
+        "certificate_chars": 343,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.sum01.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 484,
+          "heartbeats": 4507,
+          "lines": 10
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "swapIdxA": {
+        "axioms": null,
+        "certificate_chars": 208,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "none (the goal's spec)",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 0,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 318,
+          "heartbeats": 10761,
+          "lines": 9
+        },
+        "region_chars": null,
+        "rule": "WpD.ret/retv/skip \u2014 WP/WP.lean:L84, premise postcondition",
+        "solved": false,
+        "verdict": null
+      },
+      "transposeA": {
+        "axioms": null,
+        "certificate_chars": 1367,
+        "certificate_source": "hand",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.transposeA.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "wp",
+          "chars": 4350,
+          "heartbeats": 8694,
+          "lines": 70
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "twoSpeeds": {
+        "axioms": null,
+        "certificate_chars": 358,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.twoSpeeds.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 518,
+          "heartbeats": 4505,
+          "lines": 10
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      },
+      "twoSumSorted": {
+        "axioms": null,
+        "certificate_chars": 853,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.twoSumSorted.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 1,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 2835,
+          "heartbeats": 23066,
+          "lines": 53
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise entry",
+        "solved": false,
+        "verdict": null
+      },
+      "upThenDown": {
+        "axioms": null,
+        "certificate_chars": 464,
+        "certificate_source": "vcgen",
+        "cuts_dropped": 0,
+        "entry": "LambdaHoare.Certs.Textbook.upThenDown.cert.main.invs[0]",
+        "exported": false,
+        "heartbeats": null,
+        "invariants": 2,
+        "reference": {
+          "arm": "vcgen",
+          "chars": 668,
+          "heartbeats": 5178,
+          "lines": 13
+        },
+        "region_chars": null,
+        "rule": "WpD.whileDo \u2014 WP/WP.lean:L142, premise body",
+        "solved": false,
+        "verdict": null
+      }
+    }
+  },
+  "denominator": 61,
+  "library_sha": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "note": "Unsolved means the committed certificate and \u03bbHoare's automation gave no proof LHL accepts; it says nothing about the program. Solved means LHL's grader returned pass.",
+  "schema": "lh-m5-nollm/1",
+  "summary": {
+    "hoare": {
+      "attempted": 61,
+      "solved": 19
+    },
+    "lh": {
+      "attempted": 61,
+      "solved": 19
+    },
+    "vcgen": {
+      "attempted": 61,
+      "solved": 19
+    },
+    "wp": {
+      "attempted": 61,
+      "solved": 5
+    }
+  }
+}
