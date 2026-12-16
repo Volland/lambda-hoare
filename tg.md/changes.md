@@ -120,7 +120,7 @@ Paper P1 drafted ahead of its results: a LaTeX source whose every measured numbe
 - cites:: [[decisions#Two tracks and two papers]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#P1 evaluates both without and with an LLM]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/p1-paper/`, Track A. Status: proposed; scaffold built. Revised 2026-12-16 after an editor review: premise corrected against LHL's Fig. 9 (assertions are already metavariables in LHL's Hoare proofs), the "only invariants and contracts" claim restated as an aim with failures counted by cause, vcgen as the main baseline, falsifiable hypotheses ([[decisions-proposed#P1 plan revised after the editor review]]).
+OpenSpec change `openspec/changes/p1-paper/`, Track A. Status: proposed; results-pending draft published 2026-12-16 as a Zenodo preprint (version `draft-2026-12-16`, CC BY 4.0, DOI 10.5281/zenodo.25303799; all versions 10.5281/zenodo.25303798). Versions with results are uploaded to the same record after M5. Revised 2026-12-16 after an editor review: premise corrected against LHL's Fig. 9 (assertions are already metavariables in LHL's Hoare proofs), the "only invariants and contracts" claim restated as an aim with failures counted by cause, vcgen as the main baseline, falsifiable hypotheses ([[decisions-proposed#P1 plan revised after the editor review]]).
 
 ## Spec rigor review
 
