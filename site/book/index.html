@@ -73,8 +73,9 @@
 <p><strong>Leanified Hoare Logic</strong> (LHL), by Meta Superintelligence Labs
   (<a href="https://arxiv.org/abs/2612.19763">arXiv:2612.19763</a>), is a small imperative language
   with globals, locals, arrays, procedures and loops. Its big-step semantics is written in Lean 4, in
-  one trusted file, <code>Core.lean</code>. On top of it LHL gives four proof methods, each proved
-  sound and complete against that semantics:</p>
+  one trusted file, <code>Core.lean</code>. On top of it LHL gives three program logics, each proved
+  sound and relatively complete against that semantics, and a fourth method that reasons on the
+  operational semantics directly:</p>
 <table>
   <tr><th>Method</th><th>Judgment</th><th>What you write</th></tr>
   <tr><td>Operational semantics</td><td><code>BigStep</code></td><td>an execution derivation</td></tr>

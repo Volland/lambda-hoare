@@ -20,28 +20,41 @@ The same machinery then verifies safe Rust. ELPI does the work, and the Lean ker
 
 ## The idea
 
-LHL is a small imperative language with a trusted big-step semantics in Lean 4. It has four proof
-methods (operational semantics, Hoare logic, weakest preconditions, VCGen), each proved sound and
-complete. In Meta's experiments an LLM agent writes the Lean proofs and the kernel checks them.
+LHL is a small imperative language with a trusted big-step semantics in Lean 4. It comes with three
+program logics (Hoare logic, weakest preconditions and verification-condition generation), each proved
+sound and relatively complete, and a fourth method that reasons on the operational semantics directly.
+The kernel checks every proof, and an LLM agent is only an untrusted helper.
 
-λHoare starts from one observation: LHL's *programs* have almost no binders, but its *proof rules*
-are full of them. In λProlog:
+The methods differ in what the agent does. In the Hoare and WP methods the agent drives the derivation
+itself, one rule application at a time. The intermediate assertions are already Lean metavariables,
+fixed by the agent's later steps, but the agent still chooses each rule, keeps the goals in order and
+closes every side goal. In VCGen the agent writes loop invariants and optional *cuts*, then proves the
+generated conditions.
+
+λHoare starts from one observation: once the invariants are known, the derivation is fixed by the
+program's syntax, and only the side goals need reasoning. λProlog was designed for exactly this kind of
+syntax-directed derivation. LHL's *programs* have almost no binders, but its *proof rules* are full of
+them, and in λProlog:
 
 - assertions are λ-terms;
 - `∀σ`, `∀v` and `∀ex` premises are `pi` goals;
 - procedure contracts are `=>` hypotheses;
-- the intermediate assertions that an agent otherwise writes by hand (the `M` of `WpD.seq`, the `R`
-  of `HoareP.seq`) are logic variables, solved by higher-order pattern unification.
+- the intermediate assertions (the `M` of `WpD.seq`, the `R` of `HoareP.seq`) are logic variables,
+  solved by higher-order pattern unification.
 
-So the only creative input a proof needs is the loop invariants and the contracts. That is a
-*certificate*, written as LHL's own `Annots`, by a human or an LLM. Everything else is mechanical:
+The aim is that the only creative input a proof needs is the loop invariants and the contracts. That is
+a *certificate*, written as LHL's own `Annots`, by a human or an LLM. From it, the clauses build the
+whole derivation with no agent in the loop, and a fixed closer per method takes the side goals. A task
+whose side goals need a lemma the closer cannot find fails by design, and such failures are reported by
+cause. The clauses are used three ways:
 
 1. **Run it.** The clauses interpret LHL programs, and differential tests check them against LHL's
    verified interpreter.
 2. **Search it.** Backtracking over inputs and `havoc` values finds counterexamples. Each one becomes
    a kernel-checked `¬ LHL.Holds spec prog`.
 3. **Prove it.** Clauses build the proof term of the method's own judgment (`WpD`, `HoareP`, VCGen
-   conditions, `BigStep`). Lean only checks it, and leftover arithmetic goes to `omega`/`simp`.
+   conditions, `BigStep`). Lean only checks it. Leftover side goals go to the method's fixed closer,
+   plus an optional `using` tactic.
 
 ## Trust
 
