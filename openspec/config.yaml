@@ -1,0 +1,129 @@
+schema: spec-driven
+
+# Project context, shown to AI when creating artifacts.
+context: |
+  Project: λHoare (repo Volland/lambda-hoare, Lean library LambdaHoare). Hoare logic as clauses:
+  run it, search it, prove it. A λProlog (lean-elpi) companion to Meta's Leanified Hoare Logic (LHL,
+  arXiv 2612.19763, github.com/facebookresearch/leanified-hoare-logic @ 1cd8c69), plus a Rust
+  verifier and certifier built the same way. Every result is a Lean theorem checked by the kernel.
+  Plan of record: HANDOVER.md (v2). Decisions: tg.md/decisions.md. Read both before any artifact.
+
+  Main ideas:
+    1. One relational definition, three uses. The same λProlog clauses run a program (execution
+       layer), search for counterexamples (refutations) and build proofs backwards (proof layer).
+    2. ELPI is untrusted and does as much of the work as possible. It builds the proof terms of
+       LHL's judgments itself (BigStep, WpD, HoareP constructors, VCGen conditions); the Lean kernel
+       checks them. Only residual arithmetic goes back to Lean tactics (omega, simp).
+    3. Higher-order logic is where λProlog earns its place: assertions are λ-terms, ∀σ/∀v premises
+       are `pi` goals, contracts are `=>` hypotheses, and intermediate assertions (WpD.seq's M,
+       HoareP.seq's R) are logic variables solved by higher-order pattern unification. So the
+       certificate for every method is only loop invariants and contracts (LHL's own `Annots`).
+    4. Certificates are data, written in Lean as LHL `Annots` values (optionally candidate lists
+       tried by backtracking). They are the seam between creative work (human or LLM) and mechanical
+       work (ELPI). LLMs never sit inside the library.
+    5. Two tracks over shared proof machinery. Track A (LHL, comparable with Meta): M0 spikes,
+       M1 execution layer, M2 refutations, M3 proof layer (WP + Hoare), M4 VCGen + opsem,
+       M5 benchmarks, M6 concurrency. Track B (Rust, rust/ sub-package `lambda-hoare-rust`):
+       R1 LLBC semantics as an LF signature, R2 Charon translator + cargo lh + lh-spec,
+       R3 Rust proof rules, R4 std assumed contracts + crate case studies. Track A through M3 first.
+    6. Two papers: P1 (λProlog for Hoare-style proof search on LHL, after M5), P2 (Rust semantics
+       as an LF signature, after R4).
+
+  Trust bases (never weaken):
+    - Track A: LHL's Core.lean at the pinned commit + Lean kernel. λHoare adds no trusted code.
+      Never modify or copy Core.lean as trusted. Theorem statements mention only LHL.* and the
+      program/spec under test. A proof for a method is a term of that method's judgment and avoids
+      the constants that method forbids in LHL's arms/*.json.
+    - Track B: the Lean file lean-elpi exports from the LLBC LF signature plus the hand-written statement file Statement.lean (Safe, Contract, FnHolds) (committed, reviewed like
+      Core.lean) + Lean kernel. Safe Rust only. std and unsafe-using dependencies enter as assumed
+      contracts: hypotheses in the theorem statement, never axioms.
+    - Axioms allowed in accepted proofs: propext, Classical.choice, Quot.sound. No sorry, admit,
+      native_decide, implemented_by tricks or new axioms.
+    - "Not refuted" never means "correct". Never weaken or change a spec to make a proof pass.
+    - On disagreement between λHoare's mirror and LHL's Interp (or Miri/rustc for Track B), the
+      reference wins: fix the clauses and add a regression test.
+
+  Non-goals: C/CompCert (Meta's Cert), LLM-generated semantics (Meta's Flight), Mathlib, paid API
+  runs (no budget: LLM experiments use headless Claude Code on a Pro plan), unsafe Rust, LLMs in
+  the core library.
+
+  Tech stack: Lean 4.35.0 (leanprover/lean4:v4.35.0), Lake, no Mathlib; lean-elpi v0.4.6
+  (`import Elpi`; ELPI ints are unbounded Lean Int); LHL pinned as a Lake dependency; Charon
+  (pinned version and nightly) for Rust; Rust stable for cargo-lh and lh-spec; Python 3.11+
+  standard library for scripts. License Apache-2.0 with a NOTICE crediting LHL (Meta) and ELPI.
+
+  Naming: display λHoare; package lambda-hoare / lambda-hoare-rust; Lean namespace LambdaHoare /
+  LambdaHoare.Rust; ELPI predicates prefixed `lh.` (Track B `lh.rs.`); ELPI files elpi/lh_*.elpi
+  (Track B rust/elpi/lh_rs_*.elpi); tactics lh_refute, lh_wp, lh_hoare, lh_vcgen, lh_opsem.
+  Never use `lhoare` or `LHL*` in public names.
+
+  Changes (one per milestone) and their capabilities:
+    m0-spikes            → lh-workspace
+    m1-execution-layer   → lh-exec
+    m2-refutations       → lh-refute
+    m3-proof-layer       → lh-proof-layer, lh-certificates, lh-wp, lh-hoare
+    m4-vcgen-opsem       → lh-vcgen, lh-opsem
+    m5-benchmarks        → lh-bench
+    m6-concurrency       → lh-conc
+    r1-llbc-semantics    → rs-semantics, rs-conformance
+    r2-rust-translator   → rs-translator, rs-contracts
+    r3-rust-proof-rules  → rs-proof
+    r4-std-contracts     → rs-std-contracts
+  A change depends on the ones before it in its track; r1 depends on m0 (spike S6) and r3 on m3.
+
+  Knowledge graph: tg.md/ (read with the `tg` CLI; run `tg ontology` for types and edges).
+  Intent types: Decision (tg.md/decisions.md), Constraint (tg.md/constraints.md), Concept
+  (tg.md/glossary.md), Change (tg.md/changes.md). Requirements and Scenarios live here in OpenSpec;
+  code, tests and docs cite them as [[openspec:<capability>#<Requirement>]] and
+  [[openspec:<capability>#<Requirement>#<Scenario>]], so requirement names are a contract.
+
+rules:
+  proposal:
+    - "tg: Run `tg ontology` and use its type and edge names throughout. Under Impact, list the tg.md sections this change touches (find them with `tg search`), the decisions and constraints that bind the area (`tg cypher` over `motivated_by`, `constrains` and `contradicts` edges), and the requirements it adds or modifies as `[[openspec:<capability>#<Requirement>]]`."
+    - "ADR tracking: under a `## Decisions` heading, link every tg.md Decision this change realizes as `[[decisions#<title>]]` and every Constraint that binds it as `[[constraints#<title>]]`. A change that needs a new decision proposes it in design.md and records it in tg.md/decisions.md before code is written."
+    - "State the track (A or B), the milestone id (M0–M6, R1–R4), the changes it depends on, and the spikes (S1–S6) whose findings it relies on."
+    - "State what is out of scope, and say which trust base the change touches (Track A: LHL Core.lean; Track B: the exported LLBC signature). A change that would add trusted code must say so in its first paragraph."
+    - "Keep proposals under 600 words."
+  specs:
+    - "tg: Give every requirement a stable, unique name: code, tests and docs cite it as `[[openspec:<capability>#<Requirement>]]`, and a renamed requirement breaks those links."
+    - "tg: Give every scenario a unique name within its requirement; tests cite it as `[[openspec:<capability>#<Requirement>#<Scenario>]]`."
+    - "Requirements state observable behaviour: a Lean command or tactic, the theorem it produces, a CLI's output, a file format. Name the exact LHL constant (e.g. `LHL.WP.ProgramProvable`, `LHL.not_holds_of_runRefutes`) or LLBC construct involved."
+    - "Every requirement that produces a theorem has a scenario that runs `#print axioms` on it and expects only propext, Classical.choice and Quot.sound."
+    - "Every requirement that mirrors or translates a reference (LHL Interp, rustc, Miri) has a scenario where the reference wins on disagreement."
+    - "Scenarios use concrete programs from LHL (LHL/Examples/Programs.lean, tasks/textbook, tasks/svd) or concrete Rust functions, never placeholders."
+    - "Search and refutation requirements include a scenario for the 'nothing found' case whose message reports the domain and fuel and does not claim correctness."
+  design:
+    - "tg: Write each decision so it can become a tg.md `Decision` section: the choice, the alternatives rejected, and its reasons as named relations from `tg ontology` (`motivated_by` a constraint or concept, `supersedes` an earlier decision), linking the sections with `[[section]]` references."
+    - "tg: Name the external rules the design must respect as constraints, with what each binds, so they can become `Constraint` sections with `constrains` edges."
+    - "Include at least one Mermaid diagram (component, sequence or state) for the parts this change introduces."
+    - "Say which side does what: what ELPI clauses compute, what Lean elaborates or checks, what the kernel sees. Show one ELPI clause and the Lean term it emits for a representative rule."
+    - "List the risks with a mitigation each, and the measurements (timings, heartbeats, sizes) the change records under bench/results/."
+    - "Design for agents: say which parts an LLM agent will write (certificates, contracts, specs) and which are mechanical; give each tactic or command a structured error format (rule, goal, certificate entry, doc pointer); keep each Lean file small enough to check alone with `lake env lean` in seconds."
+  tasks:
+    - "tg: For each requirement, include a task to annotate the code that implements it with a comment `@tg: implements:: [[openspec:<capability>#<Requirement>]]` on the line above the function, clause block or file, with `{confidence: partial}` when it applies (`--` in Lean, `%` in ELPI, `//` in Rust)."
+    - "tg: For each scenario, include a task to annotate the test that proves it with a comment `@tg: verifies:: [[openspec:<capability>#<Requirement>#<Scenario>]]` directly above the test."
+    - "tg: Include a task to record the design's decisions and constraints in tg.md as typed sections (`type: Decision`, `type: Constraint`) with typed edge lines, using only edge names `tg ontology` lists, and to update this change's section in tg.md/changes.md (status, decisions it realized)."
+    - "tg: Include a task to update the tg.md section that explains each capability and list the capability in that file's `openspec:` frontmatter."
+    - "Include a task that adds every new theorem to tests/Axioms.lean (`#print axioms` under `#guard_msgs`)."
+    - "Group tasks by area (ELPI clauses, Lean commands/tactics, tests, scripts, docs) in chunks of at most half a day each."
+    - "tg: End with tasks to run `lake build`, `lake test`, `python3 scripts/check-mirror.py` (from M1 on), `tg check`, `tg ontology check` and `tg trace <capability> --gaps`, close every gap, and add a CHANGELOG.md entry."
+
+operations:
+  apply:
+    guidance:
+      - "Read HANDOVER.md, CLAUDE.md, the change's proposal/design/tasks and the decisions it links before writing code. Work task by task and tick each one in tasks.md as it lands."
+      - "Lean 4 practice: keep proofs kernel-checkable without native_decide; prefer `decide`/`rfl` on small closed terms and `omega`/`simp` for arithmetic; never use `sorry` even temporarily in committed code; keep `set_option maxHeartbeats` changes local and justified in a comment; pin every dependency in lake-manifest.json; one `#guard_msgs` golden test per user-visible message; no Mathlib imports."
+      - "Lean 4 practice (tg.md/lean-practices.md): define anything the kernel must compute by structural recursion or with fuel (well-founded definitions do not reduce); use `decide +kernel` for large closed checks; never `implemented_by`/`csimp` on a function a proof reduces; Mathlib naming (snake_case theorems named after their statement, e.g. `wp_seq_iff`); docstrings on every public declaration; commit `simp only [...]` (from `simp?`), `grind only [...]` when grind is used; `@[simp]` only on lemmas that rewrite toward the documented normal form; never pin heartbeat counts in golden tests."
+      - "Lean 4 practice: CI uses leanprover/lean-action with `.lake` cached, runs the axiom audit (fail on sorryAx, any native axiom, any custom axiom) and lean4checker; consider `comparator` for ELPI-produced proofs once S1 confirms it on Lean 4.35. Check single files with `lake env lean <file>`; run the full `lake build` at checkpoints."
+      - "Agent-friendly design (tg.md/lean-practices.md): keep lemmas short and statement shapes stable; every λHoare tactic error names the rule and goal that failed, the certificate entry involved and a doc pointer; provide worked examples for monadic (Except) code and mutual induction; keep certificates as data and proofs as mechanism; treat CI, not an agent's report, as the judge of done."
+      - "Lean 4 practice: theorem statements mention only LHL.* (or the exported LLBC definitions) and the program/spec under test; helper lemmas live in LambdaHoare.* and are never needed to read a statement."
+      - "ELPI practice: declare every predicate with `pred` and modes (i:/o:) and a type signature; one clause per semantic or proof rule, headed by a comment naming the rule and its Lean source line (`% BigStep.lassign_ok — Core.lean:L<n>`); use `pi x\\` for eigenvariables and `=>` for hypothetical clauses instead of global state; keep cuts (`!`) out of search predicates unless the rule is deterministic and the comment says why; prefer first-argument indexing on the AST constructor; build Lean terms with `{{ }}` quotations and check them with `lean.infer` before returning; never interpret a Lean assertion inside ELPI unless it reflects into decidable connectives."
+      - "Rust practice (Track B, rust/crates): stable toolchain for cargo-lh and lh-spec (Charon's nightly stays behind a pinned subprocess); edition 2024; `#![forbid(unsafe_code)]` in every crate; `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` must pass; errors through `thiserror` in libraries and `anyhow` only in the binary; no panics on user input (return errors); keep dependencies minimal and pinned in Cargo.lock; lh-spec attributes let annotated crates build with plain rustc and reach the translator by the route spike S5 chose; every verified function gets a conformance test against rustc and Miri (`cargo miri test`)."
+      - "Python scripts: standard library only, Python 3.11+, run with `python3 -I`, deterministic output (sorted keys, fixed seeds) so results are reproducible."
+      - "When the ELPI side and the reference disagree, stop, add a regression test that shows the disagreement, then fix the clauses; never adjust the reference or the spec."
+      - "Report outcomes plainly: what was proved, what was refuted, what was only not refuted, with the axioms audit output."
+  archive:
+    guidance:
+      - "Before archiving, run `openspec validate <change> --strict`, `tg check`, `tg ontology check` and `tg trace <capability> --gaps`; all must pass with no gaps."
+      - "Set the change's section in tg.md/changes.md to `status: archived` with the date, and make sure every decision it realized is `accepted` in tg.md/decisions.md."
+      - "Summarize the outcome (theorems added, benchmark numbers, open risks) in CHANGELOG.md before finishing."

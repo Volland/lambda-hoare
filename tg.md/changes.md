@@ -1,0 +1,104 @@
+---
+type: Change
+---
+# Changes
+
+The OpenSpec changes of λHoare, one per milestone, each with the decisions it realizes. Status follows the change: proposed, applied, archived.
+
+## M0 — Spikes
+
+Six spikes remove the risks before any design is fixed: the build, reflection, kernel reduction speed, unfolding, Charon (S5) and the LF export of LLBC (S6).
+
+- cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Charon front end with an ELPI translator]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Rust semantics as an LF signature on LLBC]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#One repository at Volland/lambda-hoare]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m0-spikes/`, Track A. Status: proposed.
+
+## M1 — Execution layer
+
+The first-order ELPI mirror of `evalExpr` and `BigStep`, the `#lh_run` command, the mirror check and the differential suite against LHL's interpreter.
+
+- cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m1-execution-layer/`, Track A. Status: proposed.
+
+## M2 — Refutations
+
+`lh_refute`: bounded search over harvested inputs and havoc values, closed through LHL's `not_holds_of_runRefutes` into a kernel-checked `¬ Holds`.
+
+- cites:: [[decisions#Refutation search with harvested constants]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m2-refutations/`, Track A. Status: proposed.
+
+## M3 — Proof layer: WP and Hoare
+
+The higher-order proof layer: one clause per `WpD` and `HoareP` rule emitting proof terms, intermediate assertions by unification, certificates read from LHL `Annots`.
+
+- cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Certificates are LHL Annots in Lean files]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m3-proof-layer/`, Track A. Status: proposed.
+
+## M4 — VCGen and opsem
+
+VCGen conditions computed in ELPI and checked against LHL's generator `vcj` by definitional equality, and opsem proofs built from `BigStep` directly.
+
+- cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Certificates are LHL Annots in Lean files]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m4-vcgen-opsem/`, Track A. Status: proposed.
+
+## M5 — Benchmarks
+
+Proof export into LHL's task format, the no-LLM evaluation, and the same-model agent comparison through a headless Claude Code adapter.
+
+- cites:: [[decisions#P1 evaluates both without and with an LLM]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#LLM runs inside a Pro subscription]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m5-benchmarks/`, Track A. Status: proposed.
+
+## M6 — Concurrency
+
+Concurrency bugs found by backtracking over interleavings of LHL's concurrent semantics, and rely-guarantee proof terms for parallel quicksort and the coarse GC.
+
+- cites:: [[decisions#Two tracks and two papers]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m6-concurrency/`, Track A. Status: proposed.
+
+## R1 — LLBC semantics
+
+The safe-Rust semantics as an LF signature on Charon's LLBC, exported to Lean as the Track B trusted base, with an interpreter and conformance against rustc and Miri.
+
+- cites:: [[decisions#Rust semantics as an LF signature on LLBC]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Safe Rust with std as contract hypotheses]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/r1-llbc-semantics/`, Track B. Status: proposed.
+
+## R2 — Translator and contracts
+
+ELPI clauses translating Charon's LLBC JSON, the `cargo lh` driver and the `lh-spec` attribute crate for Prusti-style contracts.
+
+- cites:: [[decisions#Charon front end with an ELPI translator]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Prusti-style contracts with a Lean escape hatch]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/r2-rust-translator/`, Track B. Status: proposed.
+
+## R3 — Rust proof rules
+
+WP and Hoare-style rules over the LLBC semantics, proved sound in Lean, with proof terms built by the M3 machinery.
+
+- cites:: [[decisions#Rust semantics as an LF signature on LLBC]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/r3-rust-proof-rules/`, Track B. Status: proposed.
+
+## R4 — std contracts and case studies
+
+A reviewed library of assumed contracts for the std API, conformance-tested against real std, and two or three real safe crates verified end to end.
+
+- cites:: [[decisions#Safe Rust with std as contract hypotheses]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Rust scope is real crates]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/r4-std-contracts/`, Track B. Status: proposed.

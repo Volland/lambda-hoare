@@ -1,0 +1,388 @@
+---
+type: Decision
+---
+# Decisions
+
+Choices made for λHoare, with their reasons and the alternatives rejected. Each amends the plan in `HANDOVER.md` where it says so.
+
+## Two layers in ELPI over the LHL kernel
+
+ELPI does as much of the work as possible, in two layers, while LHL's `Core.lean` stays the only trusted semantics and the Lean kernel checks everything.
+
+- motivated_by:: [[constraints#LHL is the only trusted semantics]] {weight: primary}
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: secondary}
+- motivated_by:: [[glossary#Intermediate assertion]] {note: "the HO-unification thesis of the paper"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Amends HANDOVER D3 and D6.
+
+The **execution layer** (run, search) mirrors `evalExpr` and `BigStep` with a first-order AST and finite states, for speed. The **proof layer** (WP, Hoare, VCGen) is higher-order: assertions are λ-terms, `∀σ`/`∀v` premises are `pi` goals, contracts are `=>` hypotheses, and intermediate assertions are logic variables solved by higher-order pattern unification. ELPI emits the constructor terms of `BigStep`, `WpD` and `HoareP` itself, rather than driving Lean's `apply`. Evaluation facts are closed by `rfl`, and only residual arithmetic goals go back to Lean (`omega`, `simp`).
+
+<option id="companion" outcome="rejected">
+
+ELPI as a first-order mirror that only drives Lean tactics (HANDOVER as written). It is the simplest option, but it shows nothing λProlog adds over Prolog and gives the paper no thesis.
+
+</option>
+
+<option id="two-layers" outcome="chosen">
+
+First-order execution and a higher-order proof layer that builds proof terms, over an unchanged trusted base.
+
+</option>
+
+<option id="independent" outcome="deferred">
+
+A λProlog-native HOAS semantics, certified through the lean-elpi LF layer and proved adequate to LHL. It adds a second semantics to trust or relate, against the "one trusted semantics" argument of LHL §3. Kept as possible later research.
+
+</option>
+
+<option id="arith-in-elpi" outcome="deferred">
+
+A CHR linear-arithmetic solver in ELPI that emits proof terms, so Lean only kernel-checks. It would duplicate `omega` and add nothing to the Hoare-logic story.
+
+</option>
+
+<consequence kind="good">
+
+The certificate for every method shrinks to loop invariants and contracts: ELPI infers the intermediate assertions that Meta's agent writes by hand in the Hoare arm.
+
+</consequence>
+
+<consequence kind="good">
+
+lean-elpi's ELPI integers are Lean `Int` (`Elpi/Core/Term.lean`), unbounded like LHL's, so the execution layer has no overflow mismatch: the HANDOVER §9 risk on ELPI `int` is closed.
+
+</consequence>
+
+<consequence kind="risk">
+
+Proof terms built in ELPI may be large, and kernel checking of `rfl` evaluation facts may be slow on big programs. Spike S3 must measure it.
+
+</consequence>
+
+## Rust scope is safe-subset panic freedom with contracts
+
+λHoare's Rust sub-module proves that functions in a safe-Rust subset never panic and meet the contracts written on them, by translating them into LHL programs.
+
+- motivated_by:: [[constraints#LHL is the only trusted semantics]] {weight: primary, note: "no heap model, so no structs-with-Box or trait objects"}
+- motivated_by:: [[glossary#Panic freedom]] {weight: secondary}
+
+Status: superseded, 2026-12-16, by [[decisions#Rust scope is real crates]]. Extended HANDOVER §2, which had no Rust scope.
+
+The subset: integers and fixed-width integers, arrays, slices and `Vec` used as arrays, `&mut` as in/out parameters, loops, `if`/`match` on integers, and calls including recursion. Contracts are `requires`/`ensures` written on the Rust function. It lives in its own Lake package, so the core never depends on Rust tooling.
+
+<option id="panic-only" outcome="rejected">
+
+Panic freedom without contracts. Too weak for a paper claim and for real libraries, whose interesting properties are functional.
+
+</option>
+
+<option id="contracts" outcome="chosen">
+
+Panic freedom plus functional contracts on the same subset.
+
+</option>
+
+<option id="real-crates" outcome="deferred">
+
+Structs, enums, `Box`, generics, trait objects. Needs a heap and pointer model that LHL lacks, so it would break the single trusted semantics.
+
+</option>
+
+<consequence kind="risk">
+
+A theorem is about the LHL image of the Rust function, not the Rust function itself: the translation is outside the kernel's view and needs its own evidence.
+
+</consequence>
+
+## Charon front end with an ELPI translator
+
+Rust functions reach λHoare through Charon's LLBC JSON and a set of ELPI clauses, one per LLBC form, that build the program in the target Rust semantics; conformance tests against `rustc` back the translation.
+
+- motivated_by:: [[decisions#Rust scope is real crates]] {weight: primary, note: "retargeted from LHL when the scope widened"}
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]] {weight: secondary, note: "as much as possible in ELPI"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
+
+Charon is pinned to one version and one nightly toolchain. Each translator clause names in a comment the LLBC constructor it handles, as the semantics mirror does for `BigStep`. A `cargo lh` driver runs the clauses through lean-elpi's Rust binding. Every verified function has a conformance test: the compiled Rust (and Miri) and our semantics' interpreter, on the same random inputs, must agree (a panic matches a fault, results match results).
+
+<option id="charon-elpi" outcome="chosen">
+
+Charon LLBC, translated by ELPI clauses.
+
+</option>
+
+<option id="stable-mir" outcome="rejected">
+
+A custom `rustc` driver over `stable_mir`: we would redo borrow-checked structuring and desugaring that Charon already does.
+
+</option>
+
+<option id="syn" outcome="rejected">
+
+Source parsing with `syn`: no types, no desugaring of `?`, ranges or overflow checks.
+
+</option>
+
+<option id="rust-translator" outcome="rejected">
+
+The translator written in Rust: works, but leaves ELPI out of the part of the pipeline where a clause-per-construct reading also documents the translation.
+
+</option>
+
+<consequence kind="risk">
+
+Charon needs a pinned nightly and its LLBC format changes between versions. Spike S5 tries it on three small functions before the design is fixed.
+
+</consequence>
+
+## Prusti-style contracts with a Lean escape hatch
+
+Rust contracts are `#[lh::requires(e)]` and `#[lh::ensures(e)]` attributes over Rust boolean expressions, with `old`, `result`, `forall` and `exists`, plus `#[lh::requires_lean("…")]` / `#[lh::ensures_lean("…")]` for raw Lean.
+
+- motivated_by:: [[decisions#Charon front end with an ELPI translator]] {weight: primary, note: "specs share the image's variable mapping"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
+
+A crate `lh-spec` makes the attributes compile with plain `rustc`. Attributes that expand to nothing are gone before Charon runs, so spike S5 chooses how specs reach the translator: a registered tool attribute that Charon keeps, an expansion into a marker item Charon extracts, or `cargo lh` reading the source with `syn`. The ELPI translator turns spec expressions into Lean assertions over the Rust image's state, with the same name mapping it uses for the code. Raw Lean is elaborated by Lean and never read by ELPI.
+
+<option id="prusti-attrs" outcome="chosen">
+
+Prusti-style attributes over Rust expressions, translated by ELPI clauses, plus a raw-Lean escape hatch.
+
+</option>
+
+<option id="sidecar-lean" outcome="rejected">
+
+Sidecar Lean specs over the image's state: the most expressive, but they leak the translator's naming and layout to whoever writes the spec.
+
+</option>
+
+<option id="foreign-spec" outcome="rejected">
+
+Creusot's Pearlite, Verus `spec` or Prusti's own crate: adopting their semantics (ghost code, prophecies) for a shallow-Prop target that does not need them.
+
+</option>
+
+<consequence kind="risk">
+
+Specs may never reach Charon's output. Spike S5 tests the three routes; the `syn` route always works but reads specs outside Charon's name resolution.
+
+</consequence>
+
+## Rust scope is real crates
+
+The Rust sub-module verifies real safe-Rust crates: structs, enums, `Box`, references, generics and traits, for panic freedom and Prusti-style functional contracts.
+
+- supersedes:: [[decisions#Rust scope is safe-subset panic freedom with contracts]] {reason: "user chose the wider scope"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
+
+LHL has no heap, pointers or data types, so the Rust image cannot be an LHL program. The Rust sub-module needs its own deep-embedded semantics, chosen in a separate decision. The LHL part of λHoare is unchanged.
+
+<consequence kind="bad">
+
+The Rust sub-module no longer inherits LHL's trusted base or its soundness theorems: its semantics and proof rules must be written, reviewed and proved sound here.
+
+</consequence>
+
+## Rust semantics as an LF signature on LLBC
+
+The trusted Rust semantics is an LF signature written in ELPI with HOAS binders, modelled on Aeneas's formal LLBC semantics, and exported by lean-elpi as scope-indexed Lean inductive families.
+
+- motivated_by:: [[decisions#Rust scope is real crates]] {weight: primary}
+- motivated_by:: [[decisions#Charon front end with an ELPI translator]] {weight: secondary, note: "LLBC in, LLBC semantics: the translator stays thin"}
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Gated by spike S6.
+
+LLBC is mostly first-order (no `let`, closures become structs, `match` arms do not bind, locals and loans are numbered), so HOAS binders serve symbolic values in proofs (R3) rather than the program syntax; the gain from LF is one signature with mode and totality checking whose derivations become certificates. lean-elpi's well-scoped export turns the signature into Lean inductive families with explicit contexts, and ELPI derivations become kernel-checked certificates through `lf_certify`. Spike S6 encodes a small fragment (`let`, `match` on an enum, `Box`, `&mut`), exports it and proves one small program safe in the kernel; if it fails, the fallback is a hand-written Lean deep embedding of the same LLBC semantics.
+
+<option id="lf-llbc" outcome="chosen">
+
+LF signature in ELPI, exported to Lean, content from Aeneas's LLBC semantics (Ho and Protzenko, ICFP 2022; symbolic semantics Ho, Fromherz and Protzenko, ICFP 2024).
+
+</option>
+
+<option id="lean-deep" outcome="deferred">
+
+A hand-written Lean deep embedding in Meta's style, mirrored rule by rule in ELPI. The fallback if S6 fails.
+
+</option>
+
+<option id="aeneas-shallow" outcome="rejected">
+
+Aeneas's shallow translation to pure Lean functions: puts the translator in the trusted base (the criticism of LHL §3) and needs Mathlib.
+
+</option>
+
+<option id="minirust" outcome="rejected">
+
+MiniRust as the content: more authoritative, but lower level than Charon's output, still moving, and further from the translator's input.
+
+</option>
+
+<consequence kind="risk">
+
+The lean-elpi LF layer is young: `#mode`, `#total` and `#worlds` exist since v0.4.6 but are little used at this scale, and proof rules and their soundness proofs sit over a generated encoding.
+
+</consequence>
+
+## Safe Rust with std as contract hypotheses
+
+The Rust sub-module covers safe Rust only. Standard-library functions and dependencies that use `unsafe` enter as assumed contracts: hypotheses in the theorem statement, never axioms.
+
+- motivated_by:: [[decisions#Rust scope is real crates]] {weight: primary}
+- motivated_by:: [[glossary#Assumed contract]]
+- motivated_by:: [[constraints#LHL is the only trusted semantics]] {weight: secondary, note: "same axiom audit: no new axioms"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
+
+A theorem about a crate function reads `(assumed contracts of Vec::push, …) → Safe …`, as LHL's CLIB benchmark states `ProcHolds` hypotheses for callees. Every report lists the assumed contracts it relied on. Safe Rust has no aliased mutation, so the memory model is a heap of owned values with LLBC-style loans.
+
+<option id="safe-only" outcome="chosen">
+
+Safe Rust, with `std` and `unsafe`-using dependencies as contract hypotheses.
+
+</option>
+
+<option id="with-unsafe" outcome="deferred">
+
+Safe Rust plus `unsafe` blocks: needs a UB memory model (Tree Borrows, provenance, alignment) in the LF signature, and Charon covers raw pointers only in part. Later research.
+
+</option>
+
+<consequence kind="risk">
+
+A wrong assumed contract makes a theorem vacuous or misleading. Assumed contracts are reviewed, kept in one library, and conformance-tested against the real `std` like the translator.
+
+</consequence>
+
+## Two tracks and two papers
+
+λHoare runs as two tracks over shared ELPI proof machinery: Track A on LHL, comparable with Meta, and Track B on Rust. Each track ends in its own paper. Track A goes first through its proof layer (M3).
+
+- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]] {weight: primary, note: "Rust is now a sub-project of its own size"}
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Replaces the milestone list of HANDOVER §6.
+
+Track A: M0 spikes (S1–S6), M1 execution layer, M2 refutations, M3 proof layer (WP and Hoare together), M4 VCGen and opsem, M5 the three benchmarks through Meta's grader, M6 concurrency (conc-opsem, conc-rg). Track B (`lambda-hoare-rust`): R1 LLBC LF signature with Miri conformance, R2 Charon translator and `cargo lh`, R3 Rust proof rules and soundness, R4 `std` assumed contracts and 2–3 crate case studies. After M3 the tracks run in parallel; M6 comes last. Paper P1 (λProlog for Hoare-style proof search on LHL) after M5; paper P2 (Rust semantics as an LF signature) after R4. Cert and Flight from Meta's blog stay out of scope.
+
+<option id="one-paper" outcome="rejected">
+
+One combined paper: its two contributions (proof search measured against Meta, a Rust semantics as an LF signature) need different evaluations and audiences.
+
+</option>
+
+## P1 evaluates both without and with an LLM
+
+Paper P1 reports a deterministic result with no LLM, and a same-model agent comparison on Meta's own harness.
+
+- motivated_by:: [[decisions#Two tracks and two papers]] {weight: primary}
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
+- motivated_by:: [[glossary#Intermediate assertion]] {note: "the measure only λHoare can give"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Budget settled by [[decisions#LLM runs inside a Pro subscription]].
+
+Without an LLM: certificates taken from Meta's reference proofs or written by hand; per method, the share of tasks solved, the certificate size against Meta's full proof, and the kernel heartbeats. With an LLM: a new arm `lh`, where the agent writes only a certificate and gets ELPI's failure reports; Meta's methods are rerun with the same Claude model through the same harness (see [[decisions#LLM runs inside a Pro subscription]], which replaced `lhlrun`), one sample per task as in the paper; measures are Meta's own (solved within k checker calls, tokens, seconds). Textbook-83 first, SVD-100 if the budget allows. An extra measure: how often higher-order unification infers the Hoare method's intermediate assertions unaided.
+
+<option id="deterministic-only" outcome="rejected">
+
+Only the no-LLM result: reproducible, but does not show that an LLM finds the certificate more easily.
+
+</option>
+
+<option id="llm-only" outcome="rejected">
+
+Only the agent comparison: model-dependent and costly, with no result that holds whatever the model.
+
+</option>
+
+## LLM runs inside a Pro subscription
+
+There is no API budget: P1's LLM runs use Claude Code in headless mode under the owner's Claude Pro subscription, throttled to stay inside its usage limits.
+
+- motivated_by:: [[constraints#No paid API budget]] {weight: primary}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
+
+An adapter runs `claude -p` with tools limited to reading and writing the task folder and one `check` command, which calls Meta's grader and enforces the 25-check budget. Token use is read from `--output-format json`. A queue runs a few tasks a day. Every method, Meta's and `lh`, goes through the same adapter, and the paper states that it replaces `lhlrun`. Scope: the 61 positive Textbook tasks (84 tasks at the pinned commit, 61 `ok` and 23 `not_ok`; the paper reports 83 and 60), four methods (`lh`, WP, Hoare, VCGen), one sample per task, a Sonnet model in the agent. The 23 negative tasks and opsem cite Meta's results; SVD-100 is optional.
+
+<option id="lhlrun-api" outcome="rejected">
+
+Meta's `lhlrun` on the paid API: the strongest comparison, but needs an API budget (about $700–1,400 for two families) that does not exist.
+
+</option>
+
+<option id="api-credits" outcome="rejected">
+
+Monthly API credits from a Max, Ultra or Team plan: not available on Pro.
+
+</option>
+
+<consequence kind="bad">
+
+The harness differs from Meta's, so absolute numbers are not directly comparable with the paper's; only the comparison between methods run through the same adapter is.
+
+</consequence>
+
+## One repository at Volland/lambda-hoare
+
+Both tracks live in one repository, `Volland/lambda-hoare`: Track A as the root Lake package, Track B under `rust/` as its own Lake package plus a Cargo workspace. The site is a section of volland.github.io.
+
+- motivated_by:: [[decisions#Two tracks and two papers]] {weight: primary, note: "shared proof layer and trust rules written once"}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Answers HANDOVER §9 open question 1.
+
+Layout: `LambdaHoare/` (package `lambda-hoare`), `rust/LambdaHoareRust/` (package `lambda-hoare-rust`, requiring the root), `rust/crates/{cargo-lh, lh-spec}`, `paper/{p1, p2}/`, one `tg.md/` and one `openspec/`. CI runs the tracks as separate jobs so Charon's nightly never blocks Track A. Track B may move to its own repository once its interface to the proof layer settles.
+
+<option id="two-repos" outcome="deferred">
+
+Separate `lambda-hoare` and `lambda-hoare-rust` repositories: cleaner releases, but the shared proof layer would need cross-repo version pinning while it still changes fast.
+
+</option>
+
+<option id="own-domain" outcome="rejected">
+
+A domain of its own, or lean4knowledge.com, for the site: worth it only once both papers are out.
+
+</option>
+
+## Certificates are LHL Annots in Lean files
+
+A certificate is a value of LHL's own `LHL.Vcgen.Annots` type (per procedure: contract, loop invariants and conditional cuts in pre-order), written in a `.lean` file and read by ELPI through reflection.
+
+- motivated_by:: [[decisions#P1 evaluates both without and with an LLM]] {weight: primary, note: "the lh agent writes the same object as Meta's VCGen agent"}
+- motivated_by:: [[constraints#Results stay comparable with Meta's]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Replaces the `.lhc.elpi` draft of HANDOVER §5.4 and answers HANDOVER §9 open question 3: the format is LHL's, so it is stable.
+
+For search, λHoare adds one extension type of its own: candidate lists per procedure (`List (PName × List ProcAnn)`), tried in order by backtracking. For the Hoare method, the two-state `Inv` is used with the entry state fixed; ELPI infers all intermediate assertions. Track B defines an analogous certificate type over the LLBC semantics, with the same shape.
+
+<option id="lhc-elpi" outcome="rejected">
+
+ELPI fact files with `{{ }}` Lean quotations (HANDOVER draft): a format of our own to version and number, and harder for an LLM to write than Lean.
+
+</option>
+
+<option id="annots" outcome="chosen">
+
+LHL's `Annots` in Lean, plus a λHoare candidate-list extension.
+
+</option>
+
+## Refutation search with harvested constants
+
+`lh_refute` enumerates initial values and havoc choices from a small range plus constants taken from the program and spec and BitVec width boundaries, smallest first, with fuel raised step by step.
+
+- motivated_by:: [[glossary#Refutation]] {weight: primary}
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Answers HANDOVER §9 open question 2.
+
+Default domain: integers `-3..3`; every integer constant in the program or spec, and that constant ±1; for BitVec operations of width w: `0`, `±1`, `2^(w-1)-1`, `-2^(w-1)`, `2^w-1`; array lengths `0..4`. Candidates are ordered by total absolute value, so the first counterexample is a minimal one. Fuel is `LHL.Interp.run`'s `n`, which bounds the height of the derivation rather than a step count; it deepens up to a configurable bound, under a 10-second wall-clock limit per goal; both are configurable per call. `pre` is evaluated in ELPI when it reflects into decidable connectives over evaluated expressions, else Lean `decide`s it; if neither works, `lh_refute` stops and says the precondition is not decidable. A failed search reports the domain and fuel searched and never claims the program is correct.
+
+<option id="small-domain" outcome="rejected">
+
+Only `-3..3` and lengths `0..3` (HANDOVER draft): finds Textbook bugs, misses SVD bugs that need a program constant or an overflow boundary.
+
+</option>

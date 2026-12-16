@@ -1,0 +1,75 @@
+## Purpose
+
+Proving Rust functions correct: a WP judgment over the exported LLBC semantics, proved sound in Lean, whose proof terms ELPI builds from a certificate of loop invariants and contracts, giving kernel-checked `LambdaHoare.Rust.FnHolds` theorems with assumed contracts as hypotheses.
+
+## ADDED Requirements
+
+### Requirement: WP rules over LLBC
+`rust/LambdaHoareRust/Proof/Wp.lean` SHALL define `LambdaHoare.Rust.Proof.Wp` and `WpBlock` with one constructor per LLBC statement form of R1's signature. `WpBlock.cons` SHALL take the intermediate assertion `M` as `LHL.WP.WpD.seq` does, `Wp.loop` an invariant, `Wp.call` the callee's contract from `Γ`, and `Wp.opaque` the assumed contract of the trace head. Premises SHALL use the evaluators of `Proof/Eval.lean`.
+
+#### Scenario: One rule per statement form
+- **WHEN** `scripts/check-rs-mirror.py --proof` compares `Wp`/`WpBlock` constructors with R1's `exec` and `exec_block` constants
+- **THEN** every statement form has a `Wp` rule (`assign`, `assert_ok`, `switch_hit`, `switch_fallback`, `loop`, `break`, `continue`, `call`, `opaque`, `ret`, `drop`, `storage`, `nop`), or a listed reason why it has none (`panic`, `undefined`: no rule, since they fault)
+
+### Requirement: Soundness against the export
+The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → Wp F Γ s Q st → LambdaHoare.Rust.Safe F s st Q`, its block form, and `fnProvable_holds : FnProvable ext prog f spec → LambdaHoare.Rust.FnHolds ext prog f spec`, by induction on `Llbc.Exec`, with no `sorry` and only the standard axioms.
+
+#### Scenario: Soundness is axiom-clean
+- **WHEN** `rust/tests/Axioms.lean` runs `#print axioms LambdaHoare.Rust.Proof.fnProvable_holds` under `#guard_msgs`
+- **THEN** the output lists at most `propext`, `Classical.choice` and `Quot.sound`
+
+### Requirement: Evaluators agree with the relations
+`Proof/Eval.lean` SHALL define `readPlace?`, `writePlace?`, `endLoan?`, `evalOperand?` and `evalRvalue?` by structural recursion, and prove for each an iff lemma with its `Llbc` relation (for example `evalRvalue?_iff`). It SHALL use no well-founded recursion, `implemented_by` or `native_decide`.
+
+#### Scenario: Evaluation fact closes by rfl
+- **WHEN** `rust/tests/Proof/Eval.lean` checks `evalRvalue? F (rv_binop (bo_add om_panic) (op_const (v_int .u32 41)) (op_const (v_int .u32 1))) st = some (.ok (.r_val (v_int .u32 42)))` by `rfl`
+- **THEN** it elaborates, and `evalRvalue?_iff` turns it into an `Llbc.EvalRvalue` derivation
+
+#### Scenario: Evaluator lemmas are axiom-clean
+- **WHEN** `#print axioms LambdaHoare.Rust.Proof.evalRvalue?_iff` runs under `#guard_msgs`
+- **THEN** it lists at most `propext`, `Classical.choice` and `Quot.sound`
+
+### Requirement: Rust certificates
+`rust/LambdaHoareRust/Cert.lean` SHALL define `RsInv := Llbc.St → Llbc.St → Prop`, `FnAnn` (`spec`, `invs`, `cuts`), `RsAnnots := List (Nat × FnAnn)` and `RsCandidates`, mirroring `LHL.Vcgen.ProcAnn` and `Annots`. Loops and switches SHALL be numbered in pre-order per function. Certificates SHALL be Lean files under `rust/certs/` and SHALL contain no intermediate assertion.
+
+#### Scenario: Certificate of sum_slice has one invariant
+- **WHEN** `rust/certs/sum_slice.lean` is read for `fn sum_slice(xs: &[u32]) -> u32` (a `while i < xs.len()` loop accumulating `s += xs[i]`), with `#[lh::requires(forall(|j: usize| j < xs.len() ==> xs[j] < 1000))]` and `#[lh::requires(xs.len() < 1000)]`
+- **THEN** it holds `sum_slice.spec` and exactly one `RsInv`, stating `i ≤ len`, `s = Σ_{j<i} xs[j]` and `s < 1000 * i`
+
+### Requirement: Proof terms built in ELPI
+`rust/elpi/lh_rs_proof.elpi` SHALL have one clause per `Wp`/`WpBlock` constructor, headed `% Wp.<rule> — Proof/Wp.lean:L<n>`, emitting that constructor via `{{ }}` and checking it with `lean.infer`. Each `WpBlock.cons` assertion `M` SHALL be found by higher-order pattern unification at an eigenstate, symbolic values SHALL be `pi` eigenvariables, and only residual goals SHALL go to Lean tactics.
+
+#### Scenario: No intermediate assertion in any certificate
+- **WHEN** `get`, `get_or_zero`, `incr`, `mid`, `sum_slice` and `max_index` are proved
+- **THEN** their certificates hold only `spec`, loop invariants and cuts, and the report counts every `M` inferred by unification
+
+#### Scenario: Clause coverage
+- **WHEN** a `Wp` constructor has no clause in `lh_rs_proof.elpi`
+- **THEN** the proof mirror check fails, naming the constructor
+
+### Requirement: lh_rs_wp tactic
+`lh_rs_wp cert := c` SHALL prove goals of the form `LambdaHoare.Rust.FnHolds ext prog f spec`, where `ext` is the table of assumed contracts. On failure it SHALL report the `Wp` rule, the open goal, the certificate entry involved and a doc anchor under `rust/docs/proof.md`. It SHALL never leave `sorry` or claim the function is incorrect.
+
+#### Scenario: incr is proved
+- **WHEN** `theorem incr_holds : LambdaHoare.Rust.FnHolds incr.image incr.id incr.spec := by lh_rs_wp cert := incr.cert` is checked, with `#[lh::requires(*x < 100)]` and `#[lh::ensures(*x == old(*x) + 1)]`
+- **THEN** the theorem is accepted
+- **AND** `#print axioms incr_holds` lists at most `propext`, `Classical.choice` and `Quot.sound`
+
+#### Scenario: Overflow is not provable away
+- **WHEN** the same proof is tried with `incr`'s precondition removed
+- **THEN** `lh_rs_wp` fails with rule `Wp.assert_ok` (check kind `Overflow`), the open goal `a + 1 < 2 ^ 32`, certificate entry `incr.cert.spec.pre`, and anchor `rust/docs/proof.md#assert`
+
+#### Scenario: Six example functions are proved
+- **WHEN** `rust/tests/Proof/Examples.lean` is built
+- **THEN** `get_holds`, `get_or_zero_holds`, `incr_holds`, `mid_holds`, `sum_slice_holds` and `max_index_holds` are accepted, each axiom-clean in `rust/tests/Axioms.lean`
+
+### Requirement: Certificate search
+When a certificate has candidate lists (`RsCandidates`), `lh_rs_wp` SHALL try the candidates in order by backtracking, within a depth and time budget that can be set per call. When none succeeds, it SHALL report each candidate tried with the rule and goal at which it failed, and the budget used. It SHALL NOT claim the function is incorrect.
+
+#### Scenario: Second candidate invariant succeeds
+- **WHEN** `max_index` is proved with candidates `[inv_weak, inv_ok]`, where `inv_weak` omits `best < xs.len()`
+- **THEN** the proof succeeds with `inv_ok`, and the report lists `inv_weak` as failing at `Wp.assign` (bounds check of `xs[best]`)
+
+#### Scenario: No candidate works
+- **WHEN** `sum_slice` is tried with the single candidate `i ≤ len` (no bound on `s`)
+- **THEN** `lh_rs_wp` fails with `no candidate certificate succeeded (1 tried; depth budget 64, time 10 s): sum_slice.cert.invs[0] fails at Wp.assert_ok (Overflow): ⊢ s + xs[i] < 2 ^ 32; this is not a claim that sum_slice is incorrect`

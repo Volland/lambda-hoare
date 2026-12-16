@@ -1,0 +1,15 @@
+# Local agent settings (per user)
+.claude/settings.local.json
+
+# Lean / Lake build output
+.lake/
+build/
+
+# Rust build output
+target/
+
+# OS noise
+.DS_Store
+
+# Local agent-plugin session state
+.omc/

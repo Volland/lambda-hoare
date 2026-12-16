@@ -1,0 +1,59 @@
+## Purpose
+
+The `lh_opsem` tactic: proofs of `LHL.Holds S P` (`LHL/Core.lean:609`) from the trusted big-step semantics alone, through a small library of derived rules over `LHL.Safe` (`LHL/Core.lean:587`) proved by inversion of `LHL.BigStep` (`LHL/Core.lean:430`), with no `WpD`, no `HoareP` and nothing outside the opsem arm's scope.
+
+## ADDED Requirements
+
+### Requirement: lh_opsem proves LHL.Holds
+`theorem x_ok : LHL.Holds S P := by lh_opsem cert:=x.cert` SHALL close the goal with a term built in ELPI from the rules of `LambdaHoare.Opsem.Rules`, using the same certificate as `lh_wp`, `lh_hoare` and `lh_vcgen`. Statements SHALL mention only `LHL.*` and the program and spec under test.
+
+#### Scenario: The four programs in opsem
+- **WHEN** `lh_opsem` proves `LHL.Holds` for `arrayMax`/`arrayMaxSpec`, `factProg`/`factMainSpec`, `clampProg`/`clampMainSpec` and `searchProg`/`searchSpec`
+- **THEN** all four elaborate with no error and no `sorry`
+
+#### Scenario: Opsem theorems are axiom-clean
+- **WHEN** `#print axioms` runs on the four `_opsem_ok` theorems
+- **THEN** each lists only `propext`, `Classical.choice` and `Quot.sound`, or none of them
+
+### Requirement: Safe rules by BigStep inversion
+`LambdaHoare/Opsem/Rules.lean` SHALL state one derived rule over `LHL.Safe` per `Cmd` constructor (`safe_skip`, `safe_lassign`, …, `safe_seq`, `safe_ite_cases`, `safe_while`, `safe_call`, `safe_lcall`), each proved by `cases` on `LHL.BigStep` and headed by a comment listing the `BigStep` constructors it inverts with their `Core.lean` lines. Together the headers SHALL cover the 39 constructors exactly once, checked by `python3 scripts/check-mirror.py --opsem`.
+
+#### Scenario: Opsem coverage passes
+- **WHEN** `python3 scripts/check-mirror.py --opsem` runs
+- **THEN** it reports `BigStep 39/39 inverted` and exits 0
+
+#### Scenario: BigStep wins on disagreement
+- **WHEN** a rule's statement disagrees with `BigStep` (for example `safe_store` omits the bound `i.toNat < (σ.glob.arrs ga).length` that `BigStep.store_oob` makes a fault)
+- **THEN** its proof fails in the kernel, the rule is fixed to match `LHL/Core.lean`, never the reverse, and a regression test is added to `tests/Opsem.lean`
+
+### Requirement: Opsem proofs stay inside the opsem scope
+Every constant that an `lh_opsem` theorem or `LambdaHoare.Opsem.Rules` reaches SHALL lie in the import closure of `LHL.Opsem.Scope` (`LHL.Core`, `LHL.Notation`, `LHL.Interp.Sound`, `LHL.Lib.Data`) or be a `LambdaHoare.Opsem.*` constant; in particular no `LHL.WP.*`, `LHL.Hoare.*`, `LHL.Vcgen.*`, `LHL.Lib.Eval.*` or `LHL.Interp.Complete.*` constant. `arms/opsem.json` lists no forbidden constant, so the scope is the check.
+
+#### Scenario: Opsem arm check
+- **WHEN** `#lh_arm_check opsem arrayMax_opsem_ok` runs
+- **THEN** it prints `ok opsem arrayMax_opsem_ok`
+
+#### Scenario: Rule library imports only the scope
+- **WHEN** `LambdaHoare/Opsem/Rules.lean` is checked with `lake env lean`
+- **THEN** its only import is `LHL.Opsem.Scope`, enforced by a `#guard_msgs` test on its import list
+
+### Requirement: Opsem sequence and loop rules
+`safe_seq (M)` SHALL take `WpD.seq`'s shape over `Safe`, with `M` solved by unification as in M3 (clause shared with `lh_wp`). `safe_while (I)` SHALL derive `Safe F (.whileDo b c) σ Q` from the framed certificate invariant `I`, its guard definedness, the body restoring `I`, and the exit, proved by induction on the `BigStep` derivation.
+
+#### Scenario: arrayMax loop in opsem
+- **WHEN** `lh_opsem` derives `arrayMax`'s `WHILE` with `maxInv`
+- **THEN** the term applies `LambdaHoare.Opsem.safe_while` once and contains no `LHL.WP.WpD` constant
+
+### Requirement: Recursive calls by contract in opsem
+`safe_call` and `safe_lcall` SHALL use a certificate contract for the callee, and `LambdaHoare.Opsem.procHolds_of_bodies` SHALL derive `LHL.ProcHolds` for every certificate contract at once from the bodies' `Safe` proofs, each allowed to assume the contracts for nested calls, by induction on call depth over `BigStep`, with no new trusted relation.
+
+#### Scenario: factProg in opsem
+- **WHEN** `lh_opsem cert:=factProg.cert` proves `LHL.Holds factMainSpec factProg`
+- **THEN** `fact`'s recursive call is justified by `factSpec` through `procHolds_of_bodies`, and the theorem passes `#lh_arm_check opsem`
+
+### Requirement: Opsem rule library is small enough to inline
+`LambdaHoare/Opsem/Rules.lean` SHALL stay one self-contained file of at most 600 lines, with every rule's proof free of `LambdaHoare` constants other than earlier rules, so M5 can inline it into an opsem task submission between `-- !task @start` and `-- !task @end`. Its size SHALL be recorded in `bench/results/M4.json`.
+
+#### Scenario: Rule library size recorded
+- **WHEN** `python3 -I bench/run_m4.py` runs
+- **THEN** `bench/results/M4.json` records `opsem_rules_lines` at most 600 and the rules each opsem theorem uses

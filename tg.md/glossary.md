@@ -1,0 +1,58 @@
+---
+type: Concept
+---
+# Glossary
+
+Domain terms with one exact meaning in λHoare. Docs, code, specs and the paper use these words only in this sense.
+
+## LHL
+
+Leanified Hoare Logic: Meta's small imperative language, big-step semantics and four proof methods in Lean 4 (arXiv 2612.19763). Its `Core.lean` is λHoare's semantics of record.
+
+## λHoare
+
+This project: LHL's semantics and proof methods restated as λProlog clauses running in Lean through lean-elpi, where every result is checked by the Lean kernel.
+
+## Method
+
+One of LHL's ways of proving a program correct: opsem, Hoare, WP or VCGen (and conc-opsem, conc-rg for concurrency). LHL's benchmark files call a method an *arm*.
+
+Each method has its own judgment (`Holds`, `HoareP`, `WpD`, VCGen conditions) and its own `ProgramProvable`, proved equivalent to `Holds`.
+
+## Execution layer
+
+The part of λHoare that runs programs: a first-order mirror of `evalExpr` and `BigStep` used to interpret programs and search for counterexamples.
+
+## Proof layer
+
+The part of λHoare that proves programs: higher-order ELPI clauses, one per rule of a method's judgment, that build that judgment's proof term.
+
+## Intermediate assertion
+
+An assertion that a rule needs but the program does not give: `M` in `WpD.seq`, `R` in `HoareP.seq`, the precondition of a sub-command. λHoare infers it by unification.
+
+It is distinct from a [[glossary#Certificate]] entry, which a person or an LLM must supply because no unification can find it.
+
+## Certificate
+
+The creative part of a proof, given as data: loop invariants and procedure contracts, optionally cuts, as a value of LHL's `Annots` type. It is untrusted and may hold several candidates for ELPI to try.
+
+## Panic freedom
+
+A Rust function never panics: no overflow, out-of-bounds index, division by zero or failed `unwrap`. It corresponds to LHL's absence of faults, the "safe" half of `Holds`.
+
+## Rust image
+
+The term, in λHoare's Rust semantics, that the translator produces from a Rust function. Every Rust theorem is stated about the image; how faithful the image is gets settled outside the kernel, by conformance tests.
+
+## Assumed contract
+
+A contract for a function λHoare does not verify, such as `Vec::push` or a dependency using `unsafe`, that a theorem takes as a hypothesis. It is never an `axiom`.
+
+Not to be confused with a [[glossary#Certificate]] contract, which the proof layer checks against the function's body.
+
+## Refutation
+
+A kernel-checked proof of `¬ LHL.Holds spec prog`, built from one run of the program that faults or breaks the postcondition, through LHL's `not_holds_of_runRefutes`.
+
+A failed search for a refutation is not evidence of correctness: "not refuted" never means "correct".
