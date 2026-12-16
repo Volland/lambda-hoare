@@ -1,0 +1,219 @@
+% λHoare: evaluation, mirroring LHL.evalExpr, LHL.evalBExpr and LHL.evalArgs (Core.lean) and
+% the operator semantics they call (IntBinOp.apply … BvCmpOp.apply). Left to right, the first
+% fault wins, `and`/`or` short-circuit. Results are `r.ok V` or `r.err K`.
+% lean-elpi's `div`/`mod` truncate (Int.tdiv/tmod) and it has no bitwise builtins, so Euclidean
+% division and the BitVec operators are computed here
+% ([[decisions#Euclidean division and bitwise operators computed in ELPI clauses]]).
+
+% -- states -----------------------------------------------------------------------------------
+pred lh.st.loc i:lh.state, i:string, o:int.
+lh.st.loc (st _ _ L) X V :- std.lookup! L X V, !.
+lh.st.loc _ _ 0.
+pred lh.st.glob i:lh.state, i:string, o:int.
+lh.st.glob (st G _ _) X V :- std.lookup! G X V, !.
+lh.st.glob _ _ 0.
+pred lh.st.arr i:lh.state, i:string, o:list int.
+lh.st.arr (st _ A _) X V :- std.lookup! A X V, !.
+lh.st.arr _ _ [].
+pred lh.map.set i:list (pair string A), i:string, i:A, o:list (pair string A).
+lh.map.set [] K V [pr K V].
+lh.map.set [pr K _|M] K V [pr K V|M] :- !.
+lh.map.set [P|M] K V [P|M1] :- lh.map.set M K V M1.
+pred lh.st.setloc i:lh.state, i:string, i:int, o:lh.state.
+lh.st.setloc (st G A L) X V (st G A L1) :- lh.map.set L X V L1.
+pred lh.st.setglob i:lh.state, i:string, i:int, o:lh.state.
+lh.st.setglob (st G A L) X V (st G1 A L) :- lh.map.set G X V G1.
+pred lh.st.setarr i:lh.state, i:string, i:list int, o:lh.state.
+lh.st.setarr (st G A L) X V (st G A1 L) :- lh.map.set A X V A1.
+
+pred lh.list.set i:list int, i:int, i:int, o:list int.
+lh.list.set [_|T] 0 V [V|T] :- !.
+lh.list.set [H|T] N V [H|T1] :- N1 is N - 1, lh.list.set T N1 V T1.
+
+% -- integers ---------------------------------------------------------------------------------
+% Euclidean division (Lean's Int `/` and `%`): the remainder is never negative.
+pred lh.ediv i:int, i:int, o:int, o:int.
+lh.ediv A B Q R :- R0 is A mod B, lh.ediv.fix R0 B R, Q is (A - R) div B.
+pred lh.ediv.fix i:int, i:int, o:int.
+lh.ediv.fix R0 B R :- R0 < 0, !, R is R0 + abs B.
+lh.ediv.fix R _ R.
+
+pred lh.pow2 i:int, o:int.
+lh.pow2 0 1 :- !.
+lh.pow2 N P :- N1 is N - 1, lh.pow2 N1 P1, P is 2 * P1.
+
+% BV.ofVal then BV.val: the unsigned reading at width W, in [0, 2^W).
+pred lh.bv.u i:int, i:int, o:int.
+lh.bv.u W A U :- lh.pow2 W M, lh.ediv A M _ U.
+% BitVec.toInt: the signed reading (2 * x < 2^W ? x : x - 2^W).
+pred lh.bv.s i:int, i:int, o:int.
+lh.bv.s W A S :- lh.bv.u W A U, lh.pow2 W M, (2 * U < M, !, S = U ; S is U - M).
+
+% Bitwise operators on unsigned readings, bit by bit (low bit first).
+pred lh.bits i:int, i:(int -> int -> int -> prop), i:int, i:int, o:int.
+lh.bits 0 _ _ _ 0 :- !.
+lh.bits W F X Y Z :-
+  BX is X mod 2, BY is Y mod 2, F BX BY BZ,
+  X1 is X div 2, Y1 is Y div 2, W1 is W - 1, lh.bits W1 F X1 Y1 Z1, Z is BZ + 2 * Z1.
+pred lh.bit.and i:int, i:int, o:int.
+lh.bit.and X Y Z :- Z is X * Y.
+pred lh.bit.or i:int, i:int, o:int.
+lh.bit.or X Y Z :- Z is X + Y - X * Y.
+pred lh.bit.xor i:int, i:int, o:int.
+lh.bit.xor X Y Z :- Z is (X + Y) mod 2.
+
+% -- operators --------------------------------------------------------------------------------
+pred lh.ibop.apply i:lh.ibop, i:int, i:int, o:lh.res int.
+% IntBinOp.apply.add — Core.lean:L122
+lh.ibop.apply ib.add A B (r.ok V) :- V is A + B.
+% IntBinOp.apply.sub — Core.lean:L123
+lh.ibop.apply ib.sub A B (r.ok V) :- V is A - B.
+% IntBinOp.apply.mul — Core.lean:L124
+lh.ibop.apply ib.mul A B (r.ok V) :- V is A * B.
+% IntBinOp.apply.div — Core.lean:L125
+lh.ibop.apply ib.div _ 0 (r.err f.divisionByZero) :- !.
+lh.ibop.apply ib.div A B (r.ok Q) :- lh.ediv A B Q _.
+% IntBinOp.apply.mod — Core.lean:L126
+lh.ibop.apply ib.mod _ 0 (r.err f.moduloByZero) :- !.
+lh.ibop.apply ib.mod A B (r.ok R) :- lh.ediv A B _ R.
+
+pred lh.iuop.apply i:lh.iuop, i:int, o:int.
+% IntUnOp.apply.neg — Core.lean:L129
+lh.iuop.apply iu.neg A V :- V is 0 - A.
+
+pred lh.icop.apply i:lh.icop, i:int, i:int, o:bool.
+lh.icop.apply ic.eq A B T :- (A = B, !, T = tt ; T = ff).
+lh.icop.apply ic.ne A B T :- (A = B, !, T = ff ; T = tt).
+lh.icop.apply ic.lt A B T :- (A < B, !, T = tt ; T = ff).
+lh.icop.apply ic.le A B T :- (A =< B, !, T = tt ; T = ff).
+lh.icop.apply ic.gt A B T :- (A > B, !, T = tt ; T = ff).
+lh.icop.apply ic.ge A B T :- (A >= B, !, T = tt ; T = ff).
+
+pred lh.buop.apply i:int, i:lh.buop, i:int, o:int.
+lh.buop.apply W bu.neg A V :- lh.bv.u W (0 - A) V.
+lh.buop.apply W bu.not A V :- lh.bv.u W A U, lh.pow2 W M, V is M - 1 - U.
+
+pred lh.bbop.apply i:int, i:lh.bbop, i:int, i:int, o:lh.res int.
+lh.bbop.apply W Op A B R :- lh.bv.u W A X, lh.bv.u W B Y, lh.bbop.apply.u W Op X Y R.
+pred lh.bbop.apply.u i:int, i:lh.bbop, i:int, i:int, o:lh.res int.
+lh.bbop.apply.u W bb.add X Y (r.ok V) :- lh.bv.u W (X + Y) V.
+lh.bbop.apply.u W bb.sub X Y (r.ok V) :- lh.bv.u W (X - Y) V.
+lh.bbop.apply.u W bb.mul X Y (r.ok V) :- lh.bv.u W (X * Y) V.
+lh.bbop.apply.u _ bb.udiv _ 0 (r.err f.divisionByZero) :- !.
+lh.bbop.apply.u _ bb.udiv X Y (r.ok V) :- V is X div Y.
+lh.bbop.apply.u _ bb.urem _ 0 (r.err f.moduloByZero) :- !.
+lh.bbop.apply.u _ bb.urem X Y (r.ok V) :- V is X mod Y.
+% BitVec.sdiv / srem: truncating division of the signed readings, wrapped (so -2^(W-1) / -1 wraps).
+lh.bbop.apply.u _ bb.sdiv _ 0 (r.err f.divisionByZero) :- !.
+lh.bbop.apply.u W bb.sdiv X Y (r.ok V) :- lh.bv.s W X SX, lh.bv.s W Y SY, Q is SX div SY, lh.bv.u W Q V.
+lh.bbop.apply.u _ bb.srem _ 0 (r.err f.moduloByZero) :- !.
+lh.bbop.apply.u W bb.srem X Y (r.ok V) :- lh.bv.s W X SX, lh.bv.s W Y SY, Q is SX mod SY, lh.bv.u W Q V.
+lh.bbop.apply.u W bb.and X Y (r.ok V) :- lh.bits W lh.bit.and X Y V.
+lh.bbop.apply.u W bb.or X Y (r.ok V) :- lh.bits W lh.bit.or X Y V.
+lh.bbop.apply.u W bb.xor X Y (r.ok V) :- lh.bits W lh.bit.xor X Y V.
+% Shifts by the unsigned reading of the right operand; amounts >= W give 0 or the sign fill.
+lh.bbop.apply.u W bb.shl _ S (r.ok 0) :- S >= W, !.
+lh.bbop.apply.u W bb.shl X S (r.ok V) :- lh.pow2 S P, lh.bv.u W (X * P) V.
+lh.bbop.apply.u W bb.lshr _ S (r.ok 0) :- S >= W, !.
+lh.bbop.apply.u _ bb.lshr X S (r.ok V) :- lh.pow2 S P, V is X div P.
+lh.bbop.apply.u W bb.ashr X S (r.ok V) :- S >= W, !, lh.bv.s W X SX, (SX < 0, !, lh.pow2 W M, V is M - 1 ; V = 0).
+lh.bbop.apply.u W bb.ashr X S (r.ok V) :- lh.bv.s W X SX, lh.pow2 S P, lh.ediv SX P Q _, lh.bv.u W Q V.
+
+pred lh.bcop.apply i:int, i:lh.bcop, i:int, i:int, o:bool.
+lh.bcop.apply W Op A B T :- lh.bv.u W A X, lh.bv.u W B Y, lh.bv.s W A SX, lh.bv.s W B SY, lh.bcop.cmp Op X Y SX SY T.
+pred lh.bcop.cmp i:lh.bcop, i:int, i:int, i:int, i:int, o:bool.
+lh.bcop.cmp bc.eq X Y _ _ T :- lh.icop.apply ic.eq X Y T.
+lh.bcop.cmp bc.ne X Y _ _ T :- lh.icop.apply ic.ne X Y T.
+lh.bcop.cmp bc.ult X Y _ _ T :- lh.icop.apply ic.lt X Y T.
+lh.bcop.cmp bc.ule X Y _ _ T :- lh.icop.apply ic.le X Y T.
+lh.bcop.cmp bc.ugt X Y _ _ T :- lh.icop.apply ic.gt X Y T.
+lh.bcop.cmp bc.uge X Y _ _ T :- lh.icop.apply ic.ge X Y T.
+lh.bcop.cmp bc.slt _ _ X Y T :- lh.icop.apply ic.lt X Y T.
+lh.bcop.cmp bc.sle _ _ X Y T :- lh.icop.apply ic.le X Y T.
+lh.bcop.cmp bc.sgt _ _ X Y T :- lh.icop.apply ic.gt X Y T.
+lh.bcop.cmp bc.sge _ _ X Y T :- lh.icop.apply ic.ge X Y T.
+
+% -- evalExpr ---------------------------------------------------------------------------------
+/* @tg: implements:: [[openspec:lh-exec#Expression evaluation mirrors evalExpr]] */
+pred lh.eval i:lh.expr, i:lh.state, o:lh.res int.
+% evalExpr.lit — Core.lean:L321
+lh.eval (e.lit N) _ (r.ok N).
+% evalExpr.lvar — Core.lean:L322
+lh.eval (e.lvar X) S (r.ok V) :- lh.st.loc S X V.
+% evalExpr.gvar — Core.lean:L323
+lh.eval (e.gvar X) S (r.ok V) :- lh.st.glob S X V.
+% evalExpr.aread — Core.lean:L324
+lh.eval (e.aread A I) S R :- lh.eval I S RI, lh.eval.aread RI A S R.
+pred lh.eval.aread i:lh.res int, i:string, i:lh.state, o:lh.res int.
+lh.eval.aread (r.err K) _ _ (r.err K).
+lh.eval.aread (r.ok I) A S R :- I >= 0, lh.st.arr S A L, std.nth I L V, !, R = r.ok V.
+lh.eval.aread (r.ok _) _ _ (r.err f.readOutOfBounds).
+% evalExpr.intBinop — Core.lean:L333
+lh.eval (e.ibin Op E1 E2) S R :- lh.eval2 E1 E2 S (a\ b\ r\ lh.ibop.apply Op a b r) R.
+% evalExpr.intUnop — Core.lean:L340
+lh.eval (e.iun Op E) S R :- lh.eval1 E S (a\ r\ sigma V\ lh.iuop.apply Op a V, r = r.ok V) R.
+% evalExpr.bvLit — Core.lean:L344
+lh.eval (e.bvlit W N) _ (r.ok V) :- lh.bv.u W N V.
+% evalExpr.bvCast — Core.lean:L345
+lh.eval (e.bvcast W E) S R :- lh.eval1 E S (a\ r\ sigma V\ lh.bv.u W a V, r = r.ok V) R.
+% evalExpr.bvSCast — Core.lean:L349
+lh.eval (e.bvscast W E) S R :- lh.eval1 E S (a\ r\ sigma V\ lh.bv.s W a V, r = r.ok V) R.
+% evalExpr.bvUnop — Core.lean:L353
+lh.eval (e.bvun W Op E) S R :- lh.eval1 E S (a\ r\ sigma V\ lh.buop.apply W Op a V, r = r.ok V) R.
+% evalExpr.bvBinop — Core.lean:L357
+lh.eval (e.bvbin W Op E1 E2) S R :- lh.eval2 E1 E2 S (a\ b\ r\ lh.bbop.apply W Op a b r) R.
+
+% one operand: a fault propagates, a value goes to K
+pred lh.eval1 i:lh.expr, i:lh.state, i:(int -> lh.res A -> prop), o:lh.res A.
+lh.eval1 E S K R :- lh.eval E S R1, lh.eval1.k R1 K R.
+pred lh.eval1.k i:lh.res int, i:(int -> lh.res A -> prop), o:lh.res A.
+lh.eval1.k (r.err F) _ (r.err F).
+lh.eval1.k (r.ok V) K R :- K V R.
+% two operands, left to right
+pred lh.eval2 i:lh.expr, i:lh.expr, i:lh.state, i:(int -> int -> lh.res A -> prop), o:lh.res A.
+lh.eval2 E1 E2 S K R :- lh.eval E1 S R1, lh.eval2.k R1 E2 S K R.
+pred lh.eval2.k i:lh.res int, i:lh.expr, i:lh.state, i:(int -> int -> lh.res A -> prop), o:lh.res A.
+lh.eval2.k (r.err F) _ _ _ (r.err F).
+lh.eval2.k (r.ok V1) E2 S K R :- lh.eval1 E2 S (v\ r\ K V1 v r) R.
+
+% -- evalBExpr --------------------------------------------------------------------------------
+pred lh.beval i:lh.bexpr, i:lh.state, o:lh.res bool.
+% evalBExpr.tt — Core.lean:L366
+lh.beval b.tt _ (r.ok tt).
+% evalBExpr.ff — Core.lean:L367
+lh.beval b.ff _ (r.ok ff).
+% evalBExpr.intCmp — Core.lean:L368
+lh.beval (b.icmp Op E1 E2) S R :- lh.eval2 E1 E2 S (a\ b\ r\ sigma T\ lh.icop.apply Op a b T, r = r.ok T) R.
+% evalBExpr.bvCmp — Core.lean:L375
+lh.beval (b.bvcmp W Op E1 E2) S R :- lh.eval2 E1 E2 S (a\ b\ r\ sigma T\ lh.bcop.apply W Op a b T, r = r.ok T) R.
+% evalBExpr.not — Core.lean:L382
+lh.beval (b.not B) S R :- lh.beval B S R1, lh.beval.not R1 R.
+pred lh.beval.not i:lh.res bool, o:lh.res bool.
+lh.beval.not (r.err F) (r.err F).
+lh.beval.not (r.ok tt) (r.ok ff).
+lh.beval.not (r.ok ff) (r.ok tt).
+% evalBExpr.and — Core.lean:L386
+lh.beval (b.and B1 B2) S R :- lh.beval B1 S R1, lh.beval.and R1 B2 S R.
+pred lh.beval.and i:lh.res bool, i:lh.bexpr, i:lh.state, o:lh.res bool.
+lh.beval.and (r.err F) _ _ (r.err F).
+lh.beval.and (r.ok ff) _ _ (r.ok ff).
+lh.beval.and (r.ok tt) B2 S R :- lh.beval B2 S R.
+% evalBExpr.or — Core.lean:L391
+lh.beval (b.or B1 B2) S R :- lh.beval B1 S R1, lh.beval.or R1 B2 S R.
+pred lh.beval.or i:lh.res bool, i:lh.bexpr, i:lh.state, o:lh.res bool.
+lh.beval.or (r.err F) _ _ (r.err F).
+lh.beval.or (r.ok tt) _ _ (r.ok tt).
+lh.beval.or (r.ok ff) B2 S R :- lh.beval B2 S R.
+
+% -- evalArgs ---------------------------------------------------------------------------------
+pred lh.evalargs i:list lh.expr, i:lh.state, o:lh.res (list int).
+% evalArgs.nil — Core.lean:L399
+lh.evalargs [] _ (r.ok []).
+% evalArgs.cons — Core.lean:L400
+lh.evalargs [E|Es] S R :- lh.eval E S R1, lh.evalargs.k R1 Es S R.
+pred lh.evalargs.k i:lh.res int, i:list lh.expr, i:lh.state, o:lh.res (list int).
+lh.evalargs.k (r.err F) _ _ (r.err F).
+lh.evalargs.k (r.ok V) Es S R :- lh.evalargs Es S R1, lh.evalargs.cons V R1 R.
+pred lh.evalargs.cons i:int, i:lh.res (list int), o:lh.res (list int).
+lh.evalargs.cons _ (r.err F) (r.err F).
+lh.evalargs.cons V (r.ok Vs) (r.ok [V|Vs]).

@@ -27,8 +27,12 @@ OpenSpec change m0-spikes, Track A. Status: archived, 2026-12-16 (`openspec/chan
 The first-order ELPI mirror of `evalExpr` and `BigStep`, the `#lh_run` command, the mirror check and the differential suite against LHL's interpreter.
 
 - cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Euclidean division and bitwise operators computed in ELPI clauses]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Mirror run, not only BigStep]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Reified derivations are checked by elaboration]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Spikes stay as the M0 record]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m1-execution-layer/`, Track A. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-16-m1-execution-layer/`, Track A, capability `lh-exec`. Status: archived, 2026-12-16. Mirror coverage BigStep 39/39, run propagation 10/10. The examples and generated programs agree with `LHL.Interp.run` (212/212), and the generated expressions with `LHL.evalExpr` (1000/1000). See [[execution-layer]].
 
 ## M2 — Refutations
 

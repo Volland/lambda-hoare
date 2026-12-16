@@ -5,22 +5,6 @@ type: Decision
 
 Decisions proposed by the design of each OpenSpec change. None is accepted yet: each is accepted or rejected when its change is applied, then moved to [[decisions]].
 
-## Euclidean division and bitwise operators in ELPI clauses
-
-lean-elpi's `div`/`mod` truncate (`Int.tdiv`/`Int.tmod`) and it has no bitwise builtins, so LHL's Euclidean division and BitVec operators are computed by ELPI clauses.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m1-execution-layer/design.md`.
-
-## Mirror run, not only BigStep
-
-The execution layer mirrors `LHL.Interp.run` too: fuel, `blocked`, `outOfFuel` and the havoc oracle behave as in LHL's interpreter, so differential tests compare like with like.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m1-execution-layer/design.md`.
-
 ## Refutation terms with an explicit entry state
 
 Refutations apply `LHL.Interp.not_holds_of_runRefutes` with an explicit entry state, because `mkEntry` and `not_holds_of_runMain` are outside every method's import scope.

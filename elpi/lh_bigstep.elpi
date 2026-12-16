@@ -1,0 +1,218 @@
+% λHoare: the big-step mirror. `lh.run Fuel Table Cmd State Oracle Outcome Deriv` follows
+% LHL.Interp.run (Interp/Sound.lean): one unit of fuel per command, sub-commands, loop
+% iterations and callee bodies at the remaining fuel; havoc values from the oracle. Each
+% `done` clause is one BigStep constructor (Core.lean), headed with its line; `blocked` and
+% `out_of_fuel` come from run's arms, each headed with the arm it mirrors. Sub-runs are made
+% once and their outcome dispatched, so no clause re-runs a sub-command on backtracking.
+/* @tg: implements:: [[openspec:lh-exec#Big-step mirror with fuel]] */
+
+pred lh.run i:int, i:list (pair string lh.proc), i:lh.cmd, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% run.zero — Interp/Sound.lean:L67
+lh.run 0 _ _ _ _ o.out_of_fuel d.none :- !.
+lh.run N F C S H O D :- N1 is N - 1, lh.step N1 F C S H O D.
+
+pred lh.step i:int, i:list (pair string lh.proc), i:lh.cmd, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.skip — Core.lean:L431
+lh.step _ _ c.skip S H (o.done (r.ok (x.ok S)) H) d.skip.
+
+lh.step _ _ (c.lassign X E) S H O D :- lh.eval E S R, lh.step.lassign R X S H O D.
+pred lh.step.lassign i:lh.res int, i:string, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.lassign_ok — Core.lean:L433
+lh.step.lassign (r.ok V) X S H (o.done (r.ok (x.ok S1)) H) d.lassign_ok :- lh.st.setloc S X V S1.
+% BigStep.lassign_err — Core.lean:L436
+lh.step.lassign (r.err K) _ _ H (o.done (r.err K) H) d.lassign_err.
+
+lh.step _ _ (c.gassign X E) S H O D :- lh.eval E S R, lh.step.gassign R X S H O D.
+pred lh.step.gassign i:lh.res int, i:string, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.gassign_ok — Core.lean:L439
+lh.step.gassign (r.ok V) X S H (o.done (r.ok (x.ok S1)) H) d.gassign_ok :- lh.st.setglob S X V S1.
+% BigStep.gassign_err — Core.lean:L442
+lh.step.gassign (r.err K) _ _ H (o.done (r.err K) H) d.gassign_err.
+
+lh.step _ _ (c.store A I E) S H O D :- lh.eval I S RI, lh.step.store RI A E S H O D.
+pred lh.step.store i:lh.res int, i:string, i:lh.expr, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.store_err_idx — Core.lean:L457
+lh.step.store (r.err K) _ _ _ H (o.done (r.err K) H) d.store_err_idx.
+lh.step.store (r.ok I) A E S H O D :- lh.eval E S RV, lh.step.store.v RV I A S H O D.
+pred lh.step.store.v i:lh.res int, i:int, i:string, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.store_err_val — Core.lean:L460
+lh.step.store.v (r.err K) _ _ _ H (o.done (r.err K) H) d.store_err_val.
+% BigStep.store_ok — Core.lean:L445
+lh.step.store.v (r.ok V) I A S H (o.done (r.ok (x.ok S1)) H) d.store_ok :-
+  I >= 0, lh.st.arr S A L, std.length L Len, I < Len, !,
+  lh.list.set L I V L1, lh.st.setarr S A L1 S1.
+% BigStep.store_oob — Core.lean:L452
+lh.step.store.v (r.ok _) _ _ _ H (o.done (r.err f.writeOutOfBounds) H) d.store_oob.
+
+% BigStep.havocL — Core.lean:L464
+lh.step _ _ (c.havocl X) S H (o.done (r.ok (x.ok S1)) H1) (d.havocL V) :-
+  lh.havoc.choose H V H1, lh.st.setloc S X V S1.
+% BigStep.havocG — Core.lean:L466
+lh.step _ _ (c.havocg X) S H (o.done (r.ok (x.ok S1)) H1) (d.havocG V) :-
+  lh.havoc.choose H V H1, lh.st.setglob S X V S1.
+
+lh.step _ _ (c.assert B) S H O D :- lh.beval B S R, lh.step.assert R S H O D.
+pred lh.step.assert i:lh.res bool, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.assert_ok — Core.lean:L468
+lh.step.assert (r.ok tt) S H (o.done (r.ok (x.ok S)) H) d.assert_ok.
+% BigStep.assert_false — Core.lean:L471
+lh.step.assert (r.ok ff) _ H (o.done (r.err f.assertionFailed) H) d.assert_false.
+% BigStep.assert_err — Core.lean:L474
+lh.step.assert (r.err K) _ H (o.done (r.err K) H) d.assert_err.
+
+lh.step _ _ (c.assume B) S H O D :- lh.beval B S R, lh.step.assume R S H O D.
+pred lh.step.assume i:lh.res bool, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.assume_ok — Core.lean:L477
+lh.step.assume (r.ok tt) S H (o.done (r.ok (x.ok S)) H) d.assume_ok.
+% run.assume.blocked — Interp/Sound.lean:L105
+lh.step.assume (r.ok ff) _ _ o.blocked d.none.
+% BigStep.assume_err — Core.lean:L480
+lh.step.assume (r.err K) _ H (o.done (r.err K) H) d.assume_err.
+
+% BigStep.ret — Core.lean:L483
+lh.step _ _ c.ret S H (o.done (r.ok (x.ret none S)) H) d.ret.
+
+lh.step _ _ (c.retv E) S H O D :- lh.eval E S R, lh.step.retv R S H O D.
+pred lh.step.retv i:lh.res int, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.retv_ok — Core.lean:L485
+lh.step.retv (r.ok V) S H (o.done (r.ok (x.ret (some V) S)) H) d.retv_ok.
+% BigStep.retv_err — Core.lean:L488
+lh.step.retv (r.err K) _ H (o.done (r.err K) H) d.retv_err.
+
+% -- calls --------------------------------------------------------------------------------------
+% calleeEntry: the caller's globals, parameters bound over all-zero locals (LHL.assignParams:
+% the first binding of a name wins, extra values are dropped, missing ones read 0).
+pred lh.callee.entry i:lh.state, i:lh.proc, i:list int, o:lh.state.
+lh.callee.entry (st G A _) (proc.mk Ps _ _) Vs (st G A L) :- lh.assign.params Ps Vs L.
+pred lh.assign.params i:list string, i:list int, o:list (pair string int).
+lh.assign.params [] _ [] :- !.
+lh.assign.params _ [] [] :- !.
+lh.assign.params [X|Xs] [V|Vs] L :- lh.assign.params Xs Vs L0, lh.map.set L0 X V L.
+pred lh.find.proc i:list (pair string lh.proc), i:string, o:option lh.proc.
+lh.find.proc F P (some Proc) :- std.lookup! F P Proc, !.
+lh.find.proc _ _ none.
+
+lh.step N F (c.call P Args) S H O D :- lh.evalargs Args S R, lh.step.call R N F P S H O D.
+pred lh.step.call i:lh.res (list int), i:int, i:list (pair string lh.proc), i:string, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.call_err_args — Core.lean:L491
+lh.step.call (r.err K) _ _ _ _ H (o.done (r.err K) H) d.call_err_args.
+lh.step.call (r.ok Vs) N F P S H O D :- lh.find.proc F P MP, lh.step.call.p MP Vs N F S H O D.
+pred lh.step.call.p i:option lh.proc, i:list int, i:int, i:list (pair string lh.proc), i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.call_undef — Core.lean:L494
+lh.step.call.p none _ _ _ _ H (o.done (r.err f.undefinedProcedure) H) d.call_undef.
+lh.step.call.p (some Proc) Vs N F S H O D :-
+  lh.callee.entry S Proc Vs S0, Proc = proc.mk _ _ Body,
+  lh.run N F Body S0 H O1 D1, lh.step.call.k O1 S D1 O D.
+pred lh.step.call.k i:lh.outcome, i:lh.state, i:lh.deriv, o:lh.outcome, o:lh.deriv.
+% BigStep.call_ok — Core.lean:L503
+lh.step.call.k (o.done (r.ok E) H1) (st _ _ L) D1 (o.done (r.ok (x.ok (st G A L))) H1) (d.call_ok D1) :-
+  lh.exit.state E (st G A _).
+% BigStep.call_err_body — Core.lean:L498
+lh.step.call.k (o.done (r.err K) H1) _ D1 (o.done (r.err K) H1) (d.call_err_body D1).
+% run.call.blocked — Interp/Sound.lean:L122
+lh.step.call.k o.blocked _ _ o.blocked d.none.
+% run.call.out_of_fuel — Interp/Sound.lean:L123
+lh.step.call.k o.out_of_fuel _ _ o.out_of_fuel d.none.
+
+pred lh.exit.state i:lh.exit, o:lh.state.
+lh.exit.state (x.ok S) S.
+lh.exit.state (x.ret _ S) S.
+
+lh.step N F (c.lcall X P Args) S H O D :- lh.evalargs Args S R, lh.step.lcall R N F X P S H O D.
+pred lh.step.lcall i:lh.res (list int), i:int, i:list (pair string lh.proc), i:string, i:string, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.lcall_err_args — Core.lean:L509
+lh.step.lcall (r.err K) _ _ _ _ _ H (o.done (r.err K) H) d.lcall_err_args.
+lh.step.lcall (r.ok Vs) N F X P S H O D :- lh.find.proc F P MP, lh.step.lcall.p MP Vs N F X S H O D.
+pred lh.step.lcall.p i:option lh.proc, i:list int, i:int, i:list (pair string lh.proc), i:string, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.lcall_undef — Core.lean:L512
+lh.step.lcall.p none _ _ _ _ _ H (o.done (r.err f.undefinedProcedure) H) d.lcall_undef.
+lh.step.lcall.p (some Proc) Vs N F X S H O D :-
+  lh.callee.entry S Proc Vs S0, Proc = proc.mk _ _ Body,
+  lh.run N F Body S0 H O1 D1, lh.step.lcall.k O1 X S D1 O D.
+pred lh.step.lcall.k i:lh.outcome, i:string, i:lh.state, i:lh.deriv, o:lh.outcome, o:lh.deriv.
+% BigStep.lcall_ok — Core.lean:L521
+lh.step.lcall.k (o.done (r.ok (x.ret (some V) (st G A _))) H1) X (st _ _ L) D1 (o.done (r.ok (x.ok S2)) H1) (d.lcall_ok D1) :-
+  !, lh.st.setloc (st G A L) X V S2.
+% BigStep.lcall_noval — Core.lean:L527
+lh.step.lcall.k (o.done (r.ok _) H1) _ _ D1 (o.done (r.err f.noReturnValue) H1) (d.lcall_noval D1).
+% BigStep.lcall_err_body — Core.lean:L516
+lh.step.lcall.k (o.done (r.err K) H1) _ _ D1 (o.done (r.err K) H1) (d.lcall_err_body D1).
+% run.lcall.blocked — Interp/Sound.lean:L137
+lh.step.lcall.k o.blocked _ _ _ o.blocked d.none.
+% run.lcall.out_of_fuel — Interp/Sound.lean:L138
+lh.step.lcall.k o.out_of_fuel _ _ _ o.out_of_fuel d.none.
+
+% -- control ----------------------------------------------------------------------------------
+lh.step N F (c.seq C1 C2) S H O D :- lh.run N F C1 S H O1 D1, lh.step.seq O1 N F C2 D1 O D.
+pred lh.step.seq i:lh.outcome, i:int, i:list (pair string lh.proc), i:lh.cmd, i:lh.deriv, o:lh.outcome, o:lh.deriv.
+% BigStep.seq_ok — Core.lean:L539
+lh.step.seq (o.done (r.ok (x.ok S1)) H1) N F C2 D1 O (d.seq_ok D1 D2) :- lh.run N F C2 S1 H1 O D2.
+% BigStep.seq_ret — Core.lean:L536
+lh.step.seq (o.done (r.ok (x.ret MV S1)) H1) _ _ _ D1 (o.done (r.ok (x.ret MV S1)) H1) (d.seq_ret D1).
+% BigStep.seq_err — Core.lean:L533
+lh.step.seq (o.done (r.err K) H1) _ _ _ D1 (o.done (r.err K) H1) (d.seq_err D1).
+% run.seq.blocked — Interp/Sound.lean:L144
+lh.step.seq o.blocked _ _ _ _ o.blocked d.none.
+% run.seq.out_of_fuel — Interp/Sound.lean:L145
+lh.step.seq o.out_of_fuel _ _ _ _ o.out_of_fuel d.none.
+
+lh.step N F (c.ite B C1 C2) S H O D :- lh.beval B S R, lh.step.ite R N F C1 C2 S H O D.
+pred lh.step.ite i:lh.res bool, i:int, i:list (pair string lh.proc), i:lh.cmd, i:lh.cmd, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.ite_err — Core.lean:L543
+lh.step.ite (r.err K) _ _ _ _ _ H (o.done (r.err K) H) d.ite_err.
+% BigStep.ite_true — Core.lean:L546
+lh.step.ite (r.ok tt) N F C1 _ S H O D :- lh.run N F C1 S H O D1, lh.wrap O (x\ d.ite_true x) D1 D.
+% BigStep.ite_false — Core.lean:L550
+lh.step.ite (r.ok ff) N F _ C2 S H O D :- lh.run N F C2 S H O D2, lh.wrap O (x\ d.ite_false x) D2 D.
+
+% run's `ite` is a tail call, so it has no propagation arm of its own: a blocked or out-of-fuel
+% branch is the ite's outcome, with no derivation.
+pred lh.wrap i:lh.outcome, i:(lh.deriv -> lh.deriv), i:lh.deriv, o:lh.deriv.
+lh.wrap (o.done _ _) K D (K D) :- !.
+lh.wrap _ _ _ d.none.
+
+lh.step N F (c.while B C) S H O D :- lh.beval B S R, lh.step.while R N F B C S H O D.
+pred lh.step.while i:lh.res bool, i:int, i:list (pair string lh.proc), i:lh.bexpr, i:lh.cmd, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+% BigStep.while_err — Core.lean:L554
+lh.step.while (r.err K) _ _ _ _ _ H (o.done (r.err K) H) d.while_err.
+% BigStep.while_false — Core.lean:L557
+lh.step.while (r.ok ff) _ _ _ _ S H (o.done (r.ok (x.ok S)) H) d.while_false.
+lh.step.while (r.ok tt) N F B C S H O D :- lh.run N F C S H O1 D1, lh.step.while.k O1 N F B C D1 O D.
+pred lh.step.while.k i:lh.outcome, i:int, i:list (pair string lh.proc), i:lh.bexpr, i:lh.cmd, i:lh.deriv, o:lh.outcome, o:lh.deriv.
+% BigStep.while_true_ok — Core.lean:L560
+lh.step.while.k (o.done (r.ok (x.ok S1)) H1) N F B C D1 O D :-
+  lh.run N F (c.while B C) S1 H1 O D2, lh.wrap O (x\ d.while_true_ok D1 x) D2 D.
+% BigStep.while_true_ret — Core.lean:L565
+lh.step.while.k (o.done (r.ok (x.ret MV S1)) H1) _ _ _ _ D1 (o.done (r.ok (x.ret MV S1)) H1) (d.while_true_ret D1).
+% BigStep.while_true_err — Core.lean:L569
+lh.step.while.k (o.done (r.err K) H1) _ _ _ _ D1 (o.done (r.err K) H1) (d.while_true_err D1).
+% run.whileDo.blocked — Interp/Sound.lean:L160
+lh.step.while.k o.blocked _ _ _ _ _ o.blocked d.none.
+% run.whileDo.out_of_fuel — Interp/Sound.lean:L161
+lh.step.while.k o.out_of_fuel _ _ _ _ _ o.out_of_fuel d.none.
+
+% -- havoc ------------------------------------------------------------------------------------
+/* @tg: implements:: [[openspec:lh-exec#Havoc choices]] */
+% Oracle mode takes the head of the list, 0 when it is empty (Interp/Sound.lean:L89–96).
+% Enumeration mode backtracks over `lh.havoc.candidate V`, which the caller supplies as a
+% hypothetical clause (`=>`), and records each choice; the reversed record replays the run.
+pred lh.havoc.choose i:lh.oracle, o:int, o:lh.oracle.
+pred lh.havoc.candidate o:int.
+lh.havoc.choose (orc []) 0 (orc []).
+lh.havoc.choose (orc [V|Hs]) V (orc Hs).
+lh.havoc.choose (enum R) V (enum [V|R]) :- lh.havoc.candidate V.
+
+% Enumeration with replay: run P's main over the candidate values Cs (as `lh.havoc.candidate`
+% clauses), then replay the recorded choices in oracle mode. One solution per enumerated run:
+% its outcome O, the recorded oracle Rec and the replayed outcome O2 (O and O2 agree except
+% for the oracle they carry).
+pred lh.enum.replay i:lh.prog, i:int, i:lh.state, i:list int, o:lh.outcome, o:list int, o:lh.outcome.
+lh.enum.replay (prog.mk _ _ Ps M) N S Cs O Rec O2 :-
+  std.lookup! Ps M (proc.mk _ _ Body),
+  std.map Cs (v\ c\ c = lh.havoc.candidate v) Hyps,
+  Hyps => lh.run N Ps Body S (enum []) O _,
+  lh.outcome.recorded O Rec,
+  lh.run N Ps Body S (orc Rec) O2 _.
+pred lh.outcome.recorded i:lh.outcome, o:list int.
+lh.outcome.recorded (o.done _ (enum R)) Rec :- !, std.rev R Rec.
+lh.outcome.recorded _ [].

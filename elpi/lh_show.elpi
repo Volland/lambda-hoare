@@ -1,0 +1,84 @@
+% λHoare: entry states and the printed form of a run, for `#lh_run` and the differential test.
+% The entry state is LHL.Interp.mkEntry's (Interp/Entry.lean): globals from a list (first
+% binding wins, absent 0); each declared array sized by its declaration evaluated over the
+% globals with no arrays and zero locals, its contents cut or padded with 0 (`fit`); locals 0.
+
+pred lh.entry i:lh.prog, i:list (pair string int), i:list (pair string (list int)), o:lh.state.
+lh.entry (prog.mk _ Decls _ _) Gs Cs (st G A []) :-
+  lh.first.bindings Gs G, S0 = st G [] [],
+  std.map Decls (lh.entry.arr S0 Cs) A0, lh.first.bindings A0 A.
+pred lh.entry.arr i:lh.state, i:list (pair string (list int)), i:pair string lh.expr, o:pair string (list int).
+lh.entry.arr S0 Cs (pr Ga E) (pr Ga L) :-
+  lh.eval E S0 R, lh.size.of R N,
+  (std.lookup! Cs Ga C, ! ; C = []), lh.fit N C L.
+pred lh.size.of i:lh.res int, o:int.
+lh.size.of (r.ok V) V :- V >= 0, !.
+lh.size.of _ 0.
+pred lh.fit i:int, i:list int, o:list int.
+lh.fit 0 _ [] :- !.
+lh.fit N [] [0|L] :- !, N1 is N - 1, lh.fit N1 [] L.
+lh.fit N [X|Xs] [X|L] :- N1 is N - 1, lh.fit N1 Xs L.
+% first binding of a name wins (List.lookup)
+pred lh.first.bindings i:list (pair string A), o:list (pair string A).
+lh.first.bindings L R :- lh.first.bindings.acc L [] R.
+pred lh.first.bindings.acc i:list (pair string A), i:list string, o:list (pair string A).
+lh.first.bindings.acc [] _ [].
+lh.first.bindings.acc [pr K _|L] Seen R :- std.mem! Seen K, !, lh.first.bindings.acc L Seen R.
+lh.first.bindings.acc [pr K V|L] Seen [pr K V|R] :- lh.first.bindings.acc L [K|Seen] R.
+
+% runMain: `blocked` when main is not declared.
+pred lh.run.main i:lh.prog, i:int, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+lh.run.main (prog.mk _ _ Ps M) N S H O D :-
+  lh.find.proc Ps M MP, lh.run.main.p MP Ps N S H O D.
+pred lh.run.main.p i:option lh.proc, i:list (pair string lh.proc), i:int, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+lh.run.main.p none _ _ _ _ o.blocked d.none.
+lh.run.main.p (some (proc.mk _ _ Body)) Ps N S H O D :- lh.run N Ps Body S H O D.
+
+% -- printing -----------------------------------------------------------------------------------
+pred lh.show.ints i:list int, o:string.
+lh.show.ints L S :- std.map L (x\ y\ y is int_to_string x) Ss, std.string.concat ", " Ss S0, S is "[" ^ S0 ^ "]".
+pred lh.show.fault i:lh.fault, o:string.
+lh.show.fault f.divisionByZero "divisionByZero".
+lh.show.fault f.moduloByZero "moduloByZero".
+lh.show.fault f.readOutOfBounds "readOutOfBounds".
+lh.show.fault f.writeOutOfBounds "writeOutOfBounds".
+lh.show.fault f.assertionFailed "assertionFailed".
+lh.show.fault f.noReturnValue "noReturnValue".
+lh.show.fault f.undefinedProcedure "undefinedProcedure".
+pred lh.show.oracle i:lh.oracle, o:string.
+lh.show.oracle (orc L) S :- lh.show.ints L S.
+lh.show.oracle (enum R) S :- std.rev R L, lh.show.ints L S0, S is "recorded " ^ S0.
+
+% (`_` inside a λ is a clause-level variable in ELPI: bind per-iteration names with `sigma`.)
+% The observation of an outcome over the declared names, one line each:
+%   done ok | done ret | done ret <v> | done error <fault> | blocked | out_of_fuel after fuel <n>
+%   oracle left: [..]   then  <global> = v, <array> = [..], <local of main> = v
+pred lh.show.outcome i:lh.prog, i:int, i:lh.outcome, o:list string.
+lh.show.outcome _ N o.out_of_fuel [S] :- S is "out_of_fuel after fuel " ^ int_to_string N.
+lh.show.outcome _ _ o.blocked ["blocked"].
+lh.show.outcome _ _ (o.done (r.err K) H) [S, SH] :-
+  lh.show.fault K F, S is "done error " ^ F, lh.show.oracle H O, SH is "oracle left: " ^ O.
+lh.show.outcome P _ (o.done (r.ok E) H) [S, SH | Vs] :-
+  lh.show.exit E S, lh.show.oracle H O, SH is "oracle left: " ^ O,
+  lh.exit.state E St, lh.show.state P St Vs.
+pred lh.show.exit i:lh.exit, o:string.
+lh.show.exit (x.ok _) "done ok".
+lh.show.exit (x.ret none _) "done ret".
+lh.show.exit (x.ret (some V) _) S :- S is "done ret " ^ int_to_string V.
+pred lh.show.state i:lh.prog, i:lh.state, o:list string.
+lh.show.state (prog.mk Is As Ps M) St Out :-
+  std.map Is (x\ s\ sigma V\ lh.st.glob St x V, s is x ^ " = " ^ int_to_string V) Gs,
+  std.map As (p\ s\ sigma A\ sigma Sz\ sigma L\ sigma LS\ p = pr A Sz, lh.st.arr St A L, lh.show.ints L LS, s is A ^ " = " ^ LS) Ars,
+  (std.lookup! Ps M (proc.mk Pa Lo _), !, std.append Pa Lo Names ; Names = []),
+  std.map Names (x\ s\ sigma V\ lh.st.loc St x V, s is x ^ " = " ^ int_to_string V) Ls,
+  std.flatten [Gs, Ars, Ls] Out.
+
+% #lh_run's entry point: reflect the program and the options from Lean, run, print.
+pred lh.cmd.run i:term, i:term, i:term, i:term, i:int, o:string.
+lh.cmd.run P G A H N Out :-
+  lh.reflect.prog P Prog,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string lh.reflect.int) G Gs,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string (lh.reflect.list lh.reflect.int)) A As,
+  lh.reflect.list lh.reflect.int H Hs,
+  lh.entry Prog Gs As S, lh.run.main Prog N S (orc Hs) O _, !,
+  lh.show.outcome Prog N O Lines, std.string.concat "\n" Lines Out.
