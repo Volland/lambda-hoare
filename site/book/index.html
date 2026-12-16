@@ -14,6 +14,7 @@
   <a class="brand" href="../"><img src="../assets/logo-mark.svg" alt="" class="mark-light"><img src="../assets/logo-dark.svg" alt="" class="mark-dark"><span><b>λ</b>Hoare</span></a>
   <nav>
     <a href="#contents">Contents</a>
+    <a class="keep" href="../papers.html">Papers</a>
     <a class="keep" href="../">Home</a>
     <a class="keep" href="https://github.com/Volland/lambda-hoare">GitHub</a>
   </nav>
@@ -28,7 +29,7 @@
 <h1 style="text-align:center;font-size:2.4rem;margin:0.2em 0">The Little Book of λHoare</h1>
 <p class="lede" style="text-align:center">How Hoare logic becomes clauses, how clauses become proofs,
   and why the kernel only has to check them. Ten short chapters, about twenty minutes.</p>
-<p class="tag" style="text-align:center">Volodymyr Pavlyshyn · December 2026 · describes the plan of record (HANDOVER v2)</p>
+<p class="tag" style="text-align:center">Volodymyr Pavlyshyn · December 2026 · Track A built through M4; Track B planned</p>
 
 <h2 id="contents">Contents</h2>
 <ol class="toc">
@@ -116,7 +117,8 @@
 <h2>One clause per rule</h2>
 <p>λHoare mirrors LHL rule by rule. Each constructor of <code>BigStep</code>, <code>WpD</code> and
   <code>HoareP</code> gets exactly one ELPI clause, headed by the Lean file and line it mirrors, and a script
-  checks the coverage. Here are the sequence and local-assignment rules of the Hoare method:</p>
+  checks the coverage. Here are the sequence and local-assignment rules of the Hoare method, simplified
+  (the built layer goes through LHL's backward rules and emits the proof term as Lean source):</p>
 <pre><span class="c">% HoareP.seq — Hoare/Hoare.lean:L124</span>
 lh.hoare (app {{LHL.Cmd.seq}} [C1, C2]) Q P Pf :-
   lh.hoare C2 Q <span class="v">R</span> Pf2,            <span class="c">% second premise first: this solves R</span>
@@ -155,12 +157,15 @@ lh.hoare (app {{LHL.Cmd.lassign}} [X, E]) Q P Pf :-
     gives <code class="v">P := s\ 1 + 1 = 2</code>.</li>
   <li><code>1 + 1 = 2</code> holds by <code>rfl</code>. ELPI emits the proof term and Lean checks it.</li>
 </ol>
-<p>The user supplied only the postcondition. In LHL's <code>HoareP.seq</code> an agent would have to write
-  <code>R</code>. Lean's <code>apply</code> cannot infer it either, because the unknown is an assertion
-  <em>under a binder inside a premise</em>, not the conclusion of a lemma.</p>
-<p class="note"><strong>It also keeps proofs small.</strong> The naive choice for <code>WpD.seq</code>'s <code>M</code>
+<p>The user supplied only the postcondition. In LHL's own Hoare proofs <code>R</code> is a Lean metavariable
+  too, fixed by the agent's later steps. The difference is who drives. There, an agent chooses every rule,
+  keeps the goals in order and closes every side goal. Here, the clauses build the whole derivation from
+  the certificate, with no agent in the loop.</p>
+<p class="note"><strong>It also keeps derivations small.</strong> The naive choice for <code>WpD.seq</code>'s <code>M</code>
   re-derives the second command once per exit of the first, which is exponential on a chain of
-  conditionals. The unified assertion is built once. LHL's <code>chain n</code> programs make this measurable.</p>
+  conditionals. Solving the second premise first builds it once. On LHL's <code>chain n</code> programs
+  (n = 3…7), rule applications grow linearly, from 18 to 34. The residual side goals still double with each
+  conditional (16 to 256), because there is one per path when there are no cuts.</p>
 <p>What unification cannot close is <em>arithmetic</em>: a guard implying a bound, or an invariant
   surviving an array write. Those residual goals go to <code>omega</code> and <code>simp</code>, using only the tactics
   each LHL method allows.</p>
@@ -180,10 +185,11 @@ lh.hoare (app {{LHL.Cmd.lassign}} [X, E]) Q P Pf :-
       <strong>Prove it:</strong> build a constructor term of the method's own judgment, as in chapters 4 and 5.</p></div>
 </div>
 <p>A counterexample is never just a printout. It is replayed through LHL's verified interpreter and becomes a
-  Lean theorem <code>¬ LHL.Holds spec prog</code>, which the kernel checks. Of LHL's 23 negative Textbook
-  tasks, the target is to refute all 23 this way (milestone M2).</p>
+  Lean theorem <code>¬ LHL.Holds spec prog</code>, which the kernel checks. Milestone M2 refutes all 23 of
+  LHL's negative Textbook tasks this way.</p>
 <p>In Lean the user sees tactics such as <code>#lh_run</code>, <code>lh_refute</code>, <code>lh_wp</code>,
-  <code>lh_hoare</code> and <code>lh_vcgen</code>. Each one asks ELPI for a term, and Lean then checks that term.</p>
+  <code>lh_hoare</code>, <code>lh_vcgen</code> and <code>lh_opsem</code>. Each one asks ELPI for a term, and Lean then checks that term.
+  All of them are built (M1–M4).</p>
 </section>
 
 <!-- 7 -->
@@ -202,6 +208,7 @@ def arrayMax.cert : Annots :=
                 invs := [<span class="k">fun σ₀ σ =&gt; 0 ≤ σ.loc ⟨"i"⟩ ∧ σ.loc ⟨"i"⟩ ≤ (σ.glob.arrs ⟨"a"⟩).length ∧ …</span>] })]</pre>
 <p>Loops are numbered in pre-order, as in LHL's VCGen. The certificate is <strong>untrusted</strong>: a wrong
   invariant does not produce a wrong theorem, it only makes the proof fail. That is why an LLM can write it.
+  Across M3's ten program theorems, the certificates contain no intermediate assertions and no cuts.
   The idea follows <em>Foundational Proof Certificates</em> (Chihani, Miller, Renaud): the certificate guides
   the search, and the checker decides.</p>
 </section>
@@ -232,7 +239,9 @@ def arrayMax.cert : Annots :=
 <!-- 9 -->
 <section class="chapter" id="c9"><span class="num">CHAPTER 9</span>
 <h2>Safe Rust</h2>
-<p>Track B points the same machinery at real Rust crates.</p>
+<p>Track B points the same machinery at real Rust crates. It is planned, not yet built. Spikes S5
+  (Charon keeps the contracts) and S6 (an LLBC fragment as an LF signature, exported to Lean and proved
+  panic-free) tested the route.</p>
 <pre>Rust crate ─cargo lh─► Charon LLBC JSON ─ELPI translator─► LLBC term
            ─lh.rs.* proof layer─► proof over the exported LLBC semantics ─► Lean kernel</pre>
 <ol>
@@ -241,8 +250,10 @@ def arrayMax.cert : Annots :=
     is written as one checked LF signature and exported to Lean. That file is the trusted semantics.
     An ELPI interpreter for it is conformance-tested against <code>rustc</code> and Miri on generated inputs.</li>
   <li><strong>Translator and specs (R2).</strong> There is one ELPI clause per LLBC JSON form. <code>cargo lh</code> runs Charon,
-    the translator and Lean. The <code>lh-spec</code> crate gives Prusti-style <code>requires</code>, <code>ensures</code>,
-    <code>old</code>, <code>result</code>, <code>forall</code> and <code>exists</code>.</li>
+    the translator and Lean. The <code>lh-spec</code> crate gives Prusti-style contracts, written
+    <code>#[lh_spec::requires(..)]</code> and <code>#[lh_spec::ensures(..)]</code>, with <code>old</code>, <code>result</code>,
+    <code>forall</code> and <code>exists</code>. They reach Charon as <code>lh::</code> tool attributes under
+    <code>cfg(lh_verify)</code>, so a normal build never sees them.</li>
   <li><strong>Proof rules (R3).</strong> WP and Hoare-style rules over LLBC, proved sound in Lean against the exported semantics.</li>
   <li><strong>Real crates (R4).</strong> <code>std</code> functions enter as <em>assumed contracts</em>, which are hypotheses in the
     theorem statement and never axioms. Two or three real crates will be verified end to end.</li>
@@ -262,11 +273,13 @@ def arrayMax.cert : Annots :=
 <p>LHL showed that LLM agents can write kernel-checked proofs. λHoare changes what the agent has to write:</p>
 <table>
   <tr><th>Without λHoare</th><th>With λHoare</th></tr>
-  <tr><td>every middle assertion, every rule application, every <code>∀</code> intro</td><td>invariants and contracts only</td></tr>
+  <tr><td>chooses every rule, keeps the goals in order and closes every side goal</td><td>writes invariants and contracts; the clauses build the derivation and a fixed closer takes the side goals</td></tr>
   <tr><td>a long Lean proof script, which is fragile</td><td>a short <code>Annots</code> value, which is data</td></tr>
   <tr><td>a failed proof gives an error message</td><td>a failed spec gives a checked counterexample</td></tr>
 </table>
-<p>A smaller, typed target is easier for a model to hit and easier for a human to review. The kernel stays the
+<p>That is the aim, not a guarantee. A task whose side goals need a lemma the closer cannot find fails by
+  design, and those failures are reported by cause. Where needed, an optional <code>using</code> tactic adds one.
+  A smaller, typed target is easier for a model to hit and easier for a human to review. The kernel stays the
   judge either way. The evaluation (milestone M5) is pre-registered and runs through LHL's own grader, with and
   without an LLM, so the numbers can be compared directly with Meta's.</p>
 </section>
