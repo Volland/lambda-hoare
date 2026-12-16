@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="t">
+  <title id="t">λHoare mark (for dark backgrounds)</title>
+  <rect width="120" height="120" rx="24" fill="#1D2433"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M36 14 C25 14 23 20 23 30 L23 48 C23 55 19 60 11 60 C19 60 23 65 23 72 L23 90 C23 100 25 106 36 106"
+          stroke="#E07A5F" stroke-width="7"/>
+    <path d="M84 14 C95 14 97 20 97 30 L97 48 C97 55 101 60 109 60 C101 60 97 65 97 72 L97 90 C97 100 95 106 84 106"
+          stroke="#E07A5F" stroke-width="7"/>
+    <path d="M38 27 C44 21 51 22 54 31 L77 95" stroke="#F4EFE6" stroke-width="9"/>
+    <path d="M60 52 L41 95" stroke="#F4EFE6" stroke-width="9"/>
+  </g>
+  <circle cx="81" cy="31" r="6" fill="#6CC79B"/>
+</svg>
