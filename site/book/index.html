@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Little Book of λHoare</title>
+<meta name="description" content="A compact book on how λHoare works: Hoare triples, Meta's Leanified Hoare Logic, λProlog clauses, unification-inferred assertions, certificates, the trust base, and safe Rust.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <a class="brand" href="../"><img src="../assets/logo-mark.svg" alt="" class="mark-light"><img src="../assets/logo-dark.svg" alt="" class="mark-dark"><span><b>λ</b>Hoare</span></a>
+  <nav>
+    <a href="#contents">Contents</a>
+    <a class="keep" href="../">Home</a>
+    <a class="keep" href="https://github.com/Volland/lambda-hoare">GitHub</a>
+  </nav>
+</div></header>
+
+<main class="narrow">
+
+<div style="text-align:center;margin:56px 0 8px">
+  <img src="../assets/logo-mark.svg" alt="" class="mark-light" style="width:96px">
+  <img src="../assets/logo-dark.svg" alt="" class="mark-dark" style="width:96px">
+</div>
+<h1 style="text-align:center;font-size:2.4rem;margin:0.2em 0">The Little Book of λHoare</h1>
+<p class="lede" style="text-align:center">How Hoare logic becomes clauses, how clauses become proofs,
+  and why the kernel only has to check them. Ten short chapters, about twenty minutes.</p>
+<p class="tag" style="text-align:center">Volodymyr Pavlyshyn · December 2026 · describes the plan of record (HANDOVER v2)</p>
+
+<h2 id="contents">Contents</h2>
+<ol class="toc">
+  <li><a href="#c1">A triple is a promise</a></li>
+  <li><a href="#c2">LHL: Meta's playground</a></li>
+  <li><a href="#c3">Where the binders are</a></li>
+  <li><a href="#c4">One clause per rule</a></li>
+  <li><a href="#c5">Unification writes the middle</a></li>
+  <li><a href="#c6">Run, search, prove</a></li>
+  <li><a href="#c7">Certificates</a></li>
+  <li><a href="#c8">Who do you trust?</a></li>
+  <li><a href="#c9">Safe Rust</a></li>
+  <li><a href="#c10">Agents in the loop</a></li>
+  <li><a href="#gloss">Glossary &amp; reading</a></li>
+</ol>
+
+<!-- 1 -->
+<section class="chapter" id="c1"><span class="num">CHAPTER 1</span>
+<h2>A triple is a promise</h2>
+<p>In 1969 Tony Hoare wrote program correctness as a triple:</p>
+<div class="rule-box"><span style="font-size:1.2rem">{ P } &nbsp; C &nbsp; { Q }</span></div>
+<p>It says that if <em>P</em> holds before command <em>C</em> runs, and <em>C</em> finishes, then
+  <em>Q</em> holds afterwards. <em>P</em> is the precondition and <em>Q</em> the postcondition.
+  Both are <strong>assertions</strong>, functions from a program state to a proposition.</p>
+<p>A Hoare logic is a set of rules for building triples. Each language construct gets one rule. To prove a
+  program, you build a tree of rule applications whose root is the triple you want.</p>
+<div class="rule-box">
+  <div>{ P } c₁ { R } &nbsp;&nbsp;&nbsp; { R } c₂ { Q }</div>
+  <div class="bar"></div>
+  <div>{ P } c₁ ; c₂ { Q }</div>
+  <div class="name">seq</div>
+</div>
+<p>Look at <em>R</em>. It appears above the line and nowhere below it. To use the rule, someone has to
+  <em>invent</em> <em>R</em>, the assertion that holds between the two commands. Keep this in mind,
+  because the whole book is about who invents it.</p>
+</section>
+
+<!-- 2 -->
+<section class="chapter" id="c2"><span class="num">CHAPTER 2</span>
+<h2>LHL: Meta's playground</h2>
+<p><strong>Leanified Hoare Logic</strong> (LHL), by Meta Superintelligence Labs
+  (<a href="https://arxiv.org/abs/2612.19763">arXiv:2612.19763</a>), is a small imperative language
+  with globals, locals, arrays, procedures and loops. Its big-step semantics is written in Lean 4, in
+  one trusted file, <code>Core.lean</code>. On top of it LHL gives four proof methods, each proved
+  sound and complete against that semantics:</p>
+<table>
+  <tr><th>Method</th><th>Judgment</th><th>What you write</th></tr>
+  <tr><td>Operational semantics</td><td><code>BigStep</code></td><td>an execution derivation</td></tr>
+  <tr><td>Hoare logic</td><td><code>HoareP</code></td><td>pre/post and every middle assertion</td></tr>
+  <tr><td>Weakest preconditions</td><td><code>WpD</code></td><td>the <code>M</code> of each sequence</td></tr>
+  <tr><td>VCGen</td><td>verification conditions</td><td>loop invariants, then side goals</td></tr>
+</table>
+<p>Meta's experiments ask which method makes an LLM agent's work easiest. The agent writes Lean proofs, and the kernel
+  accepts or rejects them. LHL ships a benchmark (Textbook) and a grader, so results can be compared.</p>
+<p>λHoare does not replace any of this. It uses LHL <strong>as the semantics of record</strong>,
+  pinned at commit <code>1cd8c69</code>, and never copies or edits <code>Core.lean</code>. Every λHoare
+  theorem about an LHL program is a statement in LHL's own vocabulary, so it means exactly what LHL says it means.</p>
+<blockquote>Credit where it is due: the language, the semantics, the four methods and their soundness
+  proofs are Meta's work. λHoare is an independent project, not affiliated with Meta.</blockquote>
+</section>
+
+<!-- 3 -->
+<section class="chapter" id="c3"><span class="num">CHAPTER 3</span>
+<h2>Where the binders are</h2>
+<p>λHoare starts from one observation about LHL.</p>
+<p class="note">The <strong>programs</strong> have almost no binders. The <strong>proof rules</strong> are full of them.</p>
+<p>A program is a flat tree of assignments, loops and calls. The rules, though, say things like "for every
+  state σ", "for every value v", "for every exit", "assuming this procedure's contract". In a
+  first-order setting each of those binders is bookkeeping work: fresh names, substitution and capture avoidance.</p>
+<p><strong>λProlog</strong> was designed for exactly that bookkeeping. Its terms <em>are</em> λ-terms, and it has
+  two connectives that map one-to-one onto the binders in the rules:</p>
+<table>
+  <tr><th>In LHL's rules</th><th>In λProlog</th><th>Meaning</th></tr>
+  <tr><td>an assertion <code>State → Prop</code></td><td>a λ-term <code>s\ …</code></td><td>a function, kept as data</td></tr>
+  <tr><td><code>∀σ.</code> premise</td><td><code>pi s\ goal</code></td><td>prove for a fresh, opaque <code>s</code></td></tr>
+  <tr><td>procedure contract Γ</td><td><code>hyp =&gt; goal</code></td><td>prove the goal with the contract assumed</td></tr>
+  <tr><td>unknown middle assertion</td><td>logic variable <code>R</code></td><td>solved later by unification</td></tr>
+</table>
+<p>λHoare uses <strong>ELPI</strong>, a fast λProlog, through <strong>lean-elpi</strong>, which runs ELPI inside Lean 4.
+  The clauses can therefore read Lean terms and write Lean terms back.</p>
+</section>
+
+<!-- 4 -->
+<section class="chapter" id="c4"><span class="num">CHAPTER 4</span>
+<h2>One clause per rule</h2>
+<p>λHoare mirrors LHL rule by rule. Each constructor of <code>BigStep</code>, <code>WpD</code> and
+  <code>HoareP</code> gets exactly one ELPI clause, headed by the Lean file and line it mirrors, and a script
+  checks the coverage. Here are the sequence and local-assignment rules of the Hoare method:</p>
+<pre><span class="c">% HoareP.seq — Hoare/Hoare.lean:L124</span>
+lh.hoare (app {{LHL.Cmd.seq}} [C1, C2]) Q P Pf :-
+  lh.hoare C2 Q <span class="v">R</span> Pf2,            <span class="c">% second premise first: this solves R</span>
+  lh.seq-post <span class="v">R</span> Q Q1,
+  lh.hoare C1 Q1 <span class="v">P</span> Pf1,
+  lh.assn <span class="v">R</span> RL,
+  Pf = {{ @LHL.Hoare.HoareP.seq _ _ _ _ _ lp:{{RL}} _ lp:{{Pf1}} lp:{{Pf2}} }}.
+
+<span class="c">% HoareP.lassign — Hoare/Hoare.lean:L84</span>
+lh.hoare (app {{LHL.Cmd.lassign}} [X, E]) Q P Pf :-
+  pi s\ <span class="v">P</span> s = {{ ∃ v, LHL.evalExpr lp:{{E}} lp:{{s}} = .ok v ∧
+                   lp:{{Q}} (.ok (LHL.State.updLocal lp:{{s}} lp:{{X}} v)) }},
+  lh.assn P PL,
+  Pf = {{ @LHL.Hoare.HoareP.lassign _ _ lp:{{X}} lp:{{E}} lp:{{PL}} lp:{{Q}} (fun _ h =&gt; h) }}.</pre>
+<p>Read <code>lh.hoare C Q P Pf</code> as "for command C and postcondition Q, here is a precondition P
+  and a Lean proof term Pf of the triple". The clause computes in one direction and builds evidence in the other.
+  The last line of each clause is the important one: the output is a <strong>Lean term</strong> built from
+  LHL's own constructors.</p>
+</section>
+
+<!-- 5 -->
+<section class="chapter" id="c5"><span class="num">CHAPTER 5</span>
+<h2>Unification writes the middle</h2>
+<p>Look again at the <code>lassign</code> clause:</p>
+<pre>pi s\ <span class="v">P</span> s = t        <span class="c">% t mentions s</span></pre>
+<p>The unknown <code>P</code> is applied to a fresh variable <code>s</code>. This is a <em>higher-order
+  pattern</em>, and pattern unification gives it a unique, most-general solution:</p>
+<pre><span class="v">P</span> := s\ t</pre>
+<p>That is Hoare's assignment axiom, and no one wrote it down. Unification computed it.</p>
+<h3>A worked example</h3>
+<p>Prove <code>{ ? } &nbsp; x := 1 ; y := x + 1 &nbsp; { y = 2 }</code>.</p>
+<ol>
+  <li>The <code>seq</code> clause runs the <em>second</em> command first. The <code>lassign</code> clause for
+    <code>y := x + 1</code> gives <code class="v">R := s\ ∃v. ⟦x+1⟧s = v ∧ v = 2</code>, that is, x + 1 = 2.</li>
+  <li>The first command now has a concrete postcondition. The <code>lassign</code> clause for <code>x := 1</code>
+    gives <code class="v">P := s\ 1 + 1 = 2</code>.</li>
+  <li><code>1 + 1 = 2</code> holds by <code>rfl</code>. ELPI emits the proof term and Lean checks it.</li>
+</ol>
+<p>The user supplied only the postcondition. In LHL's <code>HoareP.seq</code> an agent would have to write
+  <code>R</code>. Lean's <code>apply</code> cannot infer it either, because the unknown is an assertion
+  <em>under a binder inside a premise</em>, not the conclusion of a lemma.</p>
+<p class="note"><strong>It also keeps proofs small.</strong> The naive choice for <code>WpD.seq</code>'s <code>M</code>
+  re-derives the second command once per exit of the first, which is exponential on a chain of
+  conditionals. The unified assertion is built once. LHL's <code>chain n</code> programs make this measurable.</p>
+<p>What unification cannot close is <em>arithmetic</em>: a guard implying a bound, or an invariant
+  surviving an array write. Those residual goals go to <code>omega</code> and <code>simp</code>, using only the tactics
+  each LHL method allows.</p>
+</section>
+
+<!-- 6 -->
+<section class="chapter" id="c6"><span class="num">CHAPTER 6</span>
+<h2>Run, search, prove</h2>
+<p>The clauses come in two layers that share one view of the program.</p>
+<div class="grid">
+  <div class="card"><div class="step">EXECUTION LAYER · first-order</div>
+    <p><code>lh.eval</code>, <code>lh.bigstep</code> and <code>lh.search</code> run over finite states.
+      <strong>Run it:</strong> interpret a program, with differential tests against LHL's verified interpreter.
+      <strong>Search it:</strong> backtrack over inputs and <code>havoc</code> values for a state that breaks the spec.</p></div>
+  <div class="card"><div class="step">PROOF LAYER · higher-order</div>
+    <p><code>lh.wp</code>, <code>lh.hoare</code>, <code>lh.vcgen</code> and <code>lh.opsem</code> work over symbolic states.
+      <strong>Prove it:</strong> build a constructor term of the method's own judgment, as in chapters 4 and 5.</p></div>
+</div>
+<p>A counterexample is never just a printout. It is replayed through LHL's verified interpreter and becomes a
+  Lean theorem <code>¬ LHL.Holds spec prog</code>, which the kernel checks. Of LHL's 23 negative Textbook
+  tasks, the target is to refute all 23 this way (milestone M2).</p>
+<p>In Lean the user sees tactics such as <code>#lh_run</code>, <code>lh_refute</code>, <code>lh_wp</code>,
+  <code>lh_hoare</code> and <code>lh_vcgen</code>. Each one asks ELPI for a term, and Lean then checks that term.</p>
+</section>
+
+<!-- 7 -->
+<section class="chapter" id="c7"><span class="num">CHAPTER 7</span>
+<h2>Certificates: the only creative input</h2>
+<p>Once unification writes the middle assertions, two things are left that need insight:</p>
+<ul>
+  <li><strong>loop invariants</strong>, since no rule can guess what a loop preserves, and</li>
+  <li><strong>contracts</strong> for procedures, since the spec says what you meant.</li>
+</ul>
+<p>λHoare collects them in a <em>certificate</em>. It adds no new format. The certificate is LHL's own
+  <code>Annots</code> type, so anything written for λHoare is also valid input for LHL's VCGen:</p>
+<pre><span class="c">-- certs/arrayMax.lean</span>
+def arrayMax.cert : Annots :=
+  [(⟨"main"⟩, { spec := mainContract,
+                invs := [<span class="k">fun σ₀ σ =&gt; 0 ≤ σ.loc ⟨"i"⟩ ∧ σ.loc ⟨"i"⟩ ≤ (σ.glob.arrs ⟨"a"⟩).length ∧ …</span>] })]</pre>
+<p>Loops are numbered in pre-order, as in LHL's VCGen. The certificate is <strong>untrusted</strong>: a wrong
+  invariant does not produce a wrong theorem, it only makes the proof fail. That is why an LLM can write it.
+  The idea follows <em>Foundational Proof Certificates</em> (Chihani, Miller, Renaud): the certificate guides
+  the search, and the checker decides.</p>
+</section>
+
+<!-- 8 -->
+<section class="chapter" id="c8"><span class="num">CHAPTER 8</span>
+<h2>Who do you trust?</h2>
+<p>The whole design comes down to one table:</p>
+<table>
+  <tr><th></th><th>Trusted</th><th>Untrusted</th></tr>
+  <tr><td>Track A: LHL</td><td>LHL's <code>Core.lean</code> (pinned), the Lean kernel</td><td>ELPI clauses, search, proof layer, certificates</td></tr>
+  <tr><td>Track B: Rust</td><td>the exported LLBC signature, a small statement file, the Lean kernel</td><td>Charon, ELPI translator, proof layer, certificates</td></tr>
+</table>
+<p>The rules that keep this honest:</p>
+<ul>
+  <li>Accepted proofs use only <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.
+    There is no <code>sorry</code>, no <code>native_decide</code> and no new axioms, and a test file audits every theorem.</li>
+  <li>A proof for an LHL method is a term of <em>that method's</em> judgment, and it avoids the constants that method forbids.
+    So results stay comparable with Meta's.</li>
+  <li>Specs are never weakened to make a proof pass.</li>
+  <li>When λHoare disagrees with the reference (LHL's interpreter, <code>rustc</code> or Miri), the reference wins.
+    The clauses are fixed and a regression test is added.</li>
+</ul>
+<p class="note">ELPI can be buggy and the search can be clever. Neither matters for soundness, because every result passes through the
+  kernel as an ordinary Lean term.</p>
+</section>
+
+<!-- 9 -->
+<section class="chapter" id="c9"><span class="num">CHAPTER 9</span>
+<h2>Safe Rust</h2>
+<p>Track B points the same machinery at real Rust crates.</p>
+<pre>Rust crate ─cargo lh─► Charon LLBC JSON ─ELPI translator─► LLBC term
+           ─lh.rs.* proof layer─► proof over the exported LLBC semantics ─► Lean kernel</pre>
+<ol>
+  <li><strong>Semantics as an LF signature (R1).</strong> Safe LLBC (values, places, loans and borrows,
+    <code>Box</code>, ADTs, <code>match</code>, loops, calls, panics as faults), after Ho and Protzenko,
+    is written as one checked LF signature and exported to Lean. That file is the trusted semantics.
+    An ELPI interpreter for it is conformance-tested against <code>rustc</code> and Miri on generated inputs.</li>
+  <li><strong>Translator and specs (R2).</strong> There is one ELPI clause per LLBC JSON form. <code>cargo lh</code> runs Charon,
+    the translator and Lean. The <code>lh-spec</code> crate gives Prusti-style <code>requires</code>, <code>ensures</code>,
+    <code>old</code>, <code>result</code>, <code>forall</code> and <code>exists</code>.</li>
+  <li><strong>Proof rules (R3).</strong> WP and Hoare-style rules over LLBC, proved sound in Lean against the exported semantics.</li>
+  <li><strong>Real crates (R4).</strong> <code>std</code> functions enter as <em>assumed contracts</em>, which are hypotheses in the
+    theorem statement and never axioms. Two or three real crates will be verified end to end.</li>
+</ol>
+<h3>Why it's "meta"</h3>
+<p>The Rust semantics is not hand-coded in Lean. It is a <em>signature</em> in a logical framework, so it is a description of a
+  language that both λProlog and Lean can read. The same clauses that run a Rust function also justify a
+  proof about it, and binders in the signature do the work for symbolic values. One definition gives three uses.</p>
+<p class="note"><strong>What a Rust theorem means:</strong> the function meets its contract <em>under λHoare's LLBC
+  semantics</em>, given the assumed <code>std</code> contracts. How faithful that semantics is gets settled outside the kernel,
+  by conformance tests against <code>rustc</code> and Miri. And "not refuted" never means "correct".</p>
+</section>
+
+<!-- 10 -->
+<section class="chapter" id="c10"><span class="num">CHAPTER 10</span>
+<h2>Agents in the loop</h2>
+<p>LHL showed that LLM agents can write kernel-checked proofs. λHoare changes what the agent has to write:</p>
+<table>
+  <tr><th>Without λHoare</th><th>With λHoare</th></tr>
+  <tr><td>every middle assertion, every rule application, every <code>∀</code> intro</td><td>invariants and contracts only</td></tr>
+  <tr><td>a long Lean proof script, which is fragile</td><td>a short <code>Annots</code> value, which is data</td></tr>
+  <tr><td>a failed proof gives an error message</td><td>a failed spec gives a checked counterexample</td></tr>
+</table>
+<p>A smaller, typed target is easier for a model to hit and easier for a human to review. The kernel stays the
+  judge either way. The evaluation (milestone M5) is pre-registered and runs through LHL's own grader, with and
+  without an LLM, so the numbers can be compared directly with Meta's.</p>
+</section>
+
+<!-- glossary -->
+<section class="chapter" id="gloss"><span class="num">APPENDIX</span>
+<h2>Glossary &amp; further reading</h2>
+<table>
+  <tr><td><strong>Assertion</strong></td><td>a function from states to propositions; a λ-term in ELPI.</td></tr>
+  <tr><td><strong>Intermediate assertion</strong></td><td>the <code>M</code> of <code>WpD.seq</code> or the <code>R</code> of <code>HoareP.seq</code>; inferred by unification.</td></tr>
+  <tr><td><strong>Certificate</strong></td><td>an LHL <code>Annots</code> value holding invariants and contracts. It is untrusted.</td></tr>
+  <tr><td><strong>Refutation</strong></td><td>a kernel-checked theorem <code>¬ Holds spec prog</code>, built from a counterexample.</td></tr>
+  <tr><td><strong>LLBC</strong></td><td>Charon's low-level borrow calculus, the Rust intermediate form λHoare reasons about.</td></tr>
+  <tr><td><strong>Rust image</strong></td><td>the term the translator produces from a Rust function. Theorems are stated about it.</td></tr>
+  <tr><td><strong>Assumed contract</strong></td><td>a <code>std</code> function's spec, taken as a hypothesis of the theorem.</td></tr>
+</table>
+
+<h3>Sources</h3>
+<ul>
+  <li>Meta Superintelligence Labs, <em>Leanified Hoare Logic</em>, <a href="https://arxiv.org/abs/2612.19763">arXiv:2612.19763</a>,
+    <a href="https://github.com/facebookresearch/leanified-hoare-logic">code</a>,
+    <a href="https://research.meta.ai/blog/code-proof-for-everybody">blog</a>.</li>
+  <li>D. Miller and G. Nadathur, <em>Programming with Higher-Order Logic</em>, Cambridge University Press, 2012.</li>
+  <li>C. Dunchev, F. Guidi, C. Sacerdoti Coen and E. Tassi, <em>ELPI: fast, embeddable λProlog interpreter</em>, LPAR-20, 2015.</li>
+  <li>S. Ho and J. Protzenko, <em>Aeneas: Rust verification by functional translation</em>, ICFP 2022.</li>
+  <li>Z. Chihani, D. Miller and F. Renaud, <em>A semantic framework for proof evidence</em>, JAR 2017.</li>
+</ul>
+
+<h3>Books by the author</h3>
+<ul>
+  <li><a href="https://leanpub.com/lean4rustandagents"><strong>Lean 4, Rust and Agents</strong></a>, on the spec layer for Rust developers and checking agent-written Rust.</li>
+  <li><a href="https://leanpub.com/logic4agenticai"><strong>Logic for Agents</strong></a>, on building neurosymbolic AI with Elpi.</li>
+  <li><a href="https://leanpub.com/littleelpier"><strong>Little Elpier</strong></a>, on higher-order logic, types and λProlog, one question at a time.</li>
+  <li><a href="https://leanpub.com/littleleaner"><strong>Little Leaner</strong></a>, on dependent types in core Lean 4.</li>
+</ul>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <div>© 2026 Volodymyr Pavlyshyn · <a href="../">λHoare</a> · Apache-2.0</div>
+  <div><a href="../impressum.html">Impressum</a><a href="../datenschutz.html">Datenschutz</a><a href="../agb.html">AGB</a></div>
+</div></footer>
+</body>
+</html>
