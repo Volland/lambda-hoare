@@ -5,14 +5,25 @@ Proving Rust functions correct: a WP judgment over the exported LLBC semantics, 
 ## ADDED Requirements
 
 ### Requirement: WP rules over LLBC
-`rust/LambdaHoareRust/Proof/Wp.lean` SHALL define `LambdaHoare.Rust.Proof.Wp` and `WpBlock` with one constructor per LLBC statement form of R1's signature. `WpBlock.cons` SHALL take the intermediate assertion `M` as `LHL.WP.WpD.seq` does, `Wp.loop` an invariant, `Wp.call` the callee's contract from `Γ`, and `Wp.opaque` the assumed contract of the trace head. Premises SHALL use the evaluators of `Proof/Eval.lean`.
+`rust/LambdaHoareRust/Proof/Wp.lean` SHALL define `LambdaHoare.Rust.Proof.Wp` and `WpBlock` with one constructor per LLBC statement form of R1's signature. `WpBlock.cons` SHALL take the intermediate assertion `M` as `LHL.WP.WpD.seq` does, `Wp.loop` an invariant, `Wp.call` the callee's contract from `Γ`, and `Wp.opaque` the assumed contract that `ext` gives the callee. Both SHALL take `ext : ExtContracts` beside `Γ`. Premises SHALL use the evaluators of `Proof/Eval.lean`.
 
 #### Scenario: One rule per statement form
 - **WHEN** `scripts/check-rs-mirror.py --proof` compares `Wp`/`WpBlock` constructors with R1's `exec` and `exec_block` constants
 - **THEN** every statement form has a `Wp` rule (`assign`, `assert_ok`, `switch_hit`, `switch_fallback`, `loop`, `break`, `continue`, `call`, `opaque`, `ret`, `drop`, `storage`, `nop`), or a listed reason why it has none (`panic`, `undefined`: no rule, since they fault)
 
+### Requirement: Opaque-call rule
+`Wp.opaque` SHALL require that the callee has a contract in `ext` whose `pre` holds of the argument views, and that `Q` holds after every answer that satisfies its `post`; an `r_panic` answer the `post` admits SHALL make the rule unprovable. It SHALL have no premise for an unanswered call, which ends in `o_env`.
+
+#### Scenario: No contract, no rule
+- **WHEN** `lh_rs_wp` meets an opaque call to a function with no contract in `ext`
+- **THEN** it fails naming the function, and builds no term
+
+#### Scenario: A contract that admits panics blocks the proof
+- **WHEN** `ext` holds a contract for `vec_pop` whose `post` admits `r_panic` and `lh_rs_wp` proves a function that calls it
+- **THEN** it fails at `Wp.opaque` with the open goal showing the panic case
+
 ### Requirement: Soundness against the export
-The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → Wp F Γ s Q st → LambdaHoare.Rust.Safe F s st Q`, with the same `Q : Llbc.Outcome → Prop` on both sides (R1's single form of `Safe`), its block form, and `fnProvable_holds : FnProvable ext prog f spec → LambdaHoare.Rust.FnHolds ext prog f spec`, by induction on `Llbc.Exec`, with no `sorry` and only the standard axioms.
+The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → (∀ fr n tr, st = .st_mk fr n tr → TraceOk ext tr) → Wp F Γ ext s Q st → LambdaHoare.Rust.Safe F s st Q`, with the same `Q : Llbc.Outcome → Prop` on both sides (R1's single form of `Safe`), its block form, and `fnProvable_holds : FnProvable ext prog f spec → LambdaHoare.Rust.FnHolds ext prog f spec`, by induction on `Llbc.Exec`, with no `sorry` and only the standard axioms.
 
 #### Scenario: Soundness is axiom-clean
 - **WHEN** `rust/tests/Axioms.lean` runs `#print axioms LambdaHoare.Rust.Proof.fnProvable_holds` under `#guard_msgs`

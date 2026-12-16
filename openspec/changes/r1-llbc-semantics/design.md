@@ -90,7 +90,7 @@ Totality of the expression families does not cover `exec` itself, whose loops ma
 
 - The state is `st Frames NextLoan Trace`.
 - A call to a function the table marks `opaque` consumes the head event `ev F Args Ret Outs` of `Trace`. That event gives the return value (or `r_panic`) and the new values behind each `&mut` argument.
-- An empty trace, or a head that names another function or other arguments, gives the outcome `o_env` (rule `call_opaque_env`): the environment did not answer this call. `Safe` admits `o_env`.
+- An empty trace, or a head that names another function or other arguments, gives the outcome `o_env` (rule `call_opaque_env`): the environment did not answer this call. `Safe` admits `o_env`. Like `o_fault`, `o_env` ends the block or loop that contains it.
 - Theorems quantify over every trace whose events satisfy the assumed contracts (R4): `∀ tr, TraceOk contracts tr → Safe …`.
 
 Why `o_env` and not `f_stuck` (review finding C-1): `TraceOk` constrains only events of contracted functions, so it admits traces whose head names another function. If such a head were `f_stuck`, every `FnHolds` for a function with an opaque call would be false. Non-vacuity is kept because the quantified traces always include one that answers each call; for a call outside the contract's `pre`, or to a function with no contract, that answer may be `r_panic`, which breaks `Safe`.
@@ -113,7 +113,7 @@ A short list of core functions whose meaning is structural are not opaque. These
 
 - `Contract` (`pre : List Val → Prop`, and `post : List Val → Val → List Val → Prop` over arguments, result and final values behind `&mut` arguments);
 - `Safe F s st (Q : Outcome → Prop) := ∀ o, Exec F s st o → o = .o_env ∨ (Q o ∧ ∀ f, o ≠ .o_fault f)`, one form over outcomes, so returns (`o_ret`), loop exits and normal completion are all judged by `Q`;
-- `EntryState`, `ExtContract`, `TraceOk ext tr` and `FnHolds ext prog f spec` (for every trace with `TraceOk ext`, every entry the precondition admits is `Safe` for the `Q` that relates `o_ret` to `spec.post`). The table `ext` of assumed contracts therefore appears in every statement.
+- `EntryState`, `ExtContract`, `ExtContracts := List (Nat × ExtContract)` (keyed by the function id in trace events), `TraceOk ext tr` and `FnHolds ext prog f spec` (for every trace with `TraceOk ext`, every entry the precondition admits is `Safe` for the `Q` that relates `o_ret` to `spec.post`). The table `ext` of assumed contracts therefore appears in every statement.
 
 **Rejected:** generating them from LF. `Safe` quantifies over all outcomes and is not an inductive judgment, so `lf_export` cannot produce it.
 

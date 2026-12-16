@@ -129,4 +129,4 @@ Fixes from the 2026-12-16 architecture review (`openspec/reviews/2026-12-16-all.
 - cites:: [[decisions#Unanswered opaque calls are environment outcomes]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Certificates hold no cuts]] {intent: usesConclusionsFrom}
 
-The review report and its re-run hold the findings and their status. Status: applied to the proposed changes, 2026-12-16.
+The review report (`openspec/reviews/2026-12-16-all.md`) and its re-run (`2026-12-16-all-rerun.md`) hold the findings and their status. Status: applied to the proposed changes, 2026-12-16; re-run found one Major (R3 soundness needed `TraceOk`), fixed.

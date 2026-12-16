@@ -81,6 +81,17 @@ A `Call` to a function the table marks opaque SHALL consume the trace's head eve
 - **WHEN** the same image runs with a trace whose first event names `vec_pop`, and again with the empty trace
 - **THEN** both outcomes are `o_env` with rule `call_opaque_env`, and neither is an `o_fault`
 
+### Requirement: Environment outcomes end their block
+Block and loop rules SHALL propagate `o_env` from a statement or a loop body without running the rest of the block or another iteration, as they propagate `o_fault`.
+
+#### Scenario: Code after an unanswered call does not run
+- **WHEN** the image of `fn p(v: &mut Vec<u32>, a: [u32; 2], i: usize) -> u32 { v.push(2); a[i] }` runs with `i = 5` and the empty trace
+- **THEN** the outcome is `o_env`, not `o_fault (f_panic fk_bounds)`
+
+#### Scenario: A loop stops on an unanswered call
+- **WHEN** the image of `fn q(v: &mut Vec<u32>) { loop { v.push(1); } }` runs with a trace of one `vec_push` event
+- **THEN** the outcome is `o_env` after the second iteration's call
+
 ### Requirement: Structural core builtins
 The signature SHALL give rules, not trace events, to the few core functions whose meaning is structural and which Charon leaves as calls (as S5 shows): `core::slice::<impl [T]>::len`, `alloc::boxed::Box::new` and `core::num::<impl uN/iN>::wrapping_{add,sub,mul}`. The translator SHALL map exactly these paths to `builtin_*` calls.
 
@@ -93,11 +104,18 @@ The signature SHALL give rules, not trace events, to the few core functions whos
 - **THEN** it returns `v_int u8 44`
 
 ### Requirement: Statement file
-`rust/LambdaHoareRust/Statement.lean` SHALL define, in at most 120 lines, `LambdaHoare.Rust.Contract`, `ExtContract`, `EntryState`, `Safe`, `TraceOk` and `FnHolds`, as the requirement `Safe, TraceOk and FnHolds` states. It SHALL import only `LambdaHoareRust.Llbc`. Track B theorem statements SHALL mention only these, the export and the program or spec under test.
+`rust/LambdaHoareRust/Statement.lean` SHALL define, in at most 120 lines, `LambdaHoare.Rust.Contract`, `ExtContract`, `ExtContracts`, `EntryState`, `Safe`, `TraceOk` and `FnHolds`, as the requirement `Safe, TraceOk and FnHolds` states. It SHALL import only `LambdaHoareRust.Llbc`. Track B theorem statements SHALL mention only these, the export and the program or spec under test.
 
 #### Scenario: Statement file is small and self-contained
 - **WHEN** CI checks `Statement.lean`
 - **THEN** it has at most 120 lines, imports only `LambdaHoareRust.Llbc`, and `lake env lean rust/LambdaHoareRust/Statement.lean` succeeds
+
+### Requirement: Contract signatures
+`Contract.post` SHALL take `(args : List Val) (ret : Val) (outs : List Val)`: a function's own contract describes a return. `ExtContract.post` SHALL take `(args : List Val) (ret : RRes) (outs : List Val)`, so a trace event may answer with a panic. `ExtContracts` SHALL be `List (Nat × ExtContract)`, keyed by the function id that trace events carry; `TraceOk` and `FnHolds` take it as `ext`.
+
+#### Scenario: A contract may admit a panicking answer
+- **WHEN** `rust/tests/Statement.lean` checks `example : ExtContract := { pre := fun _ => True, post := fun _ r _ => r ≠ .r_panic }`
+- **THEN** it elaborates, and the same `post` given to a `Contract` is a type error caught by `#guard_msgs`
 
 #### Scenario: Safe is not vacuous for a stuck image
 - **WHEN** `rust/tests/Semantics.lean` proves `¬ LambdaHoare.Rust.Safe F s st (fun _ => True)` for the hand-built stuck image above, from its certified `Exec … (o_fault f_stuck)` derivation
@@ -112,7 +130,7 @@ The signature SHALL give rules, not trace events, to the few core functions whos
 - **THEN** the theorem checks
 
 #### Scenario: push2 holds under its contract for every trace
-- **WHEN** `rust/tests/Semantics.lean` proves by hand `push2_holds : FnHolds [vecPushExt] push2Image push2Id push2Spec`, where `vecPushExt` is the hand-written test contract of `vec_push` (pre `True`; post: no panic and the exit view is the entry view with the argument appended) and `push2Spec` has pre `True` and post "the exit view of `v` is the entry view with `2` appended"
+- **WHEN** `rust/tests/Semantics.lean` proves by hand `push2_holds : FnHolds [vecPushExt] push2Image push2Id push2Spec`, where `vecPushExt` pairs the id of `vec_push` with its hand-written test contract (pre `True`; post: no panic and the exit view is the entry view with the argument appended) and `push2Spec` has pre `True` and post "the exit view of `v` is the entry view with `2` appended"
 - **THEN** the theorem checks, its proof covers the empty-trace and mismatched-trace cases through `o_env`, and `#print axioms` lists at most `propext`, `Classical.choice` and `Quot.sound`
 
 #### Scenario: A panicking answer breaks FnHolds
@@ -120,7 +138,7 @@ The signature SHALL give rules, not trace events, to the few core functions whos
 - **THEN** the theorem checks, and `#print axioms` lists at most `propext`, `Classical.choice` and `Quot.sound`
 
 ### Requirement: Exec is deterministic and fuel-adequate
-The project SHALL prove `Llbc.exec_deterministic : Exec F s st o₁ → Exec F s st o₂ → o₁ = o₂`. It SHALL define a structural `exec? (fuel : Nat) F s st : Option Outcome` with `exec?_sound : exec? n F s st = some o → Exec F s st o`, and `exec?_loopfree_total`: a statement with no `Loop` and no call reaches `some o` at a fuel bounded by its depth. A missing `exec` rule then shows up as `none` on loop-free code. All three theorems SHALL be axiom-clean.
+The project SHALL prove `Llbc.exec_deterministic : Exec F s st o₁ → Exec F s st o₂ → o₁ = o₂`. It SHALL define a structural `exec? (fuel : Nat) F s st : Option Outcome` with `exec?_sound : exec? n F s st = some o → Exec F s st o`, and `exec?_loopfree_total`: a statement with no `Loop` and no call to a function with a body reaches `some o` at a fuel bounded by its depth; opaque calls and builtins count. A missing rule then shows as `none`. All three theorems SHALL be axiom-clean.
 
 #### Scenario: Unmatched break is a fault, not a missing derivation
 - **WHEN** `exec? 10` runs an image containing `s_break 3` inside a single loop

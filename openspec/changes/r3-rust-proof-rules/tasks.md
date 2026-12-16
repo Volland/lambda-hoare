@@ -19,7 +19,8 @@
 - [ ] 3.1 `rust/elpi/lh_rs_proof.elpi`: `pred` declarations; eigenstate construction from R2 images (concrete shape, symbolic payloads)
 - [ ] 3.2 Clauses for `WpBlock.cons`/`nil`, `Wp.assign`, `Wp.assert_ok`, `Wp.nop`/`storage`/`drop`, with `M` by pattern unification; `% @tg: implements:: [[openspec:rs-proof#Proof terms built in ELPI]]`
 - [ ] 3.3 Clauses for `switch_*`, `loop` (invariant from the certificate by pre-order index), `break`, `continue`, `ret`
-- [ ] 3.4 Clauses for `call` (contract from `Γ`, fresh exit views) and `opaque` (assumed contract of the trace head)
+- [ ] 3.4 Clauses for `call` (contract from `Γ`, fresh exit views) and `opaque` (the callee's contract in `ext`; no premise for `o_env`)
+- [ ] 3.4a Opaque-call tests: `-- @tg: verifies:: [[openspec:rs-proof#Opaque-call rule#No contract, no rule]]`, `-- @tg: verifies:: [[openspec:rs-proof#Opaque-call rule#A contract that admits panics blocks the proof]]`
 - [ ] 3.5 Candidate backtracking with depth and time budget, and failure reports; `% @tg: implements:: [[openspec:rs-proof#Certificate search]]`
 
 ## 4. Tactic

@@ -33,7 +33,7 @@ Aeneas's symbolic semantics (Ho, Fromherz and Protzenko, ICFP 2024) runs LLBC on
 
 ### D-R3.1 The Rust WP is a Lean inductive proved sound, not part of the export (new)
 
-**Choice:** `Wp` and `WpBlock` are hand-written Lean inductives in `Proof/Wp.lean`, with `Wp.sound : Valid F Γ → Wp F Γ s Q st → Safe F s st Q` proved by induction on `Exec`.
+**Choice:** `Wp` and `WpBlock` are hand-written Lean inductives in `Proof/Wp.lean`, with `Wp.sound : Valid F Γ → (∀ fr n tr, st = .st_mk fr n tr → TraceOk ext tr) → Wp F Γ ext s Q st → Safe F s st Q` proved by induction on `Exec`. The `TraceOk` hypothesis is what makes the `opaque` case sound; it holds of every suffix of a `TraceOk` trace, so it survives the events a run consumes.
 
 **Rejected:**
 
@@ -106,12 +106,13 @@ The rule for a block `s ; rest` mirrors `WpD.seq` (`LHL/WP/WP.lean:127`):
 ```lean
 -- Proof/Wp.lean
 | cons {Q st s rest} (M : Llbc.St → Prop) :
-    Wp F Γ s (onOk M Q) st → (∀ τ, M τ → WpBlock F Γ rest Q τ) →
-    WpBlock F Γ (.b_cons s rest) Q st
+    Wp F Γ ext s (onOk M Q) st → (∀ τ, M τ → WpBlock F Γ ext rest Q τ) →
+    WpBlock F Γ ext (.b_cons s rest) Q st
 ```
 
 ```
 % WpBlock.cons — rust/LambdaHoareRust/Proof/Wp.lean; mirrors WpD.seq (LHL/WP/WP.lean:127)
+% G carries both Γ and ext.
 % rest first, at an eigenstate t: the side conditions it cannot close are collected into M t
 % (pattern unification, M applied to the eigenvariable t); then s is proved against onOk M Q.
 pred lh.rs.wp.block i:term, i:term, i:term, i:term, i:term, o:term.

@@ -264,9 +264,10 @@ Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
 
 ## RsAnnots has the shape of LHL's Annots
 
-Rust certificates, `RsAnnots`, have the same shape as LHL's `Annots`: per function a contract, invariants and cuts in pre-order.
+Rust certificates, `RsAnnots`, have the shape of LHL's `Annots` without cuts: per function a contract and loop invariants in pre-order.
 
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
+- motivated_by:: [[decisions#Certificates hold no cuts]]
 
 Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
 
