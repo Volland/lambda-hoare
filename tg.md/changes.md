@@ -51,8 +51,15 @@ The higher-order proof layer: one clause per `WpD` and `HoareP` rule emitting pr
 
 - cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Certificates are LHL Annots in Lean files]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Assertions are ELPI functions over reflected states]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Second premise first]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Loop invariants framed as in LHL's VCGen]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Residual tactics fixed per method]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Candidates filtered by execution, retried in Lean]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Arm check reuses LHL's check C7]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#M3 scenarios amended to the built proof layer]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m3-proof-layer/`, Track A. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-16-m3-proof-layer/`, Track A, capabilities `lh-proof-layer`, `lh-certificates`, `lh-wp`, `lh-hoare`. Status: archived, 2026-12-16. `lh_wp` and `lh_hoare` prove `svSafe`, `arrayMax`, `factProg`, `clampProg` and `searchProg` from certificates with invariants and contracts only (no intermediate assertion), each axiom-clean and inside its arm; `using` is needed by three programs. Measurements in `bench/results/M3.json`. See [[wp-rules]], [[hoare-rules]].
 
 ## M4 — VCGen and opsem
 

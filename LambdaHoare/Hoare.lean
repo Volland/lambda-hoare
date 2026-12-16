@@ -28,6 +28,12 @@ def hoareMethod : Method where
   doc := "docs/proof-layer.md#residual-goals"
   stmt := ``LHL.Hoare.ProgramProvable
   ofSpecs := ``LHL.Hoare.programProvable_of_specs
+  rule := fun
+    | "whileDo" => "HoareP.whileDo — Hoare/Hoare.lean:L133"
+    | "call" => "HoareP.call — Hoare/Hoare.lean:L113"
+    | "seq" => "HoareP.seq — Hoare/Hoare.lean:L124"
+    | "exit" => "HoareP.ret/retv/skip — Hoare/Hoare.lean:L81"
+    | _ => "HoareP leaf — Hoare/Hoare.lean:L79"
   parts := fun t => do
     let t ← whnfR t
     unless t.isAppOfArity ``LHL.Hoare.HoareP 5 do
@@ -39,11 +45,12 @@ def hoareMethod : Method where
     return (s, a[4]!, fun s' q =>
       mkAppN t.getAppFn #[a[0]!, a[1]!, .lam n ty (mkApp3 (mkConst ``Eq [1]) ty (.bvar 0) s') bi, a[3]!, q])
 
-syntax (name := lhHoare) "lh_hoare" (" cert:=" ident)? (" using " tacticSeq)? : tactic
+syntax (name := lhHoare) "lh_hoare" (" cert:=" ident)? (" candidates:=" ident)? (" using " tacticSeq)? : tactic
 
 @[tactic lhHoare] unsafe def evalLhHoare : Tactic := fun stx => do
   let cert := if stx[1].getNumArgs > 0 then some stx[1][1] else none
-  let tac := if stx[2].getNumArgs > 0 then some stx[2][1] else none
-  run hoareMethod cert tac
+  let cands := if stx[2].getNumArgs > 0 then some stx[2][1] else none
+  let tac := if stx[3].getNumArgs > 0 then some stx[3][1] else none
+  run hoareMethod cert tac cands
 
 end LambdaHoare.Hoare

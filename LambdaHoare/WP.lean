@@ -26,17 +26,24 @@ def wpMethod : Method where
   doc := "docs/proof-layer.md#residual-goals"
   stmt := ``LHL.WP.ProgramProvable
   ofSpecs := ``LHL.WP.programProvable_of_specs
+  rule := fun
+    | "whileDo" => "WpD.whileDo — WP/WP.lean:L142"
+    | "call" => "WpD.call — WP/WP.lean:L151"
+    | "seq" => "WpD.seq — WP/WP.lean:L127"
+    | "exit" => "WpD.ret/retv/skip — WP/WP.lean:L84"
+    | _ => "WpD leaf — WP/WP.lean:L83"
   parts := fun t => do
     let t ← whnfR t
     unless t.isAppOfArity ``LHL.WP.WpD 5 do throwError "lh_wp: expected a WpD goal, got {t}"
     let a := t.getAppArgs
     return (a[4]!, a[3]!, fun s q => mkAppN t.getAppFn #[a[0]!, a[1]!, a[2]!, q, s])
 
-syntax (name := lhWp) "lh_wp" (" cert:=" ident)? (" using " tacticSeq)? : tactic
+syntax (name := lhWp) "lh_wp" (" cert:=" ident)? (" candidates:=" ident)? (" using " tacticSeq)? : tactic
 
 @[tactic lhWp] unsafe def evalLhWp : Tactic := fun stx => do
   let cert := if stx[1].getNumArgs > 0 then some stx[1][1] else none
-  let tac := if stx[2].getNumArgs > 0 then some stx[2][1] else none
-  run wpMethod cert tac
+  let cands := if stx[2].getNumArgs > 0 then some stx[2][1] else none
+  let tac := if stx[3].getNumArgs > 0 then some stx[3][1] else none
+  run wpMethod cert tac cands
 
 end LambdaHoare.WP

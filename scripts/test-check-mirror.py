@@ -55,6 +55,19 @@ def main() -> int:
         code, out = run("--root", str(lhl))
         ok &= check(code == 1 and "mislined: BigStep.while_true_ok header L560, source L561" in out.splitlines(),
                     "line drift is reported mislined")
+    # @tg: verifies:: [[openspec:lh-proof-layer#Proof rule clauses mirror WpD and HoareP#Full coverage passes]]
+    code, out = run("--proof")
+    ok &= check(code == 0 and out.startswith("WpD 17/17, HoareP 15/15"), "proof layer mirror passes")
+    with tempfile.TemporaryDirectory() as tmp:
+        # @tg: verifies:: [[openspec:lh-proof-layer#Proof rule clauses mirror WpD and HoareP#Missing clause is named]]
+        elpi = pathlib.Path(tmp) / "elpi"
+        shutil.copytree(ROOT / "elpi", elpi)
+        f = elpi / "lh_wp.elpi"
+        f.write_text("\n".join(l for l in f.read_text().splitlines()
+                               if not l.startswith("% WpD.assume_false — WP/WP.lean:L116")) + "\n")
+        code, out = run("--proof", "--elpi", str(elpi))
+        ok &= check(code == 1 and "missing: LHL.WP.WpD.assume_false (LHL/WP/WP.lean:116)" in out.splitlines(),
+                    "removed proof clause header is named")
     return 0 if ok else 1
 
 

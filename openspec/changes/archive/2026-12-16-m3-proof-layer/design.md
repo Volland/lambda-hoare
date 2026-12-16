@@ -46,7 +46,7 @@ WP: `first | wp_eval_omega | omega | simp_all`; Hoare: `first | hoare_simp_omega
 
 ### D-M3-5 Candidates filtered by execution in ELPI, retried in Lean
 
-lean-elpi v0.4.6 has no builtin that runs a Lean tactic from ELPI (`lib/elpi/lean.ltac.elpi` only has `intro`, `exact`, `apply` and combinators), so ELPI cannot backtrack on a residual goal that `omega` rejects. ELPI backtracks over candidates on what it can decide itself: loop count, and invariants false on a concrete run of the M1 execution layer (decidable invariants only). Survivors are tried in Lean with `saveState`/`restore`. Rejected: adding a `lean.tactic` builtin to lean-elpi (a change to a sibling repository; revisit if the Lean loop dominates `bench/results/M3.json`).
+lean-elpi v0.4.6 has no builtin that runs a Lean tactic from ELPI (`lib/elpi/lean.ltac.elpi` only has `intro`, `exact`, `apply` and combinators), so ELPI cannot backtrack on a residual goal that `omega` rejects. Candidates are filtered on what can be decided without a proof: loop count, and invariants false on a concrete run (decidable invariants only). As built, the run is a Lean-side interpreter over LHL's own `evalExpr`/`evalBExpr` that records loop heads (`LambdaHoare/Candidates.lean`), compiled once per goal, rather than the ELPI execution layer: the domain (scalars in `-2..3`, arrays of their declared size up to 3) has hundreds of entry states, each a separate ELPI query otherwise. Survivors are tried in Lean with `saveState`/`restore`. Rejected: adding a `lean.tactic` builtin to lean-elpi (a change to a sibling repository; revisit if the Lean loop dominates `bench/results/M3.json`).
 
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {note: "candidate-list extension"}
 - motivated_by:: [[decisions#Refutation search with harvested constants]] {weight: secondary}
@@ -113,7 +113,7 @@ The `R` comes from the `whileDo` clause (the framed invariant); the `P` of `lass
 - **LHL helper names change** → pinned commit; `scripts/list-lhl-names.py` checks `ite_bw`, `strengthen`, `WpD.ite_cases`, `programProvable_of_specs`.
 - **`searchProg` has no spec in LHL** → `searchSpec`/`findSpec` in `tests/Specs.lean`, reviewed by the human before `searchProg` counts.
 
-**Measurements** (`bench/results/M3.json`, one record per program × method): elaboration time, kernel check time, heartbeats, proof-term size (`Expr.size` after `instantiateMVars`), residual goals and which tactic closed each, inferred assertions by rule (`seq`, leaf, `ite`), certificate entries (contracts, invariants, cuts), candidates tried, and `chain 5…10` term sizes.
+**Measurements** (`bench/results/M3.json`, one record per program × method): elaboration time, kernel check time, heartbeats, proof-term size (`Expr.size` after `instantiateMVars`), residual goals and which tactic closed each, inferred assertions by rule (`seq`, leaf, `ite`), certificate entries (contracts, invariants, cuts), candidates tried, and `chain 3…7`: inferred assertions and rule applications (linear), residual goals and full term size (`2^(n+1)`, one goal per path without cuts).
 
 ## Agent-facing design
 

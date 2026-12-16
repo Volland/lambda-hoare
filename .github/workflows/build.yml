@@ -26,8 +26,11 @@ jobs:
       - name: execution-layer mirror
         run: |
           python3 -I scripts/check-mirror.py
+          python3 -I scripts/check-mirror.py --proof
           python3 -I scripts/test-check-mirror.py
           python3 -I scripts/list-lhl-names.py
+      - name: proof-layer measurements
+        run: python3 -I bench/run_m3.py --chain 3..5 --out /tmp/M3.json
 
   track-b:
     runs-on: ubuntu-latest

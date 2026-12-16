@@ -7,9 +7,9 @@
 % assertion `M` (filled from its hypothesis), or the body's entry and the loop premises (filled
 % with residual goals `?_`, closed in Lean by `wp_eval_omega | omega | simp_all`).
 %
-% @tg: implements:: [[openspec:lh-wp#lh_wp proves LHL.WP.ProgramProvable]]
-% @tg: implements:: [[openspec:lh-proof-layer#Proof rule clauses mirror WpD and HoareP]] {confidence: partial}
-% @tg: implements:: [[openspec:lh-proof-layer#ELPI builds the proof term]]
+/* @tg: implements:: [[openspec:lh-wp#lh_wp proves LHL.WP.ProgramProvable]] */
+/* @tg: implements:: [[openspec:lh-proof-layer#Proof rule clauses mirror WpD and HoareP]] {confidence: partial} */
+/* @tg: implements:: [[openspec:lh-proof-layer#ELPI builds the proof term]] */
 
 % What `c` owes on its exits: `post.q Q` the Lean postcondition `Q`; `post.inv I Q` is
 % `onOk I Q` with `I` an invariant (one obligation); `post.seq M Q` is `onOk M Q` with `M` the
@@ -36,8 +36,8 @@ lh.wp.fact how.obl F [ob.at F P] P.
 
 pred lh.wp i:lh.cmd, i:post, i:lx, i:int, o:list ob, o:lx.
 
-% @tg: implements:: [[openspec:lh-proof-layer#Intermediate assertions by higher-order unification]]
-% @tg: implements:: [[openspec:lh-wp#WP sequence assertion by unification]]
+/* @tg: implements:: [[openspec:lh-proof-layer#Intermediate assertions by higher-order unification]] */
+/* @tg: implements:: [[openspec:lh-wp#WP sequence assertion by unification]] */
 % WpD.seq — WP/WP.lean:L127
 lh.wp (c.seq C1 C2) Post S K Obls Pf :- !,
   K2 is K + {lh.nloops C1},
@@ -47,7 +47,7 @@ lh.wp (c.seq C1 C2) Post S K Obls Pf :- !,
   (pi t\ lh.conj (M t) (MF t)),
   Pf = lx.ap [lx.t "LHL.WP.WpD.seq", lx.lam "τ" MF, P1, lx.lam "τ" (t\ lx.lam "hm" (P2 t))].
 
-% @tg: implements:: [[openspec:lh-wp#WP guards split in Lean]]
+/* @tg: implements:: [[openspec:lh-wp#WP guards split in Lean]] */
 % WpD.ite_true — WP/WP.lean:L131
 lh.wp (c.ite B C1 _) Post S K Obls (lx.ap [lx.t "LHL.WP.WpD.ite_true", lx.t "rfl", P]) :-
   lh.bval B S (lx.t "true") how.rfl, !, lh.wp C1 Post S K Obls P.
@@ -70,16 +70,17 @@ pred lh.wp.def i:lh.how, i:lh.bexpr, i:lx, i:lx, o:list ob, o:lx.
 lh.wp.def how.rfl _ _ V [] (lx.anon [V, lx.t "rfl"]) :- !.
 lh.wp.def how.obl B S _ [ob.at F P] P :- lh.evalb.def B S F.
 
-% @tg: implements:: [[openspec:lh-wp#WP loops from certificate invariants]]
+/* @tg: implements:: [[openspec:lh-wp#WP loops from certificate invariants]] */
 % WpD.whileDo — WP/WP.lean:L142
 lh.wp (c.while B C) Post S K [ob.at (I S) P0] Pf :- !,
   lh.framed.inv K (c.while B C) S I,
   K1 is K + 1,
+  lh.loop.tag K "def" TD, lh.loop.tag K "body" TB, lh.loop.tag K "exit" TX,
   (pi t\ pi hi\ lh.bval B t (V t) (R t), lh.wp.def (R t) B t (V t) (OD t hi) (PD t hi),
-                lh.holes (OD t hi)),
+                lh.holes.tag TD (OD t hi)),
   (pi t\ pi hi\ pi hb\ lh.wp C (post.inv I Post) t K1 (OB t hi hb) (PB t hi hb),
-                        lh.holes (OB t hi hb)),
-  (pi t\ pi hi\ pi hb\ lh.post.ok Post t (OX t hi hb) (PX t hi hb), lh.holes (OX t hi hb)),
+                        lh.holes.tag TB (OB t hi hb)),
+  (pi t\ pi hi\ pi hb\ lh.post.ok Post t (OX t hi hb) (PX t hi hb), lh.holes.tag TX (OX t hi hb)),
   Pf = lx.ap [lx.t "LHL.WP.WpD.whileDo", lx.lam "τ" I, P0,
               lx.lam "τ" (t\ lx.lam "hI" (PD t)),
               lx.lam "τ" (t\ lx.lam "hI" (hi\ lx.lam "hb" (PB t hi))),
@@ -152,7 +153,7 @@ lh.wp (c.retv E) Post S _ Obls Pf :- !,
   lh.post.ret Post {lh.x.retv V S} OQ PQ, std.append OE OQ Obls,
   Pf = lx.ap [lx.t "LHL.WP.WpD.retv", lx.named "v" V, PE, PQ].
 
-% @tg: implements:: [[openspec:lh-wp#WP calls by contract]]
+/* @tg: implements:: [[openspec:lh-wp#WP calls by contract]] */
 % WpD.call — WP/WP.lean:L151 (through WpD.call_returning — WP/WPHelpers.lean:L1217 and
 % WpD.call_void — WP/WPHelpers.lean:L1230 for the contract shapes LHL gives derived rules for)
 lh.wp (c.call Pn Args) Post S _ Obls Pf :- !,
@@ -220,8 +221,10 @@ lh.wp.body C S Q Src NObl :-
   lh.wp C (post.q Q) S 0 Obls Pf, lh.count.obs Obls NObl, lh.holes Obls, lh.print Pf Src.
 
 % The query of `lh_wp`: the body of `Proc` in `ProgT`, entry state `S0`, postcondition `Q`.
+% `NS`, `NI`, `NL`: the intermediate assertions inferred (one per `seq`), conditionals and leaves.
 pred lh.wp.q i:term, i:string, i:string, i:string, i:list string, i:list lh.cinfo,
-  o:string, o:int.
-lh.wp.q ProgT Proc S0 Q Invs Cs Src N :-
+  o:string, o:int, o:int, o:int, o:int.
+lh.wp.q ProgT Proc S0 Q Invs Cs Src N NS NI NL :-
   lh.reflect.prog ProgT Prog, lh.ctx.of Prog Proc S0 Invs Cs Body Cls, !,
+  lh.nseqs Body NS, lh.nites Body NI, lh.nleaves Body NL,
   Cls => lh.wp.body Body (lx.t S0) (lx.t Q) Src N.

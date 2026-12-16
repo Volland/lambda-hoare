@@ -1,4 +1,5 @@
 import LambdaHoare.Cert
+import LambdaHoare.Candidates
 import LambdaHoare.Exec
 import LHL.WP.WPHelpers
 import LHL.Hoare.HoareHelpers
@@ -53,6 +54,7 @@ initialize registerTraceClass `lh.proof
 
 def strLit (s : String) : String := (repr s).pretty
 
+-- @tg: implements:: [[openspec:lh-proof-layer#Residual goals by method]]
 /-- A method: its tactic name, arm, LHL namespace and residual tactics. -/
 structure Method where
   tactic : String
@@ -70,6 +72,8 @@ structure Method where
   ofSpecs : Name
   /-- A body goal's entry state and postcondition, and its type rebuilt over two locals. -/
   parts : Expr → MetaM (Expr × Expr × (Expr → Expr → Expr))
+  /-- The rule headers errors name: `whileDo`, `call`, `seq` (`<Ctor> — File.lean:L<n>`). -/
+  rule : String → String
 
 /-- Statistics of one run, for `bench/run_m3.py` (trace `lh.proof`). -/
 structure Stats where
@@ -151,6 +155,11 @@ structure Body where
   query : String
   locals : Array Name
   src : String := ""
+  /-- Obligations left to Lean, and the assertions inferred: per `seq`, conditional, leaf. -/
+  obls : Nat := 0
+  seqs : Nat := 0
+  ites : Nat := 0
+  leaves : Nat := 0
 
 /-- Bind the parts of a body goal to locals and build its query.  `entry` and `post` are the
     body goal's entry state and postcondition; `rebuild s q` its type over the locals. -/
@@ -194,11 +203,45 @@ def prepareBody (m : Method) (cert : Cert) (g : MVarId) (proc : String) (entry p
   let _ := q
   let invs := ", ".intercalate (invNames.toList.map strLit)
   let query := s!"{m.query} \{\{LambdaHoare.Proof.auxProg}} {strLit proc} \"lh_s0\" \"lh_Q\" " ++
-    s!"[{invs}] [{", ".intercalate cinfos.toList}] Src N"
+    s!"[{invs}] [{", ".intercalate cinfos.toList}] Src N NS NI NL"
   return { goal := g, proc, query, locals }
 
+/-- The 1-based pre-order index of the first call of `callee` in `c`, LHL's `call<k>` marker. -/
+def callIndex (c : LHL.Cmd) (callee : String) : Option Nat :=
+  (go c 0).1
+where
+  go : LHL.Cmd → Nat → Option Nat × Nat
+    | .call p _, k | .lcall _ p _, k => if p.name == callee then (some (k + 1), k + 1) else (none, k + 1)
+    | .seq a b, k | .ite _ a b, k =>
+      match go a k with
+      | (some i, k) => (some i, k)
+      | (none, k) => go b k
+    | .whileDo _ a, k => go a k
+    | _, k => (none, k)
+
+/-- An ELPI failure (`lh.fail.json`, `elpi/lh_cert.elpi`) as the message the spec gives. -/
+unsafe def elpiError (m : Method) (cert : String) (prog : Expr) (e : String) : MetaM String := do
+  let .ok j := Json.parse e | return s!"{m.tactic}: {e}"
+  let str (k : String) : String := (j.getObjValAs? String k).toOption.getD ""
+  let idx : Nat := (j.getObjValAs? Nat "index").toOption.getD 0
+  let p := str "proc"
+  match str "kind" with
+  | "unused-invariant" =>
+    return s!"{m.tactic}: {cert}.{p}.invs[{idx}] is unused: {p} has {idx} loop{if idx == 1 then "" else "s"} (docs/proof-layer.md#loop-invariants)"
+  | "missing-invariant" =>
+    return s!"{m.tactic}: no invariant for while{idx+1} of {p}: add one to {cert}.{p}.invs (docs/proof-layer.md#loop-invariants)"
+  | "no-contract" =>
+    let callee := str "rule"
+    let pr ← evalExpr LHL.Program (mkConst ``LHL.Program) prog
+    let at_ := match LHL.findProc pr.procs ⟨p⟩ |>.bind (callIndex ·.body callee) with
+      | some k => s!" at call<{k}>" | none => ""
+    return s!"{m.tactic}: no contract for procedure {callee}, called in {p}{at_}; add (⟨\"{callee}\"⟩, …) to {cert} (docs/proof-layer.md#contracts)"
+  | "no-procedure" => return s!"{m.tactic}: the program has no procedure {p}"
+  | _ => return s!"{m.tactic}: {e}"
+
 /-- Run the ELPI queries of `bodies`, with the program bound to an auxiliary constant. -/
-unsafe def runQueries (m : Method) (prog : Expr) (bodies : Array Body) : TacticM (Array Body) := do
+unsafe def runQueries (m : Method) (prog : Expr) (bodies : Array Body) (cert : String := "none") :
+    TacticM (Array Body) := do
   let aux := `LambdaHoare.Proof.auxProg
   withoutModifyingEnv do
     addDecl (Declaration.defnDecl
@@ -210,8 +253,10 @@ unsafe def runQueries (m : Method) (prog : Expr) (bodies : Array Body) : TacticM
       match sols.head? with
       | some (.ok sol) =>
         let some src := (sol.get? "Src" : Option String) | throwError "{m.tactic}: no term"
-        out := out.push { b with src }
-      | some (.error e) => throwError "{m.tactic}: {e}"
+        let num (v : String) : Nat := ((sol.get? v : Option Int).getD 0).toNat
+        out := out.push { b with src, obls := num "N", seqs := num "NS", ites := num "NI",
+                                 leaves := num "NL" }
+      | some (.error e) => throwError (← elpiError m cert prog s!"{e}")
       | none => throwError "{m.tactic}: no clause applies to the body of {b.proc}"
     return out
 
@@ -263,24 +308,87 @@ elab "lh_destruct" : tactic => do
   setGoals [g]
 
 /-- Close a residual goal with the method's list (each entry must close it), then the `using`
-    tactic; `none` on success, else the goal as text. -/
+    tactic; `.ok` with the tactic that closed it, else `.error` with the goal as text. -/
 def closeResidual (m : Method) (unfold : Array Name) (g : MVarId) (usingTac? : Option Syntax) :
-    TacticM (Option String) := do
+    TacticM (Except String String) := do
   let names := ", ".intercalate (unfold.toList.map toString)
   let pre := s!"(intros; (try simp only [{names}] at *); (try simp only [LHL.State.gv, LHL.State.arr, LHL.GlobalState.gv, LHL.GlobalState.arr, LHL.Exit.state, LHL.Exit.retVal, LHL.calleeEntry, LHL.assignParams, LHL.Contract.returning, LHL.Contract.void] at *); lh_destruct; (try {m.normalize}); all_goals intros; all_goals lh_destruct)"
   for tac in m.residual do
-    if ← closes g s!"set_option linter.unusedSimpArgs false in ({pre} <;> {tac})" then return none
+    if ← closes g s!"set_option linter.unusedSimpArgs false in ({pre} <;> {tac})" then return .ok tac
   if let some u := usingTac? then
     let s ← saveState
     try
       setGoals [g]
       runTac s!"set_option linter.unusedSimpArgs false in {pre}"
-      if (← getUnsolvedGoals).isEmpty then return none
+      if (← getUnsolvedGoals).isEmpty then return .ok "normalization"
       evalTactic u
-      if (← getUnsolvedGoals).isEmpty then return none
+      if (← getUnsolvedGoals).isEmpty then return .ok "using"
       s.restore
     catch _ => s.restore
-  return some (toString (← ppGoal g))
+  return .error (toString (← ppGoal g))
+
+/-- A failed residual goal, located: rule and premise, position, certificate entry, doc. -/
+structure Failure where
+  rule : String
+  premise : String
+  position : String
+  entry : String
+  goal : String
+  doc : String
+  deriving Inhabited
+
+/-- The head of a goal's first conjunct, when it is a local such as `lh_inv_main_0`. -/
+def headLocal (t : Expr) : MetaM (Option String) := do
+  let t ← instantiateMVars t
+  let t := if t.isAppOfArity ``And 2 then t.appFn!.appArg! else t
+  let f := t.getAppFn
+  if f.isFVar then return some (← f.fvarId!.getUserName).toString
+  return none
+
+/-- Locate a failed residual goal of the body of `proc`: by its name (`lhR_<proc>_while<k>_<premise>_<n>`,
+    given by the loop clauses) or by the local its statement is about. -/
+def locate (m : Method) (cert : String) (proc : String) (g : MVarId) (goal : String) :
+    MetaM Failure := do
+  let tag := (← g.getTag).toString
+  let parts := tag.splitOn "_"
+  if parts.head? == some "lhR" && parts.length ≥ 5 then
+    let prem := parts[parts.length - 2]!
+    let w := parts[parts.length - 3]!
+    let k := ((w.drop 5).toString.toNat?.getD 1) - 1
+    return { rule := m.rule "whileDo", premise := prem, position := s!"{proc}/{w}",
+             entry := s!"{cert}.{proc}.invs[{k}]", goal, doc := "docs/proof-layer.md#loop-invariants" }
+  match ← g.withContext do headLocal (← g.getType) with
+  | some h =>
+    if h.startsWith s!"lh_inv_{idPart proc}_" then
+      let k := ((h.drop (s!"lh_inv_{idPart proc}_").length).toString.toNat?.getD 0)
+      return { rule := m.rule "whileDo", premise := "entry", position := s!"{proc}/while{k+1}",
+               entry := s!"{cert}.{proc}.invs[{k}]", goal, doc := "docs/proof-layer.md#loop-invariants" }
+    if h.startsWith "lh_pre_" then
+      let callee := (h.drop 7).toString
+      return { rule := m.rule "call", premise := s!"pre of {callee}", position := s!"{proc}/call",
+               entry := s!"{cert}.{callee}.spec", goal, doc := "docs/proof-layer.md#contracts" }
+    if h == "lh_Q" then
+      let entry := if proc == "main" then "none (the goal's spec)" else s!"{cert}.{proc}.spec"
+      return { rule := m.rule "exit", premise := "postcondition", position := proc, entry, goal,
+               doc := "docs/proof-layer.md#contracts" }
+    pure ()
+  | none => pure ()
+  return { rule := m.rule "leaf", premise := "evaluation fact", position := proc, entry := "none",
+           goal, doc := "docs/proof-layer.md#residual-goals" }
+
+/-- The structured error (D-M3-5): text, or one JSON object with `lh.errors.json`. -/
+def failureMessage (m : Method) (usingTac? : Option Syntax) (fs : Array Failure) : CoreM String := do
+  let tried := " | ".intercalate m.residual ++ (if usingTac?.isSome then " | using …" else "")
+  if (← getBoolOption `lh.errors.json) then
+    let f := fs[0]!
+    let j := Json.mkObj [("tactic", m.tactic), ("rule", f.rule), ("premise", f.premise),
+      ("position", f.position), ("entry", f.entry), ("goal", f.goal), ("tried", tried),
+      ("doc", f.doc), ("more", toJson (fs.size - 1))]
+    return s!"{m.tactic}: {j.compress}"
+  let one (f : Failure) : String :=
+    s!"  rule:     {f.rule}, premise {f.premise}\n  position: {f.position}\n  entry:    {f.entry}\n" ++
+    s!"  goal:\n{f.goal}\n  tried:    {tried}\n  doc:      {f.doc}"
+  return s!"{m.tactic}: failed\n" ++ "\n---\n".intercalate (fs.toList.map one)
 
 /-- At `main`'s entry: `hlen_<a> : (σ₀.glob.arrs a).length = v.toNat` for each declared array whose
     size evaluates (by reduction) to `v` in `σ₀`, from `hentry : IsEntryState prog σ₀`. -/
@@ -308,19 +416,12 @@ def entryLengths (prog : Expr) (g : MVarId) : TacticM MVarId := g.withContext do
     g := g''
   return g
 
-/-- The tactic: split the statement per procedure, build each body's term in ELPI, close the
-    residual goals. -/
-unsafe def run (m : Method) (certId? : Option Syntax) (usingTac? : Option Syntax) : TacticM Unit := do
+/-- The tactic on one certificate: split the statement per procedure, build each body's term in
+    ELPI, close the residual goals. -/
+unsafe def runWith (m : Method) (cert : Cert) (usingTac? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   let tgt ← instantiateMVars (← g.getType)
-  unless tgt.isAppOfArity m.stmt 2 do
-    throwError "{m.tactic}: the goal is not {m.stmt} S P"
   let prog := tgt.appArg!
-  let cert ← match certId? with
-    | some id => do
-      let n ← realizeGlobalConstNoOverloadWithInfo id
-      Cert.read n m.tactic m.arm tgt
-    | none => pure { name := "none" }
   let specs ← Cert.specsExpr cert "main"
   let specsStx ← Term.exprToSyntax specs
   let ofSpecs := mkIdent m.ofSpecs
@@ -352,10 +453,13 @@ unsafe def run (m : Method) (certId? : Option Syntax) (usingTac? : Option Syntax
     let b ← bg.withContext do
       prepareBody m cert bg p entry post (fun s q => pure (rebuild s q))
     prepared := prepared.push b
-  let bodies ← runQueries m prog prepared
+  let bodies ← runQueries m prog prepared cert.name
   let unfold0 ← ownDefs tgt
-  let mut residuals : Array (MVarId × Array Name) := #[]
+  let mut residuals : Array (MVarId × Array Name × String) := #[]
+  if cert.find? "main" |>.isSome then
+    trace[lh.proof] "main.spec ignored: the goal's spec is used"
   for b in bodies do
+    trace[lh.proof] "{b.proc}: inferred {b.seqs} {m.rule "seq"} assertions, {b.ites} conditional and {b.leaves} leaf preconditions; {b.obls} obligations left to Lean"
     if (← getBoolOption `lh.print_term) then logInfo m!"{m.tactic} term for {b.proc}:\n{b.src}"
     setGoals [b.goal]
     let stx ← parseTerm b.src
@@ -363,12 +467,83 @@ unsafe def run (m : Method) (certId? : Option Syntax) (usingTac? : Option Syntax
       let (e, mvs) ← elabTermWithHoles stx (← b.goal.getType) m.tactic.toName
       b.goal.assign e
       pure mvs
-    for mv in mvs do residuals := residuals.push (mv, b.locals ++ unfold0)
-  let mut failed : Array String := #[]
-  for (r, unfold) in residuals do
-    if let some goal ← closeResidual m unfold r usingTac? then failed := failed.push goal
+    for mv in mvs do residuals := residuals.push (mv, b.locals ++ unfold0, b.proc)
+  -- what the residual goals still say about programs, before any residual tactic runs
+  let mut progConsts : NameSet := {}
+  for (r, _, _) in residuals do
+    for c in (← instantiateMVars (← r.getType)).getUsedConstants do
+      if (`LHL.WP.WpD).isPrefixOf c || (`LHL.Hoare.HoareP).isPrefixOf c || (`LHL.Cmd).isPrefixOf c ||
+          c == ``LHL.evalBExpr then
+        progConsts := progConsts.insert c
+  let shown := if progConsts.isEmpty then "none" else
+    ", ".intercalate (progConsts.toList.map toString |>.mergeSort)
+  trace[lh.proof] "residual goals mention WpD, HoareP, Cmd or evalBExpr: {shown}"
+  let mut failed : Array Failure := #[]
+  let mut closedBy : Std.HashMap String Nat := {}
+  for (r, unfold, proc) in residuals do
+    match ← closeResidual m unfold r usingTac? with
+    | .ok tac => closedBy := closedBy.insert tac (closedBy.getD tac 0 + 1)
+    | .error goal => failed := failed.push (← locate m cert.name proc r goal)
+  let by_ := (m.residual ++ ["normalization", "using"]).filterMap fun t =>
+    (closedBy.get? t).map fun n => s!"{t} {n}"
+  trace[lh.proof] "{residuals.size} residual goals, {failed.size} not closed; closed by: {", ".intercalate by_}"
   unless failed.isEmpty do
-    throwError "{m.tactic}: failed\n  residual goals not closed by {" | ".intercalate m.residual}:\n{"\n---\n".intercalate failed.toList}\n  doc:   {m.doc}"
+    throwError (← failureMessage m usingTac? failed)
   setGoals []
+
+register_option lh.maxCandidates : Nat := {
+  defValue := 64
+  descr := "the most candidate combinations lh_wp / lh_hoare try in Lean"
+}
+
+/-- The tactic: with `cert:=`, one certificate; with `candidates:=`, the combinations of a
+    candidate list in order, filtered by shape and execution, until one proves the goal. -/
+unsafe def run (m : Method) (certId? : Option Syntax) (usingTac? : Option Syntax)
+    (candsId? : Option Syntax := none) : TacticM Unit := do
+  let g ← getMainGoal
+  let tgt ← instantiateMVars (← g.getType)
+  unless tgt.isAppOfArity m.stmt 2 do
+    throwError "{m.tactic}: the goal is not {m.stmt} S P"
+  match candsId? with
+  | none =>
+    let cert ← match certId? with
+      | some id => do
+        let n ← realizeGlobalConstNoOverloadWithInfo id
+        Cert.read n m.tactic m.arm tgt id.getId
+      | none => pure { name := "none" }
+    runWith m cert usingTac?
+  | some id =>
+    let c ← realizeGlobalConstNoOverloadWithInfo id
+    let max := lh.maxCandidates.get (← getOptions)
+    let combos ← Candidates.combos c max
+    let progE := tgt.appArg!
+    let specE := tgt.appFn!.appArg!
+    let prog ← evalExpr LHL.Program (mkConst ``LHL.Program) progE
+    let pre ← Candidates.compilePre (mkApp (mkConst ``LHL.Spec.pre) specE) (← ownDefs tgt)
+    let heads := Candidates.runHeads prog (pre.getD fun _ => true)
+    let domain := "global scalars in {-2, …, 3}, arrays of their declared size (at most 3) with entries in {-2, …, 2}, " ++
+      s!"{heads.size} entry states admitted by the precondition{if pre.isNone then " (precondition not decidable: all states)" else ""}, fuel 64"
+    let mut tried : Array String := #[]
+    for co in combos do
+      let cert ← Cert.readExpr co.annots co.label m.tactic m.arm tgt
+      if let some why ← Candidates.reject prog progE cert heads then
+        tried := tried.push s!"{co.label}: rejected before Lean: {why}"
+        trace[lh.proof] "{co.label}: rejected before Lean: {why}"
+        continue
+      let s ← saveState
+      try
+        runWith m cert usingTac?
+        let chosen := ", ".intercalate (co.choice.toList.map fun (p, i, n) => s!"{p}: candidate {i+1} of {n}")
+        logInfo m!"{m.tactic}: {chosen}"
+        return
+      catch e =>
+        let msg := (← e.toMessageData.toString)
+        let first := (msg.splitOn "\n").take 4 |> "\n    ".intercalate
+        tried := tried.push s!"{co.label}: {first}"
+        s.restore
+    let msg : String := s!"{m.tactic}: no candidate combination of {c} proves the goal\n  tried:\n    " ++
+      "\n    ".intercalate tried.toList ++
+      s!"\n  execution filter: {domain}\n  This shows nothing about the program: it was not shown incorrect, and no proof was found. (docs/proof-layer.md#candidates)"
+    throwError msg
 
 end LambdaHoare.Proof

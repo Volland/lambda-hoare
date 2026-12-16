@@ -12,8 +12,8 @@
 % them, and the intermediate assertion is the shape of the obligations, found by unification as
 % in `lh.wp`.  A body: `strengthen D (fun σ hσ => Pf)` from the entry condition `σ = σ₀`.
 %
-% @tg: implements:: [[openspec:lh-hoare#lh_hoare proves LHL.Hoare.ProgramProvable]]
-% @tg: implements:: [[openspec:lh-proof-layer#Proof rule clauses mirror WpD and HoareP]] {confidence: partial}
+/* @tg: implements:: [[openspec:lh-hoare#lh_hoare proves LHL.Hoare.ProgramProvable]] */
+/* @tg: implements:: [[openspec:lh-proof-layer#Proof rule clauses mirror WpD and HoareP]] {confidence: partial} */
 
 pred lh.ho.d i:lh.cmd, i:post, i:int, o:lx.
 pred lh.ho.p i:lh.cmd, i:post, i:lx, i:int, o:list ob, o:lx.
@@ -35,7 +35,7 @@ lh.ho.split B S KT KF PD
 % ---------------------------------------------------------------------------------------------
 % Derivations.
 
-% @tg: implements:: [[openspec:lh-hoare#Hoare intermediate assertions by unification]]
+/* @tg: implements:: [[openspec:lh-hoare#Hoare intermediate assertions by unification]] */
 % HoareP.seq — Hoare/Hoare.lean:L124 (through seq_bw — HoareHelpers.lean:L1688)
 lh.ho.d (c.seq C1 C2) Post K
     (lx.ap [lx.t "LHL.Hoare.seq_bw", lx.named "R" (lx.lam "τ" MF),
@@ -47,21 +47,23 @@ lh.ho.d (c.seq C1 C2) Post K
   (pi t\ lh.conj (M t) (MF t)),
   lh.ho.d C1 (post.seq M Post) K D1.
 
+/* @tg: implements:: [[openspec:lh-hoare#Hoare conditionals by weakest precondition]] */
 % HoareP.ite — Hoare/Hoare.lean:L128 (through ite_bw — HoareHelpers.lean:L1697)
 lh.ho.d (c.ite _ C1 C2) Post K (lx.ap [lx.t "LHL.Hoare.ite_bw", D1, D2]) :- !,
   K2 is K + {lh.nloops C1}, lh.ho.d C1 Post K D1, lh.ho.d C2 Post K2 D2.
 
-% @tg: implements:: [[openspec:lh-hoare#Hoare loops from certificate invariants]]
+/* @tg: implements:: [[openspec:lh-hoare#Hoare loops from certificate invariants]] */
 % HoareP.whileDo — Hoare/Hoare.lean:L133 (through while_bw — HoareHelpers.lean:L1710)
 lh.ho.d (c.while B C) Post K
     (lx.ap [lx.t "LHL.Hoare.while_bw", lx.lam "τ" I, DB, lx.lam "τ" (t\ lx.lam "hI" (PV t))]) :- !,
   lh.ctx.entry S0, lh.framed.inv K (c.while B C) S0 I,
   K1 is K + 1,
   lh.ho.d C (post.inv I Post) K1 DB,
+  lh.loop.tag K "def" TD, lh.loop.tag K "body" TB, lh.loop.tag K "exit" TX,
   (pi t\ pi hi\
-     lh.bval B t (V t) (R t), lh.wp.def (R t) B t (V t) (OD t hi) (PD t hi), lh.holes (OD t hi),
-     (pi h\ lh.ho.p C (post.inv I Post) t K1 (OB t hi h) (PB t hi h), lh.holes (OB t hi h)),
-     (pi h\ lh.post.ok Post t (OX t hi h) (PX t hi h), lh.holes (OX t hi h)),
+     lh.bval B t (V t) (R t), lh.wp.def (R t) B t (V t) (OD t hi) (PD t hi), lh.holes.tag TD (OD t hi),
+     (pi h\ lh.ho.p C (post.inv I Post) t K1 (OB t hi h) (PB t hi h), lh.holes.tag TB (OB t hi h)),
+     (pi h\ lh.post.ok Post t (OX t hi h) (PX t hi h), lh.holes.tag TX (OX t hi h)),
      lh.ho.split B t (PB t hi) (PX t hi) (PD t hi) (PV t hi)).
 
 % HoareP.skip — Hoare/Hoare.lean:L81 (skip_bw — HoareHelpers.lean:L1564)
@@ -84,8 +86,8 @@ lh.ho.d (c.assume _) _ _ (lx.t "LHL.Hoare.assume_bw") :- !.
 lh.ho.d c.ret _ _ (lx.t "LHL.Hoare.ret_bw") :- !.
 % HoareP.retv — Hoare/Hoare.lean:L110 (retv_bw — HoareHelpers.lean:L1603)
 lh.ho.d (c.retv _) _ _ (lx.t "LHL.Hoare.retv_bw") :- !.
-% HoareP.call — Hoare/Hoare.lean:L113 (call_returning_bw — HoareHelpers.lean:L1622,
-% call_void_bw — HoareHelpers.lean:L1643)
+% HoareP.call — Hoare/Hoare.lean:L113 (through LHL.Hoare.call_returning_bw, HoareHelpers.lean
+% line 1622, and LHL.Hoare.call_void_bw, line 1643)
 lh.ho.d (c.call Pn _) _ _ (lx.ap [lx.t Rule, lx.named "pre" (lx.t PreN), lx.named "post" (lx.t PostN), lx.t "rfl"]) :- !,
   lh.wp.contract Pn Kind PreN PostN, lh.ho.call.rule Kind Rule.
 % HoareP.lcall — Hoare/Hoare.lean:L118 (lcall_returning_bw — HoareHelpers.lean:L1632)
@@ -203,8 +205,11 @@ lh.ho.body C _ Q Src NObl :-
   lh.print (lx.ap [lx.t "LHL.Hoare.strengthen", D, lx.lam "σ" (s\ lx.lam "hσ" (_\ P s))]) Src.
 
 % The query of `lh_hoare`.
+% `NS`, `NI`, `NL` as in `lh.wp.q`: each `seq`'s `R`, each conditional's and leaf's precondition
+% is inferred.
 pred lh.hoare.q i:term, i:string, i:string, i:string, i:list string, i:list lh.cinfo,
-  o:string, o:int.
-lh.hoare.q ProgT Proc S0 Q Invs Cs Src N :-
+  o:string, o:int, o:int, o:int, o:int.
+lh.hoare.q ProgT Proc S0 Q Invs Cs Src N NS NI NL :-
   lh.reflect.prog ProgT Prog, lh.ctx.of Prog Proc S0 Invs Cs Body Cls, !,
+  lh.nseqs Body NS, lh.nites Body NI, lh.nleaves Body NL,
   Cls => lh.ho.body Body (lx.t S0) (lx.t Q) Src N.

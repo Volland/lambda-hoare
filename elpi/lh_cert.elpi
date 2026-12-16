@@ -80,6 +80,7 @@ lh.writes (c.while _ C) S :- lh.writes C S.
 % WP and Hoare derivations abstract that state (`seq`'s `M`, `R`), so the frame here is relative
 % to the body's entry state and keeps only what the body never writes: a subset of VCGen's frame,
 % which holds at every point of the body.
+/* @tg: implements:: [[openspec:lh-certificates#Invariants framed as in LHL's VCGen]] */
 pred lh.frame.slots i:lh.cmd, o:list lh.slot.
 lh.frame.slots _ Fs :- lh.ctx.slots V, lh.ctx.globals U, lh.ctx.body C,
   lh.frame.base C V U V1, std.filter V1 (s\ not (lh.writes C s)) Fs.
@@ -100,6 +101,7 @@ lh.frame.conj [F] F :- !.
 lh.frame.conj [F|Fs] (lx.and F G) :- lh.frame.conj Fs G.
 
 % The framed invariant of the loop `C` at index `K`: `inv σ₀ τ ∧ frame`.
+/* @tg: implements:: [[openspec:lh-certificates#Two-state invariants with the body's entry state]] */
 pred lh.framed.inv i:int, i:lh.cmd, i:lx, o:(lx -> lx).
 lh.framed.inv K C _ I :- lh.ctx.inv K Inv, !, lh.frame.slots C Fs, lh.ctx.entry S0,
   lh.framed.inv.mk Inv S0 Fs I.
@@ -144,8 +146,21 @@ lh.ctx.invs _ _ _ [] [].
 lh.ctx.invs K S0 P [N|Ns] [lh.ctx.inv K (t\ lx.ap [lx.t N, lx.t S0, t]) | Cs] :-
   K1 is K + 1, lh.ctx.invs K1 S0 P Ns Cs.
 
-% @tg: implements:: [[openspec:lh-certificates#Invariants are matched to loops in pre-order]]
+/* @tg: implements:: [[openspec:lh-certificates#Invariants are matched to loops in pre-order]] */
 pred lh.ctx.check.invs i:string, i:int, i:int.
 lh.ctx.check.invs _ N N :- !.
 lh.ctx.check.invs P NL NI :- NI > NL, !, lh.fail.json "unused-invariant" P NL "" "".
 lh.ctx.check.invs P NL NI :- NI < NL, lh.fail.json "missing-invariant" P NI "" "".
+
+pred lh.ctx.tagid o:string, o:string.
+% The tag of a loop premise's goals: `lhR_<proc>_while<k>_<premise>` (`k` from 1, LHL's markers).
+pred lh.loop.tag i:int, i:string, o:string.
+lh.loop.tag K Prem T :- lh.ctx.proc P, K1 is K + 1,
+  T is "lhR_" ^ {lh.tag.id P} ^ "_while" ^ {lh.i2s K1} ^ "_" ^ Prem.
+
+% A procedure name as an identifier part: the Lean side passes procedure names that are already
+% identifiers (`idPart`, `LambdaHoare/Proof.lean`) in `lh.ctx.tagid`.
+pred lh.tag.id i:string, o:string.
+lh.tag.id P Q :- lh.ctx.tagid P Q, !.
+lh.tag.id P P.
+

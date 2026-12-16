@@ -7,7 +7,7 @@
 % term is printed to Lean source and elaborated by the Lean side (`LambdaHoare/Proof.lean`);
 % D-M3-1 records the deviation from building `{{ }}` terms in ELPI.
 %
-% @tg: implements:: [[openspec:lh-proof-layer#Assertions are ELPI functions over states]]
+/* @tg: implements:: [[openspec:lh-proof-layer#Assertions are ELPI functions over states]] */
 
 pred lh.i2s i:int, o:string.
 lh.i2s N S :- S is int_to_string N.
@@ -27,6 +27,7 @@ type lx.p2 lx -> lx.                             % `(h).2`
 type lx.anon list lx -> lx.                      % `⟨a, b, …⟩`
 type lx.show lx -> lx -> lx.                     % `(show F from p)`
 type lx.hole lx.                                 % `?_`: a residual goal
+type lx.nhole string -> lx.                      % `?name`: a residual goal named for errors
 type lx.list list lx -> lx.                      % `([a, …] : List Int)`
 type lx.geti lx -> lx -> lx.                     % `((l)[(i).toNat]?.getD 0)`
 type lx.true lx.                                 % `True`
@@ -58,6 +59,7 @@ lh.pp D (lx.anon L) S :- !, std.map L (lh.pp D) Ss, std.string.concat ", " Ss S0
 lh.pp D (lx.show F P) S :- !, lh.pp D F SF, lh.pp D P SP,
   S is "(show " ^ SF ^ " from " ^ SP ^ ")".
 lh.pp _ lx.hole "?_" :- !.
+lh.pp _ (lx.nhole N) S :- !, S is "?" ^ N.
 lh.pp D (lx.named N A) S :- !, lh.pp D A SA, S is "(" ^ N ^ " := " ^ SA ^ ")".
 lh.pp D (lx.list L) S :- !, std.map L (lh.pp D) Ss, std.string.concat ", " Ss S0,
   S is "([" ^ S0 ^ "] : List Int)".
@@ -299,6 +301,16 @@ lh.holes [].
 lh.holes [ob.at F P|Os] :- P = lx.show F lx.hole, lh.holes Os.
 lh.holes [ob.imp _ Of|Os] :- (pi h\ lh.holes (Of h)), lh.holes Os.
 lh.holes [ob.all _ _ Of|Os] :- (pi v\ lh.holes (Of v)), lh.holes Os.
+
+/* @tg: implements:: [[openspec:lh-proof-layer#Structured proof-layer errors]] */
+% Leave every obligation as a residual goal named `Tag_<n>` (`n` fresh): the Lean side reads the
+% rule, premise and loop back from the name when the goal fails (`LambdaHoare/Proof.lean`).
+pred lh.holes.tag i:string, i:list ob.
+lh.holes.tag _ [].
+lh.holes.tag T [ob.at F P|Os] :- new_int I, N is T ^ "_" ^ {lh.i2s I},
+  P = lx.show F (lx.nhole N), lh.holes.tag T Os.
+lh.holes.tag T [ob.imp _ Of|Os] :- (pi h\ lh.holes.tag T (Of h)), lh.holes.tag T Os.
+lh.holes.tag T [ob.all _ _ Of|Os] :- (pi v\ lh.holes.tag T (Of v)), lh.holes.tag T Os.
 
 pred lh.count.obs i:list ob, o:int.
 lh.count.obs [] 0.

@@ -20,7 +20,7 @@ For `HoareP.seq` (`LHL/Hoare/Hoare.lean:124`) the clause SHALL derive `c₂` fir
 
 #### Scenario: Leaf precondition of an assignment
 - **WHEN** `lh_hoare` derives `"i" ::= V "i" + 1` in `arrayMax`'s loop body
-- **THEN** its `P` is `fun σ => ∃ v, evalExpr (V "i" + 1) σ = .ok v ∧ SeqPost I Q (.ok (σ.updLocal "i" v))` with `I` the framed invariant, and its premise is `fun σ h => h`
+- **THEN** it is derived by `LHL.Hoare.lassign_bw` (`Hoare/HoareHelpers.lean:1567`), whose precondition `fun σ => ∃ v, evalExpr (V "i" + 1) σ = .ok v ∧ R (.ok (σ.updLocal "i" v))` Lean infers from the rule with `R` the inferred assertion after it; `arrayMax_hoare_ok` holds four such derivations
 
 #### Scenario: Nothing is asked of the certificate between commands
 - **WHEN** `#lh_cert_audit factProg.cert factProg` runs after `factProg_hoare_ok`
@@ -31,11 +31,11 @@ For `HoareP.ite` the clause SHALL derive both branches with inferred preconditio
 
 #### Scenario: searchProg's final conditional
 - **WHEN** `lh_hoare` derives `IF (V "j" >=? 0) (G "found" ::= 1 ;; RET) (G "found" ::= 0)`
-- **THEN** the term contains `LHL.Hoare.ite_bw` and the `RET` branch reaches `Q (.ret none σ)` through `SeqPost`
+- **THEN** the term contains `LHL.Hoare.ite_bw` (twice in `searchProg_hoare_ok`: this one and the loop body's) and the `RET` branch is derived by `LHL.Hoare.ret_bw`, which owes `Q (.ret none σ)`
 
 ### Requirement: Hoare loops from certificate invariants
 For `HoareP.whileDo` (`LHL/Hoare/Hoare.lean:133`) the clause SHALL set the loop's precondition to the framed invariant `I` (first premise `fun σ h => h`), derive the body against `LoopPost I Q` with an inferred precondition `W`, and return `∀ σ, I σ ∧ evalBExpr b σ = .ok true → W σ`, guard definedness and the exit premise as residual goals, closed by `hoare_simp_omega`, `hoare_arith`, `omega` or `simp_all`.
 
 #### Scenario: searchFind's short-circuit guard
 - **WHEN** `lh_hoare` derives `WHILE (V "i" <? G "n" &&? A "a" (V "i") !=? V "x") …` in `searchFind`
-- **THEN** the guard-definedness residual goal uses the invariant's `0 ≤ i ≤ n` and the short circuit, and closes by `hoare_simp_omega`
+- **THEN** the guard-definedness residual goal uses the invariant's `0 ≤ i ≤ n` and the short circuit, and closes by the fixed residual list; the trace reports the tactic that closed each residual goal

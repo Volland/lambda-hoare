@@ -5,54 +5,6 @@ type: Decision
 
 Decisions proposed by the design of each OpenSpec change. None is accepted yet: each is accepted or rejected when its change is applied, then moved to [[decisions]].
 
-## Assertions are ELPI functions over reflected states
-
-Assertions are ELPI terms of type `term -> term` over reflected states, so intermediate assertions are solved by pattern unification under `pi`.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m3-proof-layer/design.md`.
-
-## Second premise first
-
-In `seq`, ELPI derives the second command before the first, so intermediate assertions are known when needed and the proof term stays linear on chains of sequences.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m3-proof-layer/design.md`.
-
-## Loop invariants framed as in LHL's VCGen
-
-Loop invariants carry their frame inline, as LHL's VCGen does, so one certificate serves all four methods.
-
-- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
-
-Status: proposed, from `openspec/changes/m3-proof-layer/design.md`.
-
-## Residual tactics fixed per method
-
-Each method closes leftover goals with its own fixed closer drawn from its own scope, e.g. `wp_eval_omega` for WP and a simp-and-omega closer for Hoare.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m3-proof-layer/design.md`.
-
-## Candidates filtered by execution in ELPI, retried in Lean
-
-Candidate invariants are first filtered by running the program in ELPI, then retried in Lean, because lean-elpi cannot call `omega` from ELPI.
-
-- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
-
-Status: proposed, from `openspec/changes/m3-proof-layer/design.md`.
-
-## Arm check reuses LHL's check C7
-
-A `#lh_arm_check` command repeats LHL's grader check C7 (constants in scope) on λHoare's own theorems.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m3-proof-layer/design.md`.
-
 ## VCs computed in ELPI, checked against vcj by defeq
 
 ELPI computes the verification conditions; Lean checks them against LHL's generator `LHL.Vcgen.vcj` by definitional equality before they are discharged.

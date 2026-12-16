@@ -72,9 +72,11 @@ def allowedConst (env : Environment) (mods : NameSet) (stmt : NameSet) (n : Name
   | some m => mods.contains m
   | none => false
 
+-- @tg: implements:: [[openspec:lh-certificates#Certificate content is inlined into proof terms]]
 /-- Delta-reduce every constant outside `mods`, then beta-reduce; fail naming a constant that
     does not reduce. -/
-partial def inline (mods stmt : NameSet) (e : Expr) (what : String) : MetaM Expr := do
+partial def inline (mods stmt : NameSet) (e : Expr) (what : String) (arm : String := "") :
+    MetaM Expr := do
   let env ← getEnv
   let mut e := e
   for _ in [0:64] do
@@ -82,17 +84,15 @@ partial def inline (mods stmt : NameSet) (e : Expr) (what : String) : MetaM Expr
     if bad.isEmpty then return (← Core.betaReduce e)
     let e' ← deltaExpand e (fun n => bad.contains n)
     if e' == e then
-      throwError "{what} mentions {bad[0]!}, which does not reduce into the arm scope"
+      throwError "{what} mentions {bad[0]!}, which does not reduce into the {arm} arm scope"
     e := e'
   throwError "{what}: inlining does not terminate"
 
-/-- Read the certificate constant `c` for the arm `arm`. -/
-def read (c : Name) (tactic : String) (arm : String) (stmt : Expr) : MetaM Cert := do
+-- @tg: implements:: [[openspec:lh-certificates#Contracts from the certificate]]
+/-- Read a certificate given as an `Annots` expression, named `label` in errors. -/
+def readExpr (annotsE : Expr) (label : String) (tactic : String) (arm : String) (stmt : Expr) :
+    MetaM Cert := do
   let env ← getEnv
-  let some ci := env.find? c | throwError "{tactic}: unknown certificate {c}"
-  let annots := mkConst ``LHL.Vcgen.Annots
-  unless ← isDefEq ci.type annots do
-    throwError "{tactic}: cert {c} has type {ci.type}, expected LHL.Vcgen.Annots"
   let a ← ArmCheck.readArm arm
   let mods := ArmCheck.importClosure env [a.scope]
   -- the statement's constants and the definitions they use: the program and spec under test
@@ -107,8 +107,8 @@ def read (c : Name) (tactic : String) (arm : String) (stmt : Expr) : MetaM Cert 
       if let some v := ci.value? then
         unless mods.contains ((ArmCheck.homeOf env n).getD .anonymous) do
           todo := v.getUsedConstants.toList ++ todo
-  let mut out : Cert := { name := c.toString }
-  for entry in ← listElems (mkConst c) do
+  let mut out : Cert := { name := label }
+  for entry in ← listElems annotsE do
     let entry ← whnf entry
     let (``Prod.mk, #[_, _, pn, ann]) := entry.getAppFnArgs
       | throwError "{tactic}: bad certificate entry {entry}"
@@ -119,7 +119,7 @@ def read (c : Name) (tactic : String) (arm : String) (stmt : Expr) : MetaM Cert 
     let ann ← whnf ann
     let (``LHL.Vcgen.ProcAnn.mk, #[spec, invs, cuts, arity]) := ann.getAppFnArgs
       | throwError "{tactic}: bad annotation for {name}: {ann}"
-    let here := s!"{c}.{name}"
+    let here := s!"{label}.{name}"
     let mut k : Nat := 0
     for cut in ← listElems cuts do
       match (← whnf cut).getAppFnArgs with
@@ -132,9 +132,9 @@ def read (c : Name) (tactic : String) (arm : String) (stmt : Expr) : MetaM Cert 
     let mut inl := #[]
     let mut i : Nat := 0
     for inv in rawInvs do
-      inl := inl.push (← inline mods stmtC inv s!"{tactic}: certificate entry {here}.invs[{i}]")
+      inl := inl.push (← inline mods stmtC inv s!"{tactic}: certificate entry {here}.invs[{i}]" arm)
       i := i + 1
-    let spec' ← inline mods stmtC spec s!"{tactic}: certificate entry {here}.spec"
+    let spec' ← inline mods stmtC spec s!"{tactic}: certificate entry {here}.spec" arm
     let (kind, pre?, post?) := match spec'.getAppFnArgs with
       | (``LHL.Contract.returning, #[p, q]) => ("returning", some p, some q)
       | (``LHL.Contract.void, #[p, q]) => ("void", some p, some q)
@@ -142,6 +142,17 @@ def read (c : Name) (tactic : String) (arm : String) (stmt : Expr) : MetaM Cert 
     let pc : ProcCert := { name, spec := spec', kind, pre?, post?, invs := inl, rawInvs }
     out := { out with procs := out.procs.push pc }
   return out
+
+/-- Read the certificate constant `c` for the arm `arm`. -/
+def read (c : Name) (tactic : String) (arm : String) (stmt : Expr) (shown : Name := c) :
+    MetaM Cert := do
+  let env ← getEnv
+  let some ci := env.find? c | throwError "{tactic}: unknown certificate {shown}"
+  let annots := mkConst ``LHL.Vcgen.Annots
+  unless ← isDefEq ci.type annots do
+    let ty ← withOptions (pp.fullNames.set · true) (ppExpr ci.type)
+    throwError "{tactic}: cert {shown} has type {ty}, expected LHL.Vcgen.Annots"
+  readExpr (mkConst c) shown.toString tactic arm stmt
 
 /-- The contract list of the certificate (every entry but `main`'s), as a Lean term. -/
 def specsExpr (c : Cert) (main : String) : MetaM Expr := do

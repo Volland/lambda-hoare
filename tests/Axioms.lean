@@ -12,7 +12,13 @@ import RefuteTextbook.T2
 import RefuteTextbook.T3
 import RefuteTextbook.T4
 import RefuteSplice.ArrayMaxA
+import Lemmas
+import WP
+import Hoare
+import ArmCheck
+import Cert
 
+-- @tg: implements:: [[openspec:lh-proof-layer#Axiom-clean proof-layer theorems]] {confidence: partial}
 /-!
 Every λHoare theorem is listed here with `#print axioms` under `#guard_msgs`: only `propext`,
 `Classical.choice` and `Quot.sound` are allowed; never `sorryAx` or `Lean.ofReduceBool`.
@@ -120,3 +126,42 @@ task template. -/
 #guard_msgs in #print axioms LambdaHoare.Test.Textbook.transposeB_not_ok
 /-- info: 'LHL.Task.arrayMaxA_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LHL.Task.arrayMaxA_not_ok
+
+/-! ## M3: the proof layer -/
+
+-- @tg: verifies:: [[openspec:lh-proof-layer#Axiom-clean proof-layer theorems#Axioms of the M3 theorems]]
+-- @tg: verifies:: [[openspec:lh-proof-layer#ELPI builds the proof term#Built term is axiom-clean]]
+/-- info: 'LambdaHoare.Lemmas.factorial_zero_of' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Lemmas.factorial_zero_of
+/-- info: 'LambdaHoare.Lemmas.factorial_step' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Lemmas.factorial_step
+/-- info: 'LambdaHoare.Tests.WP.svSafe_wp_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.WP.svSafe_wp_ok
+/-- info: 'LambdaHoare.Tests.WP.arrayMax_wp_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.WP.arrayMax_wp_ok
+/-- info: 'LambdaHoare.Tests.WP.factProg_wp_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.WP.factProg_wp_ok
+/-- info: 'LambdaHoare.Tests.WP.clampProg_wp_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.WP.clampProg_wp_ok
+/-- info: 'LambdaHoare.Tests.WP.searchProg_wp_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.WP.searchProg_wp_ok
+/-- info: 'LambdaHoare.Tests.WP.chain3_wp_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.WP.chain3_wp_ok
+/-- info: 'LambdaHoare.Tests.Hoare.svSafe_hoare_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Hoare.svSafe_hoare_ok
+/-- info: 'LambdaHoare.Tests.Hoare.arrayMax_hoare_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Hoare.arrayMax_hoare_ok
+/-- info: 'LambdaHoare.Tests.Hoare.factProg_hoare_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Hoare.factProg_hoare_ok
+/-- info: 'LambdaHoare.Tests.Hoare.clampProg_hoare_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Hoare.clampProg_hoare_ok
+/-- info: 'LambdaHoare.Tests.Hoare.searchProg_hoare_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Hoare.searchProg_hoare_ok
+/-- info: 'LambdaHoare.Tests.ArmCheck.svSafe_by_holds' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.ArmCheck.svSafe_by_holds
+/-- info: 'LambdaHoare.Tests.Cert.arrayMax_other_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Cert.arrayMax_other_spec
+/-- info: 'LambdaHoare.Tests.WP.svSafe_assume_regression' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.WP.svSafe_assume_regression
+/-- info: 'LambdaHoare.Tests.Cert.arrayMax_none_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Tests.Cert.arrayMax_none_cut

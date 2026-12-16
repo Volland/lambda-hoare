@@ -1,0 +1,636 @@
+{
+  "chain": [
+    {
+      "checked": true,
+      "closed_by": {
+        "wp_eval_omega": 16
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 1595,
+      "inferred": {
+        "main": {
+          "conditional": 3,
+          "leaf": 8,
+          "obligations": 16,
+          "seq": 4
+        }
+      },
+      "inferred_total": 15,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 11,
+      "loops": 0,
+      "n": 3,
+      "name": "chain3_wp_ok",
+      "not_closed": 0,
+      "residual_goals": 16,
+      "rule_applications": 18,
+      "tactic_ms": 1260,
+      "term_dag": 4381,
+      "term_tree": 446227,
+      "wall_ms": 3944
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "wp_eval_omega": 32
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 5873,
+      "inferred": {
+        "main": {
+          "conditional": 4,
+          "leaf": 10,
+          "obligations": 32,
+          "seq": 5
+        }
+      },
+      "inferred_total": 19,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 20,
+      "loops": 0,
+      "n": 4,
+      "name": "chain4_wp_ok",
+      "not_closed": 0,
+      "residual_goals": 32,
+      "rule_applications": 22,
+      "tactic_ms": 4240,
+      "term_dag": 8861,
+      "term_tree": 2843229,
+      "wall_ms": 8023
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "wp_eval_omega": 64
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 26405,
+      "inferred": {
+        "main": {
+          "conditional": 5,
+          "leaf": 12,
+          "obligations": 64,
+          "seq": 6
+        }
+      },
+      "inferred_total": 23,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 41,
+      "loops": 0,
+      "n": 5,
+      "name": "chain5_wp_ok",
+      "not_closed": 0,
+      "residual_goals": 64,
+      "rule_applications": 26,
+      "tactic_ms": 17100,
+      "term_dag": 18423,
+      "term_tree": 19495511,
+      "wall_ms": 28562
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "wp_eval_omega": 128
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 132574,
+      "inferred": {
+        "main": {
+          "conditional": 6,
+          "leaf": 14,
+          "obligations": 128,
+          "seq": 7
+        }
+      },
+      "inferred_total": 27,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 83,
+      "loops": 0,
+      "n": 6,
+      "name": "chain6_wp_ok",
+      "not_closed": 0,
+      "residual_goals": 128,
+      "rule_applications": 30,
+      "tactic_ms": 71200,
+      "term_dag": 38751,
+      "term_tree": 141006129,
+      "wall_ms": 134691
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "wp_eval_omega": 256
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 776480,
+      "inferred": {
+        "main": {
+          "conditional": 7,
+          "leaf": 16,
+          "obligations": 256,
+          "seq": 8
+        }
+      },
+      "inferred_total": 31,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 242,
+      "loops": 0,
+      "n": 7,
+      "name": "chain7_wp_ok",
+      "not_closed": 0,
+      "residual_goals": 256,
+      "rule_applications": 34,
+      "tactic_ms": 337000,
+      "term_dag": 81833,
+      "term_tree": 1059323595,
+      "wall_ms": 776485
+    }
+  ],
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "machine": "Darwin arm64 arm",
+  "note": "Theorems hold of the programs under LHL's semantics. chain n has no cuts: inferred assertions and rule applications grow linearly, residual goals and the full term as 2^(n+1) (one goal per path), as LHL's vc_intros paths do. Chains run without a heartbeat limit (chain 5 and up exceed the default 200000).",
+  "runs": [
+    {
+      "checked": true,
+      "closed_by": {
+        "omega": 1,
+        "wp_eval_omega": 2
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 346,
+      "inferred": {
+        "main": {
+          "conditional": 0,
+          "leaf": 4,
+          "obligations": 3,
+          "seq": 3
+        }
+      },
+      "inferred_total": 7,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 11,
+      "loops": 0,
+      "method": "wp",
+      "name": "svSafe_wp_ok",
+      "not_closed": 0,
+      "program": "svSafe",
+      "residual_goals": 3,
+      "rule_applications": 11,
+      "tactic_ms": 274,
+      "term_dag": 1849,
+      "term_tree": 26650,
+      "using": false,
+      "wall_ms": 2575
+    },
+    {
+      "certificate": {
+        "main": {
+          "contract": "ignored",
+          "cuts": 0,
+          "invariants": 1,
+          "loops": 1
+        }
+      },
+      "checked": true,
+      "closed_by": {
+        "omega": 3,
+        "using": 4
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 2120,
+      "inferred": {
+        "main": {
+          "conditional": 1,
+          "leaf": 5,
+          "obligations": 2,
+          "seq": 3
+        }
+      },
+      "inferred_total": 9,
+      "intermediate_in_cert": 0,
+      "invariants": 1,
+      "kernel_ms": 77,
+      "loops": 1,
+      "method": "wp",
+      "name": "arrayMax_wp_ok",
+      "not_closed": 0,
+      "program": "arrayMax",
+      "residual_goals": 7,
+      "rule_applications": 13,
+      "tactic_ms": 322,
+      "term_dag": 8331,
+      "term_tree": 269467,
+      "using": true,
+      "wall_ms": 4401
+    },
+    {
+      "certificate": {
+        "fact": {
+          "contract": "returning",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        },
+        "main": {
+          "contract": "ignored",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        }
+      },
+      "checked": true,
+      "closed_by": {
+        "omega": 2,
+        "using": 2,
+        "wp_eval_omega": 1
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 731,
+      "inferred": {
+        "fact": {
+          "conditional": 1,
+          "leaf": 3,
+          "obligations": 3,
+          "seq": 1
+        },
+        "main": {
+          "conditional": 0,
+          "leaf": 2,
+          "obligations": 2,
+          "seq": 1
+        }
+      },
+      "inferred_total": 8,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 12,
+      "loops": 0,
+      "method": "wp",
+      "name": "factProg_wp_ok",
+      "not_closed": 0,
+      "program": "factProg",
+      "residual_goals": 5,
+      "rule_applications": 14,
+      "tactic_ms": 421,
+      "term_dag": 3888,
+      "term_tree": 57764,
+      "using": true,
+      "wall_ms": 3035
+    },
+    {
+      "certificate": {
+        "clamp": {
+          "contract": "returning",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        },
+        "main": {
+          "contract": "ignored",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        }
+      },
+      "checked": true,
+      "closed_by": {
+        "omega": 4,
+        "wp_eval_omega": 1
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 761,
+      "inferred": {
+        "clamp": {
+          "conditional": 2,
+          "leaf": 3,
+          "obligations": 3,
+          "seq": 0
+        },
+        "main": {
+          "conditional": 0,
+          "leaf": 2,
+          "obligations": 2,
+          "seq": 1
+        }
+      },
+      "inferred_total": 8,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 29,
+      "loops": 0,
+      "method": "wp",
+      "name": "clampProg_wp_ok",
+      "not_closed": 0,
+      "program": "clampProg",
+      "residual_goals": 5,
+      "rule_applications": 14,
+      "tactic_ms": 410,
+      "term_dag": 5909,
+      "term_tree": 143930,
+      "using": false,
+      "wall_ms": 3088
+    },
+    {
+      "certificate": {
+        "find": {
+          "contract": "returning",
+          "cuts": 0,
+          "invariants": 1,
+          "loops": 1
+        },
+        "main": {
+          "contract": "ignored",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        }
+      },
+      "checked": true,
+      "closed_by": {
+        "omega": 2,
+        "using": 6
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 2166,
+      "inferred": {
+        "find": {
+          "conditional": 1,
+          "leaf": 4,
+          "obligations": 1,
+          "seq": 2
+        },
+        "main": {
+          "conditional": 1,
+          "leaf": 4,
+          "obligations": 3,
+          "seq": 2
+        }
+      },
+      "inferred_total": 14,
+      "intermediate_in_cert": 0,
+      "invariants": 1,
+      "kernel_ms": 89,
+      "loops": 1,
+      "method": "wp",
+      "name": "searchProg_wp_ok",
+      "not_closed": 0,
+      "program": "searchProg",
+      "residual_goals": 8,
+      "rule_applications": 21,
+      "tactic_ms": 522,
+      "term_dag": 10468,
+      "term_tree": 257111,
+      "using": true,
+      "wall_ms": 4541
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "hoare_arith": 1,
+        "hoare_simp_omega": 2
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 513,
+      "inferred": {
+        "main": {
+          "conditional": 0,
+          "leaf": 4,
+          "obligations": 3,
+          "seq": 3
+        }
+      },
+      "inferred_total": 7,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 8,
+      "loops": 0,
+      "method": "hoare",
+      "name": "svSafe_hoare_ok",
+      "not_closed": 0,
+      "program": "svSafe",
+      "residual_goals": 3,
+      "rule_applications": 12,
+      "tactic_ms": 378,
+      "term_dag": 2116,
+      "term_tree": 30363,
+      "using": false,
+      "wall_ms": 2847
+    },
+    {
+      "certificate": {
+        "main": {
+          "contract": "ignored",
+          "cuts": 0,
+          "invariants": 1,
+          "loops": 1
+        }
+      },
+      "checked": true,
+      "closed_by": {
+        "hoare_arith": 3,
+        "hoare_simp_omega": 3,
+        "using": 1
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 1490,
+      "inferred": {
+        "main": {
+          "conditional": 1,
+          "leaf": 5,
+          "obligations": 2,
+          "seq": 3
+        }
+      },
+      "inferred_total": 9,
+      "intermediate_in_cert": 0,
+      "invariants": 1,
+      "kernel_ms": 84,
+      "loops": 1,
+      "method": "hoare",
+      "name": "arrayMax_hoare_ok",
+      "not_closed": 0,
+      "program": "arrayMax",
+      "residual_goals": 7,
+      "rule_applications": 15,
+      "tactic_ms": 365,
+      "term_dag": 7248,
+      "term_tree": 245037,
+      "using": true,
+      "wall_ms": 3906
+    },
+    {
+      "certificate": {
+        "fact": {
+          "contract": "returning",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        },
+        "main": {
+          "contract": "ignored",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        }
+      },
+      "checked": true,
+      "closed_by": {
+        "hoare_arith": 2,
+        "hoare_simp_omega": 1,
+        "using": 2
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 1086,
+      "inferred": {
+        "fact": {
+          "conditional": 1,
+          "leaf": 3,
+          "obligations": 3,
+          "seq": 1
+        },
+        "main": {
+          "conditional": 0,
+          "leaf": 2,
+          "obligations": 2,
+          "seq": 1
+        }
+      },
+      "inferred_total": 8,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 23,
+      "loops": 0,
+      "method": "hoare",
+      "name": "factProg_hoare_ok",
+      "not_closed": 0,
+      "program": "factProg",
+      "residual_goals": 5,
+      "rule_applications": 18,
+      "tactic_ms": 446,
+      "term_dag": 4876,
+      "term_tree": 70665,
+      "using": true,
+      "wall_ms": 3521
+    },
+    {
+      "certificate": {
+        "clamp": {
+          "contract": "returning",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        },
+        "main": {
+          "contract": "ignored",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        }
+      },
+      "checked": true,
+      "closed_by": {
+        "hoare_arith": 5
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 1069,
+      "inferred": {
+        "clamp": {
+          "conditional": 2,
+          "leaf": 3,
+          "obligations": 3,
+          "seq": 0
+        },
+        "main": {
+          "conditional": 0,
+          "leaf": 2,
+          "obligations": 2,
+          "seq": 1
+        }
+      },
+      "inferred_total": 8,
+      "intermediate_in_cert": 0,
+      "invariants": 0,
+      "kernel_ms": 45,
+      "loops": 0,
+      "method": "hoare",
+      "name": "clampProg_hoare_ok",
+      "not_closed": 0,
+      "program": "clampProg",
+      "residual_goals": 5,
+      "rule_applications": 18,
+      "tactic_ms": 430,
+      "term_dag": 6619,
+      "term_tree": 162370,
+      "using": false,
+      "wall_ms": 3506
+    },
+    {
+      "certificate": {
+        "find": {
+          "contract": "returning",
+          "cuts": 0,
+          "invariants": 1,
+          "loops": 1
+        },
+        "main": {
+          "contract": "ignored",
+          "cuts": 0,
+          "invariants": 0,
+          "loops": 0
+        }
+      },
+      "checked": true,
+      "closed_by": {
+        "hoare_arith": 6,
+        "hoare_simp_omega": 1,
+        "using": 1
+      },
+      "cuts_given": 0,
+      "elaboration_ms": 1923,
+      "inferred": {
+        "find": {
+          "conditional": 1,
+          "leaf": 4,
+          "obligations": 1,
+          "seq": 2
+        },
+        "main": {
+          "conditional": 1,
+          "leaf": 4,
+          "obligations": 3,
+          "seq": 2
+        }
+      },
+      "inferred_total": 14,
+      "intermediate_in_cert": 0,
+      "invariants": 1,
+      "kernel_ms": 86,
+      "loops": 1,
+      "method": "hoare",
+      "name": "searchProg_hoare_ok",
+      "not_closed": 0,
+      "program": "searchProg",
+      "residual_goals": 8,
+      "rule_applications": 25,
+      "tactic_ms": 605,
+      "term_dag": 9748,
+      "term_tree": 236816,
+      "using": true,
+      "wall_ms": 4288
+    }
+  ],
+  "totals": {
+    "checked": 10,
+    "intermediate_in_cert": 0,
+    "theorems": 10,
+    "using": 6
+  }
+}

@@ -1,8 +1,9 @@
-## Purpose
+# lh-certificates Specification
 
+## Purpose
 Certificates: the creative part of a proof, given as data. A certificate is a value of LHL's own `LHL.Vcgen.Annots` (`LHL/Vcgen/Vcgen.lean:232`), one `ProcAnn` (`spec`, `invs`, `cuts`, `arity`; `LHL/Vcgen/Vcgen.lean:224`) per procedure, written in a Lean file and read by ELPI through reflection, plus λHoare's candidate-list extension tried by backtracking. It holds loop invariants and contracts, never an intermediate assertion: λHoare refuses every cut, because a cut is an assertion at a conditional join, which λHoare infers.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Certificates are LHL Annots values
 `lh_wp`, `lh_hoare` (and M4's `lh_vcgen`, `lh_opsem`) SHALL accept `cert:=<ident>` naming a Lean constant of type `LHL.Vcgen.Annots`, unfold it with `lean.whnf` to a list of `(PName, ProcAnn)` pairs in ELPI, and take the first entry for a name, as `LHL.Vcgen.findAnn` does. A constant of any other type SHALL be refused before ELPI runs, naming the expected type.
@@ -83,12 +84,12 @@ The proof layer SHALL build the contract table as `LHL.specContracts prog.table 
 - **THEN** the proof uses the goal's `arrayMaxSpec`, and the trace (`set_option trace.lh.proof true`) prints `main.spec ignored: the goal's spec is used`
 
 ### Requirement: Candidate lists tried by backtracking
-`lh_wp` and `lh_hoare` SHALL accept `candidates:=<ident>` of type `List (PName × List LHL.Vcgen.ProcAnn)` and try combinations in list order. ELPI SHALL reject a candidate by backtracking when its invariants do not match the loops, or when a run on M2's search domain reaches a loop head where the decidable invariant is false. Survivors SHALL be tried in Lean, up to `maxCandidates` (default 64), and success SHALL report the indices chosen.
+`lh_wp` and `lh_hoare` SHALL accept `candidates:=<ident>` of type `List (PName × List LHL.Vcgen.ProcAnn)` and try combinations in list order. A candidate SHALL be rejected before Lean tries it when its invariant count does not match the loops, or when a concrete run of LHL's evaluation reaches a loop head where a decidable invariant is false. Survivors SHALL be tried in Lean, up to `maxCandidates` (default 64), and success SHALL report the indices chosen.
 
 #### Scenario: Wrong candidate filtered by execution
 - **WHEN** `arrayMax.candidates` lists `main` with `[i ≤ n ∧ m = 0, maxInv]`
-- **THEN** the first is rejected in ELPI by a run with `n = 2`, `a = [-1, -2]` reaching the loop head with `m = -1`
-- **AND** the tactic reports `main: candidate 1 of 2` and closes the goal
+- **THEN** the first is rejected before Lean tries it, by a run of LHL's own `evalExpr`/`evalBExpr` from an entry state of the filter's domain that reaches the loop head with `m ≠ 0` (`n = 1`, `a = [-2]`), and the trace names that state
+- **AND** the tactic reports `main: candidate 2 of 2` and closes the goal
 
 #### Scenario: No candidate works
 - **WHEN** every candidate combination fails

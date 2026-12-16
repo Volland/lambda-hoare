@@ -1,5 +1,6 @@
 ---
 type: Concept
+openspec: [lh-proof-layer, lh-certificates]
 ---
 # Glossary
 
@@ -25,7 +26,7 @@ The part of λHoare that runs programs: a first-order mirror of `evalExpr` and `
 
 ## Proof layer
 
-The part of λHoare that proves programs: higher-order ELPI clauses, one per rule of a method's judgment, that build that judgment's proof term.
+The part of λHoare that proves programs: higher-order ELPI clauses, one per rule of a method's judgment, that build that judgment's proof term. `lh_wp` and `lh_hoare` (M3) are its tactics; see [[wp-rules]] and [[hoare-rules]].
 
 ## Intermediate assertion
 
@@ -35,7 +36,7 @@ It is distinct from a [[glossary#Certificate]] entry, which a person or an LLM m
 
 ## Certificate
 
-The creative part of a proof, given as data: loop invariants and procedure contracts, as a value of LHL's `Annots` type with no [[glossary#Cut]]. It is untrusted and may hold several candidates for ELPI to try.
+The creative part of a proof, given as data: loop invariants and procedure contracts, as a value of LHL's `Annots` type with no [[glossary#Cut]]. It is untrusted and may hold several candidates, filtered by execution and tried in order.
 
 ## Cut
 

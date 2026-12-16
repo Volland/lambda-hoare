@@ -2,6 +2,16 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M3 — Proof layer: WP and Hoare (`m3-proof-layer`), 2026-12-16
+
+- `lh_wp` and `lh_hoare` (`LambdaHoare/WP.lean`, `LambdaHoare/Hoare.lean`, driver `LambdaHoare/Proof.lean`) prove `LHL.WP.ProgramProvable` and `LHL.Hoare.ProgramProvable`. ELPI builds the derivation, one clause per `WpD` constructor (`elpi/lh_wp.elpi`) and per `HoareP` constructor through LHL's backward rules (`elpi/lh_hoare.elpi`). Every intermediate assertion is inferred by unification (second premise first). Lean closes the residual goals with a fixed list per method, then the optional `using tac`. Syntax: `cert:=`, `candidates:=`, `using`; options `trace.lh.proof`, `lh.print_term`, `lh.errors.json`, `lh.maxCandidates`.
+- Certificates are LHL `Annots` values (`certs/`, `LambdaHoare/Cert.lean`, `elpi/lh_cert.elpi`). They hold invariants matched to loops in pre-order and framed as LHL's VCGen frames them, plus contracts inlined into the term. Cuts, `arity := false`, unused or missing invariants, irreducible constants and missing callee contracts are refused before any proof is built, with the entry named. Candidate lists (`LambdaHoare/Candidates.lean`) are filtered by loop count and by runs of LHL's `evalExpr`/`evalBExpr` on small entry states, then tried in order.
+- Theorems (all axiom-clean, each passing `#lh_arm_check` for its arm): `svSafe`, `arrayMax`, `factProg`, `clampProg` and `searchProg` in both methods (`tests/WP.lean`, `tests/Hoare.lean`), plus `chain3_wp_ok`, regressions and certificate tests. `using` is needed by `arrayMax`, `factProg` and `searchProg`. `searchSpec` and `findSpec` (`tests/Specs.lean`) were reviewed by the owner.
+- Structured errors: rule and premise, position (`main/while1`), certificate entry, goal, tactics tried and a `docs/proof-layer.md` anchor, as text or JSON (`tests/Errors.lean`). `#lh_cert_audit`, `#lh_term_size` and `#lh_count` are in `LambdaHoare/Audit.lean`.
+- Scripts: `check-mirror.py --proof` (`WpD 17/17, HoareP 15/15`) with scenario tests; `list-lhl-names.py` reads the proof-layer headers and `certs/` (328/328). `bench/run_m3.py` writes `bench/results/M3.json`: 10/10 program theorems checked, intermediate assertions in certificates 0, cuts 0. `chain n` for n = 3…7: rule applications 18→34 (linear), residual goals 16→256 (`2^(n+1)`, one per path without cuts), 4 s → 776 s.
+- Decisions accepted: the six D-M3 decisions, and the amendment of ten scenarios to the proof layer as built (decision "M3 scenarios amended to the built proof layer"). Among them: the chain scenario now measures linear rule applications rather than a linear term. The candidate filter runs in Lean, not ELPI. Proof terms are elaborated Lean source, not `{{ }}` quotations. Also added: `tg.md/architecture/wp-rules.md`, `hoare-rules.md` and `docs/proof-layer.md`. ELPI `@tg` annotations now use block comments, which `tg` reads.
+- Each theorem is about the program under LHL's semantics (LHL @1cd8c69), checked by the kernel.
+
 ## M2 — Refutations (`m2-refutations`), 2026-12-16
 
 - `lh_refute` (`LambdaHoare/Refute.lean`, `elpi/lh_search.elpi`) closes `¬ LHL.Holds S P` through `LHL.Interp.not_holds_of_runRefutes` with an explicit entry state. Options `(fuel := N)`, `(timeout := S)`, `(trace := true)`, `using tac`; `lh_refute?` prints the term as Lean source.
@@ -21,7 +31,6 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 - `lhoare.lean4knowledge.com` is proxied by Cloudflare; the Datenschutzerklärung names Cloudflare as processor (CDN, Network Error Logging, DPF transfer) in a new § 3.
 - System fonts only and no third-party requests, so the Datenschutzerklärung's "no cookies, no external content" holds.
 
-||||||| parent of 431dda9 (Apply and archive M2: refutations)
 
 ## M1 — Execution layer (`m1-execution-layer`), 2026-12-16
 
