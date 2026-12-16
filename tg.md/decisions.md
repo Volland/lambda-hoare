@@ -334,7 +334,7 @@ Both tracks live in one repository, `Volland/lambda-hoare`: Track A as the root 
 
 Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Answers HANDOVER §9 open question 1.
 
-Layout: `LambdaHoare/` (package `lambda-hoare`), `rust/LambdaHoareRust/` (package `lambda-hoare-rust`, requiring the root), `rust/crates/{cargo-lh, lh-spec}`, `paper/{p1, p2}/`, one `tg.md/` and one `openspec/`. The site's sources live in `site/` (static HTML, vector logo, mini book, German legal pages). CI runs the tracks as separate jobs so Charon's nightly never blocks Track A. Track B may move to its own repository once its interface to the proof layer settles.
+Layout: `LambdaHoare/` (package `lambda-hoare`), `rust/LambdaHoareRust/` (package `lambda-hoare-rust`, requiring the root), `rust/crates/{cargo-lh, lh-spec}`, `paper/{p1, p2}/`, one `tg.md/` and one `openspec/`. The site's sources live in `site/` (static HTML, vector logo, mini book, German legal pages); it is served at `lhoare.lean4knowledge.com`, a subdomain of the owner's lean4knowledge.com (decided 2026-12-16), and mirrored at volland.github.io/lambda-hoare/. CI runs the tracks as separate jobs so Charon's nightly never blocks Track A. Track B may move to its own repository once its interface to the proof layer settles.
 
 <option id="two-repos" outcome="deferred">
 
@@ -343,6 +343,8 @@ Separate `lambda-hoare` and `lambda-hoare-rust` repositories: cleaner releases, 
 </option>
 
 <option id="own-domain" outcome="rejected">
+
+Revisited 2026-12-16: a subdomain of lean4knowledge.com was taken instead of a project domain, so no new domain is bought.
 
 A domain of its own, or lean4knowledge.com, for the site: worth it only once both papers are out.
 

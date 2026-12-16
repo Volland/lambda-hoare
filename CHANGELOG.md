@@ -17,6 +17,7 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
 - `site/`: static project site for the volland.github.io section: landing page (how it works, Rust sneak peeks marked as a design preview, credits to Meta's LHL, ELPI, Charon/Aeneas, FPC, the author's Leanpub books), `site/book/` (*The Little Book of λHoare*, ten short chapters), German `impressum.html`, `datenschutz.html`, `agb.html` adapted from pavlyshyn.me (Impressum without the EU-Streitschlichtung paragraph; the EU ODR platform closed in July 2025).
 - `site/assets/`: vector logo (`logo.svg`, `logo-mark.svg`, `logo-dark.svg`, `favicon.svg`): λ between Hoare-triple braces; brick and green follow the paper's certificate/unification colours.
+- Deployment: `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on pushes to `main`, served at `lhoare.lean4knowledge.com` (`site/CNAME`); README links the site and the mini book.
 - System fonts only and no third-party requests, so the Datenschutzerklärung's "no cookies, no external content" holds.
 
 ||||||| parent of 431dda9 (Apply and archive M2: refutations)

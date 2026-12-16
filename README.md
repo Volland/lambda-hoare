@@ -2,6 +2,9 @@
 
 **Hoare logic as clauses: run it, search it, prove it.**
 
+Website: **[lhoare.lean4knowledge.com](https://lhoare.lean4knowledge.com)** · mini book:
+[*The Little Book of λHoare*](https://lhoare.lean4knowledge.com/book/)
+
 λHoare restates Meta's [Leanified Hoare Logic](https://github.com/facebookresearch/leanified-hoare-logic)
 (LHL) as λProlog clauses that run inside Lean 4 through [lean-elpi](https://github.com/Volland/lean-elpi).
 One relational definition interprets programs, searches for counterexamples and builds proofs.
