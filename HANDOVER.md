@@ -402,6 +402,7 @@ reports list them; 2–3 real safe crates verified end to end.
 | Pro usage limits slow the LLM runs | Throttled queue over weeks; reduced scope (61 tasks × 4 methods) |
 | Harness differs from Meta's `lhlrun` | Same adapter for every method; compare methods, not absolute numbers |
 | Name confusion with Meta's LHL | Naming rules (§6); README credits LHL clearly |
+| LHL's `LICENSE` opens with "not intended for use to train, fine-tune, distill, evaluate, or otherwise develop ML models"; M5's LLM run evaluates a model on LHL tasks | Settle before M5: ask Meta, or limit P1 to the no-LLM evaluation (which evaluates λHoare, not a model) |
 
 Open questions for the human: concurrency details (after M3), paper venues and timing (after M3).
 

@@ -1,0 +1,25 @@
+λHoare (lambda-hoare)
+Copyright 2026 Volodymyr Pavlyshyn
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project builds on the following works, which it depends on or describes
+but does not copy as trusted code:
+
+- Leanified Hoare Logic (LHL), Meta Platforms, Inc. and affiliates.
+  https://github.com/facebookresearch/leanified-hoare-logic
+  Apache License 2.0. LHL's LICENSE states that its codebase is not intended
+  for use to train, fine-tune, distill, evaluate, or otherwise develop ML
+  models. Its benchmark families carry their own third-party notices (see
+  LHL's NOTICE and LICENSES/).
+  docs/papers/2612.19763v1.pdf is the LHL technical report
+  (D. Pichardie et al., arXiv:2612.19763), included for reference.
+
+- ELPI, an extension of λProlog by C. Dunchev, F. Guidi, C. Sacerdoti Coen
+  and E. Tassi. https://github.com/LPCIC/elpi
+
+- lean-elpi (LeanElpi), a Lean 4 port of the ELPI dialect of λProlog.
+  https://github.com/Volland/lean-elpi  Apache License 2.0.
+
+- Charon and Aeneas (Track B front end and LLBC semantics), by S. Ho,
+  J. Protzenko and contributors. https://github.com/AeneasVerif
