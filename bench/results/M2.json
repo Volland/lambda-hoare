@@ -1,0 +1,1175 @@
+{
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "machine": "Darwin arm64 arm",
+  "note": "A task not refuted is 'not refuted', never correct. Refutations are kernel-checked theorems about the program under LHL's semantics.",
+  "runs": [
+    {
+      "family": "svd",
+      "name": "arraysArrayAssertLoopDep",
+      "outcome": "not refuted",
+      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a has 100000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysArrayAssertLoopDep.spec LHL.Bench.Svd.ArraysArrayAssertLoopDep.program\n  domain:   ints {-3, …, 3} ∪ {9, 10, 11, 19, 20, 21, 14999, 15000, 15001, 99999, 100000, 100001}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.2 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 2905
+    },
+    {
+      "family": "svd",
+      "name": "arraysArrayPtrSingleElemInit",
+      "outcome": "not refuted",
+      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a has 100000 cells, b has 100000 cells, c has 100000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysArrayPtrSingleElemInit.spec LHL.Bench.Svd.ArraysArrayPtrSingleElemInit.program\n  domain:   ints {-3, …, 3} ∪ {14999, 15000, 15001, 99999, 100000, 100001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 2957
+    },
+    {
+      "family": "svd",
+      "name": "arraysCopysome1B",
+      "outcome": "not refuted",
+      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a1 has 200000 cells, a2 has 200000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysCopysome1B.spec LHL.Bench.Svd.ArraysCopysome1B.program\n  domain:   ints {-3, …, 3} ∪ {149999, 150000, 150001, 150002, 199999, 200000, 200001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 2968
+    },
+    {
+      "family": "svd",
+      "name": "arraysCopysome2A",
+      "outcome": "not refuted",
+      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a1 has 200000 cells, a2 has 200000 cells, a3 has 200000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysCopysome2A.spec LHL.Bench.Svd.ArraysCopysome2A.program\n  domain:   ints {-3, …, 3} ∪ {149999, 150000, 150001, 199999, 200000, 200001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 3006
+    },
+    {
+      "family": "svd",
+      "name": "arraysStandardCopy8GroundB",
+      "outcome": "not refuted",
+      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a1 has 100000 cells, a2 has 100000 cells, a3 has 100000 cells, a4 has 100000 cells, a5 has 100000 cells, a6 has 100000 cells, a7 has 100000 cells, a8 has 100000 cells, a9 has 100000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysStandardCopy8GroundB.spec LHL.Bench.Svd.ArraysStandardCopy8GroundB.program\n  domain:   ints {-3, …, 3} ∪ {99999, 100000, 100001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.4 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 3155
+    },
+    {
+      "family": "svd",
+      "name": "arraysStandardInit2GroundB",
+      "outcome": "not refuted",
+      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a has 100000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysStandardInit2GroundB.spec LHL.Bench.Svd.ArraysStandardInit2GroundB.program\n  domain:   ints {-3, …, 3} ∪ {41, 42, 43, 44, 99999, 100000, 100001}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.2 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 2901
+    },
+    {
+      "family": "svd",
+      "name": "bvRecHanoi03",
+      "outcome": "not refuted",
+      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.BvRecHanoi03.spec LHL.Bench.Svd.BvRecHanoi03.program\n  domain:   ints {-3, …, 3} ∪ {-2147483648, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; no arrays\n  searched: 267 candidates up to |·| = 7 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 10.0 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 12643
+    },
+    {
+      "family": "svd",
+      "name": "ecaProblem10",
+      "outcome": "not refuted",
+      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.EcaProblem10.spec LHL.Bench.Svd.EcaProblem10.program\n  domain:   ints {-3, …, 3} ∪ {4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 31, 32, 33, 34, 35, 36, 37, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 1 candidates up to |·| = 1 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 14.5 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 17145
+    },
+    {
+      "family": "svd",
+      "name": "loopsArray2A",
+      "outcome": "not refuted",
+      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   A has 2048 cells, B has 2048 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsArray2A.spec LHL.Bench.Svd.LoopsArray2A.program\n  domain:   ints {-3, …, 3} ∪ {2047, 2048, 2049, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 2683
+    },
+    {
+      "family": "svd",
+      "name": "loopsDeepNested",
+      "outcome": "not refuted",
+      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsDeepNested.spec LHL.Bench.Svd.LoopsDeepNested.program\n  domain:   ints {-3, …, 3} ∪ {4294967294, 4294967295, 4294967296}; no arrays\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 61.4 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 63629
+    },
+    {
+      "family": "svd",
+      "name": "loopsMono1_1B",
+      "outcome": "not refuted",
+      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsMono1_1B.spec LHL.Bench.Svd.LoopsMono1_1B.program\n  domain:   ints {-3, …, 3} ∪ {9999999, 10000000, 10000001, 99999999, 100000000, 100000001, 100000002}; no arrays\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 22.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 24360
+    },
+    {
+      "family": "svd",
+      "name": "loopsSimple2B",
+      "outcome": "not refuted",
+      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsSimple2B.spec LHL.Bench.Svd.LoopsSimple2B.program\n  domain:   ints {-3, …, 3} ∪ {268435454, 268435455, 268435456, 4294967295, 4294967296, 4294967297}; no arrays\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 15.1 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 17451
+    },
+    {
+      "family": "svd",
+      "name": "loopsSimple4B",
+      "outcome": "not refuted",
+      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsSimple4B.spec LHL.Bench.Svd.LoopsSimple4B.program\n  domain:   ints {-3, …, 3} ∪ {268435440, 268435441, 268435442}; no arrays\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 15.2 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 17598
+    },
+    {
+      "family": "svd",
+      "name": "loopsSimpleArrayIndexValue1A",
+      "outcome": "not refuted",
+      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   array has 10000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsSimpleArrayIndexValue1A.spec LHL.Bench.Svd.LoopsSimpleArrayIndexValue1A.program\n  domain:   ints {-3, …, 3} ∪ {9999, 10000, 10001, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.2 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 2674
+    },
+    {
+      "abs": 0,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 1,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "main.return",
+              0
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "assertionFailed"
+      },
+      "family": "svd",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 2466,
+      "kernel_ms": 236,
+      "name": "recAfterrec2callsA",
+      "outcome": "refuted",
+      "search_ms": 265,
+      "tier": 0,
+      "wall_ms": 2758
+    },
+    {
+      "abs": 0,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 1,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "main.return",
+              0
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "assertionFailed"
+      },
+      "family": "svd",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 2416,
+      "kernel_ms": 231,
+      "name": "recAfterrecA",
+      "outcome": "refuted",
+      "search_ms": 256,
+      "tier": 0,
+      "wall_ms": 2930
+    },
+    {
+      "abs": 0,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 1,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "main.return",
+              0
+            ],
+            [
+              "fibo1.return",
+              0
+            ],
+            [
+              "fibo2.return",
+              0
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "assertionFailed"
+      },
+      "family": "svd",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 17904,
+      "kernel_ms": 987,
+      "name": "recFibo2calls10B",
+      "outcome": "refuted",
+      "search_ms": 1189,
+      "tier": 0,
+      "wall_ms": 4643
+    },
+    {
+      "abs": 0,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 1,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "main.return",
+              0
+            ],
+            [
+              "id.return",
+              0
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "assertionFailed"
+      },
+      "family": "svd",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 4340,
+      "kernel_ms": 323,
+      "name": "recIdI20O20A",
+      "outcome": "refuted",
+      "search_ms": 356,
+      "tier": 0,
+      "wall_ms": 3095
+    },
+    {
+      "family": "svd",
+      "name": "recMcCarthy91A",
+      "outcome": "not refuted",
+      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.RecMcCarthy91A.spec LHL.Bench.Svd.RecMcCarthy91A.program\n  domain:   ints {-3, …, 3} ∪ {9, 10, 11, 12, 90, 91, 92, 99, 100, 101, 102, 103, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; no arrays\n  searched: 9 candidates up to |·| = 2 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 12.1 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 14368
+    },
+    {
+      "family": "svd",
+      "name": "xcspAllInterval009",
+      "outcome": "not refuted",
+      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.XcspAllInterval009.spec LHL.Bench.Svd.XcspAllInterval009.program\n  domain:   ints {-3, …, 3} ∪ {7, 8, 9, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; no arrays\n  searched: 1 candidates up to |·| = 1 (0 filtered by pre (elpi), 0 filtered by pre (lean), 1 blocked by assume, 0 out of fuel), fuel ≤ 10000, 11.9 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
+      "wall_ms": 14112
+    },
+    {
+      "abs": 1,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 3,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "x",
+              -1
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 6120,
+      "kernel_ms": 839,
+      "name": "absValB",
+      "outcome": "refuted",
+      "search_ms": 305,
+      "tier": 1,
+      "wall_ms": 7230
+    },
+    {
+      "abs": 2,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "candidates": 6,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                -1
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 3,
+      "fuel": 100,
+      "heartbeats_k": 13436,
+      "kernel_ms": 1991,
+      "name": "arrayMaxA",
+      "outcome": "refuted",
+      "search_ms": 382,
+      "tier": 1,
+      "wall_ms": 8469
+    },
+    {
+      "abs": 3,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 11,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              2
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0,
+                1
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 4,
+      "fuel": 100,
+      "heartbeats_k": 16911,
+      "kernel_ms": 2576,
+      "name": "averageB",
+      "outcome": "refuted",
+      "search_ms": 502,
+      "tier": 1,
+      "wall_ms": 9168
+    },
+    {
+      "abs": 3,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "candidates": 34,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              2
+            ],
+            [
+              "key",
+              0
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                -1,
+                0
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 11,
+      "fuel": 100,
+      "heartbeats_k": 25526,
+      "kernel_ms": 4063,
+      "name": "binarySearchB",
+      "outcome": "refuted",
+      "search_ms": 834,
+      "tier": 1,
+      "wall_ms": 11012
+    },
+    {
+      "abs": 3,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "candidates": 12,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              2
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0,
+                -1
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 3,
+      "fuel": 100,
+      "heartbeats_k": 9246,
+      "kernel_ms": 1455,
+      "name": "bubbleSortA",
+      "outcome": "refuted",
+      "search_ms": 527,
+      "tier": 1,
+      "wall_ms": 5122
+    },
+    {
+      "abs": 2,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "candidates": 16,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ],
+            [
+              "b",
+              1
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0
+              ]
+            ],
+            [
+              "c",
+              [
+                0
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "moduloByZero"
+      },
+      "family": "textbook",
+      "filtered_pre": 11,
+      "fuel": 100,
+      "heartbeats_k": 15371,
+      "kernel_ms": 2382,
+      "name": "bucketizeB",
+      "outcome": "refuted",
+      "search_ms": 587,
+      "tier": 0,
+      "wall_ms": 6430
+    },
+    {
+      "abs": 2,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 8,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "x",
+              1
+            ],
+            [
+              "y",
+              1
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 5,
+      "fuel": 100,
+      "heartbeats_k": 9202,
+      "kernel_ms": 1330,
+      "name": "divModA",
+      "outcome": "refuted",
+      "search_ms": 355,
+      "tier": 1,
+      "wall_ms": 5521
+    },
+    {
+      "abs": 0,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 1,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "x",
+              0
+            ],
+            [
+              "y",
+              0
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "divisionByZero"
+      },
+      "family": "textbook",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 2169,
+      "kernel_ms": 244,
+      "name": "divSafeB",
+      "outcome": "refuted",
+      "search_ms": 270,
+      "tier": 0,
+      "wall_ms": 3821
+    },
+    {
+      "abs": 1,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 2,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 5313,
+      "kernel_ms": 715,
+      "name": "gaussSumB",
+      "outcome": "refuted",
+      "search_ms": 289,
+      "tier": 1,
+      "wall_ms": 4195
+    },
+    {
+      "abs": 3,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "candidates": 12,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              2
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0,
+                -1
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 3,
+      "fuel": 100,
+      "heartbeats_k": 9336,
+      "kernel_ms": 1387,
+      "name": "insertionSortA",
+      "outcome": "refuted",
+      "search_ms": 440,
+      "tier": 1,
+      "wall_ms": 4997
+    },
+    {
+      "abs": 1,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 2,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 7619,
+      "kernel_ms": 1135,
+      "name": "isqrtB",
+      "outcome": "refuted",
+      "search_ms": 287,
+      "tier": 1,
+      "wall_ms": 4429
+    },
+    {
+      "abs": 2,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "candidates": 6,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                -1
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 3,
+      "fuel": 100,
+      "heartbeats_k": 22412,
+      "kernel_ms": 3382,
+      "name": "kadaneB",
+      "outcome": "refuted",
+      "search_ms": 688,
+      "tier": 3,
+      "wall_ms": 7017
+    },
+    {
+      "abs": 4,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 320,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "r",
+              1
+            ],
+            [
+              "c",
+              2
+            ],
+            [
+              "i",
+              0
+            ],
+            [
+              "j",
+              1
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0,
+                0
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "readOutOfBounds"
+      },
+      "family": "textbook",
+      "filtered_pre": 308,
+      "fuel": 100,
+      "heartbeats_k": 15031,
+      "kernel_ms": 2375,
+      "name": "matElemB",
+      "outcome": "refuted",
+      "search_ms": 3972,
+      "tier": 0,
+      "wall_ms": 9384
+    },
+    {
+      "abs": 2,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "candidates": 19,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "x",
+              1
+            ],
+            [
+              "y",
+              -1
+            ],
+            [
+              "z",
+              0
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 11584,
+      "kernel_ms": 1738,
+      "name": "max3B",
+      "outcome": "refuted",
+      "search_ms": 507,
+      "tier": 1,
+      "wall_ms": 5349
+    },
+    {
+      "abs": 2,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 5,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                1
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "divisionByZero"
+      },
+      "family": "textbook",
+      "filtered_pre": 4,
+      "fuel": 100,
+      "heartbeats_k": 7895,
+      "kernel_ms": 1102,
+      "name": "meanPositiveA",
+      "outcome": "refuted",
+      "search_ms": 429,
+      "tier": 0,
+      "wall_ms": 4227
+    },
+    {
+      "abs": 2,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "candidates": 16,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ],
+            [
+              "m",
+              1
+            ]
+          ],
+          [
+            [
+              "t",
+              [
+                0
+              ]
+            ],
+            [
+              "p",
+              [
+                0
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 11,
+      "fuel": 100,
+      "heartbeats_k": 91691,
+      "kernel_ms": 13671,
+      "name": "naiveMatchB",
+      "outcome": "refuted",
+      "search_ms": 1197,
+      "tier": 2,
+      "wall_ms": 18010
+    },
+    {
+      "abs": 3,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 20,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              2
+            ],
+            [
+              "m",
+              1
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 11,
+      "fuel": 100,
+      "heartbeats_k": 6612,
+      "kernel_ms": 910,
+      "name": "nestedCountB",
+      "outcome": "refuted",
+      "search_ms": 535,
+      "tier": 1,
+      "wall_ms": 4555
+    },
+    {
+      "abs": 1,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 2,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 8265,
+      "kernel_ms": 1216,
+      "name": "parityLoopB",
+      "outcome": "refuted",
+      "search_ms": 332,
+      "tier": 1,
+      "wall_ms": 4699
+    },
+    {
+      "abs": 1,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 2,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "b",
+              0
+            ],
+            [
+              "e",
+              1
+            ]
+          ],
+          []
+        ],
+        "oracle": [],
+        "result": "ok"
+      },
+      "family": "textbook",
+      "filtered_pre": 0,
+      "fuel": 100,
+      "heartbeats_k": 5501,
+      "kernel_ms": 735,
+      "name": "powFastA",
+      "outcome": "refuted",
+      "search_ms": 332,
+      "tier": 1,
+      "wall_ms": 4223
+    },
+    {
+      "abs": 1,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 3,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "readOutOfBounds"
+      },
+      "family": "textbook",
+      "filtered_pre": 1,
+      "fuel": 100,
+      "heartbeats_k": 5641,
+      "kernel_ms": 755,
+      "name": "reverseInPlaceA",
+      "outcome": "refuted",
+      "search_ms": 299,
+      "tier": 0,
+      "wall_ms": 4287
+    },
+    {
+      "abs": 1,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 3,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "readOutOfBounds"
+      },
+      "family": "textbook",
+      "filtered_pre": 1,
+      "fuel": 100,
+      "heartbeats_k": 5742,
+      "kernel_ms": 787,
+      "name": "selectionSortA",
+      "outcome": "refuted",
+      "search_ms": 346,
+      "tier": 0,
+      "wall_ms": 3851
+    },
+    {
+      "abs": 1,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 7,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "n",
+              1
+            ],
+            [
+              "i",
+              0
+            ],
+            [
+              "j",
+              0
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "readOutOfBounds"
+      },
+      "family": "textbook",
+      "filtered_pre": 6,
+      "fuel": 100,
+      "heartbeats_k": 11178,
+      "kernel_ms": 1701,
+      "name": "swapIdxB",
+      "outcome": "refuted",
+      "search_ms": 363,
+      "tier": 0,
+      "wall_ms": 5352
+    },
+    {
+      "abs": 3,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "candidates": 30,
+      "counterexample": {
+        "entry": [
+          [
+            [
+              "r",
+              1
+            ],
+            [
+              "c",
+              2
+            ]
+          ],
+          [
+            [
+              "a",
+              [
+                0,
+                0
+              ]
+            ],
+            [
+              "b",
+              [
+                0,
+                0
+              ]
+            ]
+          ]
+        ],
+        "oracle": [],
+        "result": "writeOutOfBounds"
+      },
+      "family": "textbook",
+      "filtered_pre": 24,
+      "fuel": 100,
+      "heartbeats_k": 21913,
+      "kernel_ms": 3479,
+      "name": "transposeB",
+      "outcome": "refuted",
+      "search_ms": 749,
+      "tier": 0,
+      "wall_ms": 7381
+    }
+  ],
+  "spike": "M2",
+  "totals": {
+    "svd_not_ok": "4/20",
+    "svd_tiers": {
+      "0": 4
+    },
+    "textbook_not_ok": "23/23",
+    "textbook_tiers": {
+      "0": 8,
+      "1": 13,
+      "2": 1,
+      "3": 1
+    }
+  }
+}

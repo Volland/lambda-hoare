@@ -57,7 +57,54 @@ def check_s6_route() -> None:
     assert "openspec/changes/r1-llbc-semantics" in d
 
 
+TEXTBOOK_NOT_OK = [
+    "absValB", "arrayMaxA", "averageB", "binarySearchB", "bubbleSortA", "bucketizeB", "divModA",
+    "divSafeB", "gaussSumB", "insertionSortA", "isqrtB", "kadaneB", "matElemB", "max3B",
+    "meanPositiveA", "naiveMatchB", "nestedCountB", "parityLoopB", "powFastA", "reverseInPlaceA",
+    "selectionSortA", "swapIdxB", "transposeB"]
+
+
+# @tg: verifies:: [[openspec:lh-refute#Benchmark refutations#The 23 Textbook negatives are the expected set]]
+def check_m2_set() -> None:
+    lhl = ROOT / ".lake" / "packages" / "LHL"
+    if not lhl.exists():
+        return  # no workspace: the record alone is checked below
+    expected = json.loads((lhl / "refs" / "textbook" / "expected.json").read_text())
+    assert sorted(k for k, v in expected.items() if v == "not_ok") == TEXTBOOK_NOT_OK
+    stmts = {}
+    for line in (lhl / "tasks" / "textbook" / "statements.jsonl").read_text().splitlines():
+        for o in json.loads(line)["offered"]:
+            stmts[o["name"]] = o["type"]
+    for t in TEXTBOOK_NOT_OK:
+        mod = f"LHL.Bench.Textbook.{t[0].upper()}{t[1:]}"
+        assert stmts[f"LHL.Task.{t}_not_ok"] == f"¬LHL.Holds {mod}.spec {mod}.program", t
+        tests = "".join(p.read_text() for p in sorted((ROOT / "tests" / "RefuteTextbook").glob("*.lean")))
+        short = mod.rsplit(".", 1)[1]
+        assert f"theorem {t}_not_ok : ¬ Holds {short}.spec {short}.program" in tests, t
+
+
+# @tg: verifies:: [[openspec:lh-refute#Benchmark refutations#SVD negatives are measured, not required]]
+def check_m2_record() -> None:
+    path = ROOT / "bench" / "results" / "M2.json"
+    record = json.loads(path.read_text())
+    runs = record["runs"]
+    tb = sorted(r["name"] for r in runs if r["family"] == "textbook")
+    assert tb == TEXTBOOK_NOT_OK, "M2.json must cover the 23 Textbook negatives"
+    assert record["totals"]["textbook_not_ok"] == "23/23"
+    svd = [r for r in runs if r["family"] == "svd"]
+    assert len(svd) == 20, "M2.json must measure the 20 SVD negatives"
+    for r in runs:
+        assert r["outcome"] in ("refuted", "not refuted"), r["name"]
+        if r["outcome"] == "not refuted":
+            assert r["report"], f"{r['name']}: a task not refuted keeps its failure report"
+        else:
+            assert set(r["axioms"]) <= {"propext", "Classical.choice", "Quot.sound"}, r["name"]
+    assert "never correct" in record["note"]
+
+
 def main() -> int:
+    check_m2_set()
+    check_m2_record()
     check_s3_route()
     check_s6_route()
     check_results()

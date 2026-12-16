@@ -695,3 +695,37 @@ Deep call chains make reification slow. It is meant for short runs (M6's atomic 
 Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
 
 The spike modules verify scenarios of the archived `lh-workspace` capability, and `tests/Axioms.lean` checks the axioms of their theorems. Deleting them would leave those requirements unverified. They cost about 10 s of `lake test`.
+
+## Refutation terms with an explicit entry state
+
+Refutations apply `LHL.Interp.not_holds_of_runRefutes` with an explicit entry state `⟨⟨G, A⟩, fun _ => 0⟩`, because `mkEntry` and `not_holds_of_runMain` are outside every method's import scope.
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
+- motivated_by:: [[constraints#Benchmark refutations see only Core and Interp.Sound]]
+- motivated_by:: [[decisions#Refutation search with harvested constants]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M2 (`elpi/lh_search.elpi` `lh.refute.term`, `LambdaHoare/Refute.lean`).
+
+`G` and `A` are `LHL.upd` chains over the candidate's non-default values. `IsEntryState` is proved as LHL's `arrayMaxBuggy_not_holds` does: `⟨_, _, rfl, fun ga => …⟩`, with one `by_cases` per declared array and a `simp` over the program's own definitions for every other name. `hmain` is `rfl`, `hpre` is `trivial`, a `dsimp`/`decide` on the unfolded `pre`, or `simp`; the run is `by decide`. The tactic builds the term as Lean source, elaborates it in ELPI (`lean.elab`, `lean.infer`, `lean.defeq`) and again in the goal's context, so the theorem is the checked term and nothing else. `tests/RefuteScope.lean` audits every refutation's constants against the import closure of `Init`, `LHL.Core`, `LHL.Notation`, `LHL.Interp.Sound` and the statement's modules, and splices `ArrayMaxA`'s printed proof into LHL's task template. Building source text rather than `{{ }}` quotations is a deviation from the design: quotations elaborate in the query's private state, so the checked term would lose its auxiliary declarations.
+
+## Postcondition witness by decided negation
+
+A refutation shows the postcondition fails in up to three tiers: the decided negation of `post` (1), an exit-state observation closed by `simp`/`omega` (2), or `lh_refute using tac` (3). Faults need none (0).
+
+- motivated_by:: [[decisions#Refutation search with harvested constants]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M2 (`LambdaHoare/Refute.lean`, `elpi/lh_search.elpi` `lh.refute.wit`).
+
+Tier 1 is `bad := fun e => @decide (¬ S.post σ₀ e) inst` with the instance found after `dsimp only` over the spec's own definitions, and `hbad := fun _ hb => @of_decide_eq_true _ inst hb`. Lean decides the same negation on each candidate with a compiled closure, so the search never builds a term that the kernel would reject. Tier 2 fixes the observed exit values (`bad := fun e => decide (… ∧ e.state.lv "m" = v)`) and closes `∀ e, bad e = true → ¬ post σ₀ e` with `simp_all` and `omega`/`decide`. When neither works on any candidate, `lh_refute` stops with the first undecided candidate and the open goal. On the 23 Textbook negatives: tier 0 for 8, tier 1 for 13, tier 2 for `naiveMatchB`, tier 3 for `kadaneB` (`IsMaxSlice` has an unbounded `∃`).
+
+## Refutation search details
+
+Amends [[decisions#Refutation search with harvested constants]]: candidates of equal total absolute value are ordered deterministically, array sizes fixed by the program are kept, fuel is `run`'s `n` from a schedule, and spec constants are harvested after unfolding the spec's own definitions.
+
+- motivated_by:: [[decisions#Refutation search with harvested constants]]
+
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M2 (`elpi/lh_search.elpi`).
+
+Within one total, candidates are ordered by fuel cost, then by the key `[total length | value indices]` in the domain's order (`|v|`, then the positive first). An array whose declared size depends only on literals keeps that size; one whose size reads a global gets lengths `0..4`, and the global follows from the size. Fuel is tried at `100, 1000, 10000`, capped by `(fuel := N)`; the emitted `n` is the first level at which LHL's `run` completes. With at most three value slots the levels are the sums of three domain magnitudes, so `svBug`'s search jumps to `99` without walking every total. Spec constants are the `OfNat`/`Neg` literals of `pre` and `post` after unfolding constants of the spec's namespace (`LenIs`, `IsMax`), never LHL's or Init's.
+
+A program with a fixed-size array of more than 1024 cells (`lh.search.maxcells`) is not searched: SVD's `arraysCopysome1B` declares two arrays of 200000 cells, which neither the mirror nor the kernel's `decide` can run in a goal's time. The report names the arrays and says no candidate was run.

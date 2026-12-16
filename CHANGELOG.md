@@ -2,11 +2,24 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M2 — Refutations (`m2-refutations`), 2026-12-16
+
+- `lh_refute` (`LambdaHoare/Refute.lean`, `elpi/lh_search.elpi`) closes `¬ LHL.Holds S P` through `LHL.Interp.not_holds_of_runRefutes` with an explicit entry state. Options `(fuel := N)`, `(timeout := S)`, `(trace := true)`, `using tac`; `lh_refute?` prints the term as Lean source.
+- Search (ELPI): domain `-3..3` plus program and spec constants ±1 plus BitVec boundaries per width. Candidates go smallest total absolute value first, with fuel `100 → 1000 → 10000` and a havoc oracle (`srch`) filling M1's `lh.havoc.choose`. The precondition is reflected and evaluated in ELPI, or decided by a compiled Lean `Decidable` instance, or refused. Programs with a fixed array of more than 1024 cells are not searched, and the report says so.
+- Driver (Lean): reads ELPI's solutions lazily, keeps the wall-clock limit, decides `pre`/`post` with compiled closures, and re-runs every candidate with LHL's interpreter. A difference stops the tactic with `mirror disagreement` (regression `svSafe/oracle-99` in `tests/Differential.lean`). The term is elaborated in ELPI and again in the goal's context.
+- Theorems (27, all axiom-clean): the four LHL examples (`tests/Refute.lean`), the 23 Textbook-83 negatives (`tests/RefuteTextbook/`), and `ArrayMaxA`'s printed proof spliced into LHL's task template (`tests/RefuteSplice/ArrayMaxA.lean`). Witness tiers on Textbook: 0 (fault) 8, 1 (decided `¬ post`) 13, 2 (`simp`/`omega`) 1 (`naiveMatchB`), 3 (`using`) 1 (`kadaneB`).
+- `tests/RefuteScope.lean` audits every refutation's constants against the arm scope's import closure and checks the splice. `tests/RefuteFailures.lean` covers the failure reports. The timeout scenario runs on a havoc-in-a-loop program, because `ArrayMaxB`'s bounded space is exhausted in 0.2 s (spec scenario amended). `tests/RefuteDomain.lean` pins the domains.
+- `bench/refute_tasks.py` writes `bench/results/M2.json`: Textbook `23/23`. SVD-100 negatives measured, not required: 4/20 refuted (four recursive programs). The 16 others are "not refuted", with their reports: eight declare arrays of more than 1024 cells (up to 200000), eight time out at 10 s. "Not refuted" is never "correct".
+- Decisions: "Refutation terms with an explicit entry state", "Postcondition witness by decided negation", "Refutation search details" (moved from proposed and accepted); `tg.md/architecture/refutations.md`. The term is built as Lean source and elaborated, not as `{{ }}` quotations: quotations elaborate in the query's private state.
+- Each refutation is a theorem about the program under LHL's semantics (LHL @1cd8c69), checked by the kernel.
+
 ## Site, logo and mini book (no OpenSpec change; documentation only), 2026-12-16
 
 - `site/`: static project site for the volland.github.io section: landing page (how it works, Rust sneak peeks marked as a design preview, credits to Meta's LHL, ELPI, Charon/Aeneas, FPC, the author's Leanpub books), `site/book/` (*The Little Book of λHoare*, ten short chapters), German `impressum.html`, `datenschutz.html`, `agb.html` adapted from pavlyshyn.me (Impressum without the EU-Streitschlichtung paragraph; the EU ODR platform closed in July 2025).
 - `site/assets/`: vector logo (`logo.svg`, `logo-mark.svg`, `logo-dark.svg`, `favicon.svg`): λ between Hoare-triple braces; brick and green follow the paper's certificate/unification colours.
 - System fonts only and no third-party requests, so the Datenschutzerklärung's "no cookies, no external content" holds.
+
+||||||| parent of 431dda9 (Apply and archive M2: refutations)
 
 ## M1 — Execution layer (`m1-execution-layer`), 2026-12-16
 

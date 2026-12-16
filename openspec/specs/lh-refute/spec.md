@@ -1,7 +1,9 @@
+# lh-refute Specification
+
 ## Purpose
 Counterexample search for LHL programs and the `lh_refute` tactic. ELPI enumerates entry states and havoc choices from a small domain enlarged by constants harvested from the program and spec, and runs each candidate on the execution layer. The first candidate that faults or breaks the postcondition becomes a kernel-checked proof of `¬ LHL.Holds S P` through LHL's `LHL.Interp.not_holds_of_runRefutes`. A failed search reports what it searched and never claims correctness.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Search domain with harvested constants
 `lh.search.domain` SHALL build the integer domain for global scalars, array elements and havoc values. It SHALL contain the integers `-3..3`, every integer constant in the program and in the spec's `pre` and `post` (after unfolding), each such constant ±1, and for every BitVec width `w` the program uses: `0`, `1`, `-1`, `2^(w-1)-1`, `-2^(w-1)` and `2^w-1`. Array lengths SHALL range over `0..4`. The domain SHALL be printed by `lh_refute (trace := true)`.
@@ -92,7 +94,7 @@ When no candidate refutes, `lh_refute` SHALL fail with a message giving the inte
 - **THEN** it fails with a message listing the domain `{-3, …, 3} ∪ {99, 100, 101, 199, 200, 201}`, the candidates tried, `fuel ≤ 10000` and the time, ending with `This does not mean the program is correct.`
 
 #### Scenario: Timeout reports what was covered
-- **WHEN** `lh_refute (timeout := 1)` runs on `¬ LHL.Holds LHL.Bench.Textbook.ArrayMaxB.spec LHL.Bench.Textbook.ArrayMaxB.program` (a correct program, so the search ends only by timeout or exhaustion) and stops by timeout
+- **WHEN** `lh_refute (timeout := 1)` runs on a correct program whose candidates have no largest total (a `havoc` inside a loop, `havocLoop` in `tests/RefuteFailures.lean`), so the search ends only by timeout. (`ArrayMaxB`, named here first, exhausts its bounded space in 0.2 s and reports `no counterexample found`.)
 - **THEN** the message says `timeout after 1 s`, gives the total absolute value reached (`candidates up to |·| = k`), and makes no claim beyond that
 
 ### Requirement: Kernel replay is the reference

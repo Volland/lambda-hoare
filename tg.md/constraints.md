@@ -46,3 +46,4 @@ Inside a benchmark task file, a refutation may use only `LHL.Core` and `LHL.Inte
 So `mkEntry` and `not_holds_of_runMain` are not available there; the entry state's `IsEntryState` proof is built directly, as `LHL/Examples/WP.lean:374` does.
 
 - constrains:: [[decisions#Refutations by kernel decide confirmed by S3]] {strength: must, source: "LHL docs/arms/*.md, LHL/WP/WPHelpers.lean:92"}
+- constrains:: [[decisions#Refutation terms with an explicit entry state]] {strength: must, source: "LHL docs/arms/*.md"}

@@ -65,11 +65,13 @@ def regressionCases : List Case := [
   { name := "regUndefLCall", prog := regUndefLCall },
   -- the run of the wrong-derivation test (tests/Exec/Reify.lean), kept as a case
   { name := "searchProg/false-branch", prog := LHL.Examples.searchProg, globals := [("n", 3)],
-    arrays := [("a", [5, 1, 7])], fuel := 20 } ]
+    arrays := [("a", [5, 1, 7])], fuel := 20 },
+  -- the run of the mirror-disagreement test (tests/RefuteFailures.lean), kept as a case
+  { name := "svSafe/oracle-99", prog := LHL.Examples.svSafe, havoc := [99], fuel := 100 } ]
 
 /--
-info: differential: 5/5 agree
-deterministic: 5/5
+info: differential: 6/6 agree
+deterministic: 6/6
 -/
 #guard_msgs (substring := true) in
 #lh_diff regressionCases

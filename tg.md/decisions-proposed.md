@@ -5,30 +5,6 @@ type: Decision
 
 Decisions proposed by the design of each OpenSpec change. None is accepted yet: each is accepted or rejected when its change is applied, then moved to [[decisions]].
 
-## Refutation terms with an explicit entry state
-
-Refutations apply `LHL.Interp.not_holds_of_runRefutes` with an explicit entry state, because `mkEntry` and `not_holds_of_runMain` are outside every method's import scope.
-
-- motivated_by:: [[decisions#Refutation search with harvested constants]]
-
-Status: proposed, from `openspec/changes/m2-refutations/design.md`.
-
-## Postcondition witness by decided negation
-
-A refutation shows the postcondition fails in three tiers: ELPI evaluation, Lean `decide`, or a hand-written witness (`lh_refute using tac`) for undecidable postconditions such as `kadaneB`'s.
-
-- motivated_by:: [[decisions#Refutation search with harvested constants]]
-
-Status: proposed, from `openspec/changes/m2-refutations/design.md`.
-
-## Refutation search details
-
-Amends the search decision: ties are ordered deterministically, array sizes fixed by the program are respected, fuel is `run`'s `n`, and spec constants are harvested after unfolding.
-
-- motivated_by:: [[decisions#Refutation search with harvested constants]]
-
-Status: proposed, from `openspec/changes/m2-refutations/design.md`.
-
 ## Assertions are ELPI functions over reflected states
 
 Assertions are ELPI terms of type `term -> term` over reflected states, so intermediate assertions are solved by pattern unification under `pi`.
