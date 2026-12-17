@@ -32,7 +32,7 @@
 
 ## 5. Conformance
 
-- [ ] 5.1 `rust/examples/s5/` crate with the S5 functions plus `div`, `w`, `sh`, `neg`, `bump`, `unbox`, `get`, `push2`; `lh.toml` listing them; `overflow-checks = true`; `#![forbid(unsafe_code)]`, edition 2024, clippy clean
+- [x] 5.1 `rust/examples/s5/` crate with the S5 functions plus `div`, `w`, `sh`, `neg`, `bump`, `unbox`, `get`, `push2`; `lh.toml` listing them; `overflow-checks = true`; `#![forbid(unsafe_code)]`, edition 2024, clippy clean
 - [ ] 5.2 `rust/tests/conformance/run.py`: seeded input generation, native and `cargo miri test` runs, `#lh_rs_run` runs, comparison, `bench/results/R1-conformance.json`, regression folder. Annotate `# @tg: implements:: [[openspec:rs-conformance#Differential conformance against rustc and Miri]]`
 
 ## 6. Tests
@@ -72,3 +72,7 @@ environment-style LF signature), so the design stands. The constructor table was
 Charon `a6031c2`. `Assert` and `Call` gained the fields `call`, `safety` and `on_unwind`, and the
 out-of-scope list now names the non-scalar casts, the assert kinds and the abort kinds left out.
 1.3 records decisions and amends two accepted sections: it waits for human review, as the task says.
+
+Progress note (5.1): `rust/examples/s5` holds the eleven functions, with `lh.toml` listing each
+with its argument types and constants (a format defined here). `cargo test` and
+`cargo +nightly-2026-11-25 miri test` pass, including the expected panics.

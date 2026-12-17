@@ -1,0 +1,49 @@
+# Functions R1's conformance runs (rust/tests/conformance/run.py): each natively with overflow
+# checks, under `cargo miri test`, and through `#lh_rs_run`. `args` are the parameter types the
+# input generator draws from; `consts` are the function's own constants, added to the inputs.
+
+[[function]]
+name = "sum"
+args = ["&[u32]"]
+
+[[function]]
+name = "area"
+args = ["&Shape"]
+
+[[function]]
+name = "bump_ref"
+args = ["&mut i32"]
+
+[[function]]
+name = "div"
+args = ["i32", "i32"]
+
+[[function]]
+name = "w"
+args = ["u8"]
+consts = [200]
+
+[[function]]
+name = "sh"
+args = ["u32", "u32"]
+
+[[function]]
+name = "neg"
+args = ["i32"]
+
+[[function]]
+name = "bump"
+args = []
+
+[[function]]
+name = "unbox"
+args = ["Box<(u8, u8)>"]
+
+[[function]]
+name = "get"
+args = ["&[u32]", "usize"]
+
+[[function]]
+name = "push2"
+args = ["&mut Vec<u32>"]
+consts = [2]
