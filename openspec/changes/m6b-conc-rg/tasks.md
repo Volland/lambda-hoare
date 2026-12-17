@@ -1,15 +1,22 @@
 ## 1. Decisions and setup
 
 - [ ] 1.1 Record *RG certificates as a λHoare Lean structure* and *Atomic bodies proved by the WP proof layer* in tg.md/decisions.md (`type: Decision`, `<option>` elements, `motivated_by::` edges as in design.md)
-- [ ] 1.2 Import `LHLConc.RG`, `LHLConc.Scope.RG` and `LHLConc.Programs.ParallelQuickSortRG` in one scratch file; list the `Triple.*` rules with file and line
+- [x] 1.2 Import `LHLConc.RG`, `LHLConc.Scope.RG` and `LHLConc.Programs.ParallelQuickSortRG` in one scratch file; list the `Triple.*` rules with file and line
 
 ## 2. Certificates and proof terms
 
-- [ ] 2.1 `LambdaHoare/Conc/Cert.lean`: `RGCert` structure and its reflection; annotate with `-- @tg: implements:: [[openspec:lh-conc#Rely-guarantee certificate]]`
+- [x] 2.1 `LambdaHoare/Conc/Cert.lean`: `RGCert` structure and its reflection; annotate with `-- @tg: implements:: [[openspec:lh-conc#Rely-guarantee certificate]]`
 - [ ] 2.2 `elpi/lh_conc_rg.elpi`: one clause per `Triple.*` rule (`RG/Rules.lean`, `RG/Par.lean`, `RG/Call.lean`), headed with file and line; `seq`'s `M` as a unification variable with certificate cuts
 - [ ] 2.3 Atomic bodies: `AtomicPost.of_wp` with `lh_wp` derivations of the body
 - [ ] 2.4 Residual goals: `Stable.*` and `Guar.*` lemmas, `omega`, `simp only`, certificate hint lemmas; never unfold `Triple`, `SafeN`, `StepSafe`
-- [ ] 2.5 `lh_rg` tactic in `LambdaHoare/Conc/RG.lean` with structured errors (rule, goal, certificate field, doc); annotate with `-- @tg: implements:: [[openspec:lh-conc#Rely-guarantee proof terms]]`
+- [x] 2.5 `lh_rg` tactic in `LambdaHoare/Conc/RG.lean` with structured errors (rule, goal, certificate field, doc); annotate with `-- @tg: implements:: [[openspec:lh-conc#Rely-guarantee proof terms]]`
+
+Progress note (2.2): clauses exist for `seq` (cut, loop invariant, or weakest precondition fixed by
+unification), `ite`, `whileDo`, `par`, `atomic`, `await` and every basic command; `Triple.call`,
+`lcall` and non-empty contract tables are still to do. Finding: for `Locked` the weakest
+precondition of the rest of a thread is not stable (with `holder = none` the other thread may take
+the lock), so `tests/ConcRG.lean` proves `Locked` with the two lock-holding cuts per thread that
+LHL's `thread_rg` also writes; the scenario *Lock with a ghost* stays open, pending the human.
 
 ## 3. Targets
 

@@ -21,6 +21,7 @@ import Opsem
 import Cert
 import Export
 import ConcRefute
+import ConcRG
 
 -- @tg: implements:: [[openspec:lh-proof-layer#Axiom-clean proof-layer theorems]] {confidence: partial}
 /-!
@@ -239,3 +240,9 @@ open Lean in
 #guard_msgs in #print axioms LambdaHoare.Test.Conc.gcSW_not_ok
 /-- info: 'LambdaHoare.Conc.reach_of_step' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Conc.reach_of_step
+/-- info: 'LambdaHoare.Test.ConcRG.disjoint_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.ConcRG.disjoint_ok
+/-- info: 'LambdaHoare.Test.ConcRG.locked_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.ConcRG.locked_ok
+/-- info: 'LambdaHoare.Conc.gassign_wp' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Conc.gassign_wp
