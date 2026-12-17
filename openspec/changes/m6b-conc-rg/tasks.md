@@ -18,9 +18,17 @@ precondition of the rest of a thread is not stable (with `holder = none` the oth
 the lock), so `tests/ConcRG.lean` proves `Locked` with the two lock-holding cuts per thread that
 LHL's `thread_rg` also writes; the scenario *Lock with a ghost* stays open, pending the human.
 
+Progress note (3.1, 3.3): `parallelQuickSort_rg` is proved by `lh_rg` (axioms: propext,
+Classical.choice, Quot.sound). The certificate's library is Meta's reference lines 17–1021
+(procedure bodies, threads, `Γ_valid`, `join`); `lh_rg` applies `main`'s `ite` and `seq` rules and
+closes `Valid` and the entry, and the certificate's `uses` give the partition call, the fork and
+the `n ≤ 1` branch. `lh_rg_export` (`LambdaHoare/Conc/Export.lean`) exports it; LHL's grader
+returns `pass` with every check (compiled, theorem, kernel, statement, axioms, clean, layer,
+comparator).
+
 ## 3. Targets
 
-- [ ] 3.1 `certs/conc/parallelQuickSort.lean` from `Programs/ParallelQuickSortRG.lean`'s `Γ`, `lPre`, `lPost`, `rPre`, `rPost`, `rRely`, `mPre`, `mPart`, `mFork`; prove `parallelQuickSort_rg` by `lh_rg`
+- [x] 3.1 `certs/conc/parallelQuickSort.lean` from `Programs/ParallelQuickSortRG.lean`'s `Γ`, `lPre`, `lPost`, `rPre`, `rPost`, `rRely`, `mPre`, `mPart`, `mFork`; prove `parallelQuickSort_rg` by `lh_rg`
 - [ ] 3.2 `certs/conc/gcCoarse/*.lean` (mutator, marking, appending) from `Programs/OnTheFlyGC/CoarseRG*.lean`; prove `gcCoarse_rg` by `lh_rg`
 - [ ] 3.3 Export both with `lh_export` into `tasks/blogpost/conc-rg/` templates; grade with `bench/run_lhl_tasks.py --family blogpost --arm conc-rg`; annotate with `# @tg: implements:: [[openspec:lh-conc#Concurrent benchmark proofs]]`
 - [ ] 3.4 Write `bench/results/M6b.json` (certificate sizes against `refs/blogpost/conc-rg/*.lean`, heartbeats, `lhl-check` verdicts)

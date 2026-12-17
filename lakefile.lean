@@ -41,7 +41,7 @@ lean_lib Certs where
   srcDir := "certs"
   roots := #[`arrayMax, `factProg, `clampProg, `searchProg]
   -- M5: the positive Textbook benches (`bench/extract_certs.py`, and hand-written)
-  globs := #[.one `arrayMax, .one `factProg, .one `clampProg, .one `searchProg, .submodules `textbook]
+  globs := #[.one `arrayMax, .one `factProg, .one `clampProg, .one `searchProg, .submodules `textbook, .submodules `conc]
 
 /-- Spike helpers (M0). Not a default target; `spikes/` is removed at M1 archive except the
 reflection code M1 moves. -/

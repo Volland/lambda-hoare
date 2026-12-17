@@ -13,6 +13,7 @@
 
 kind lh.rgann type.
 type ann string -> int -> lh.rgann.
+type use int -> string -> lh.rgann.   % a certificate lemma for the node's whole triple
 
 % The state threaded through the walk: next node index, next par ordinal, next loop ordinal.
 kind lh.rgst type.
@@ -57,6 +58,14 @@ type pre.fixed lh.rgknown.
 % Known: pre.given when the goal's precondition is given, pre.fixed when the rule is to fix it.
 pred lh.rg.script i:string, i:lh.ccmd, i:list lh.rgann, i:lh.rgknown, i:lh.rgst, o:lh.rgst, o:list string.
 
+% A node the certificate proves with its own lemma (`uses`): the lemma is applied in place of the
+% rule, its premises go to the closer, and the node's subtree is skipped.
+lh.rg.script _ C Anns pre.given (rgst I Pk Lk) (rgst I1 Pk Lk) Ls :-
+  std.mem! Anns (use I N), !,
+  lh.rg.size C Sz, I1 is I + Sz,
+  Ls0 = [{lh.rg.cat ["apply ", N]}, "all_goals try lh_rg_close"],
+  lh.rg.tail "uses" I "uses" T, std.append Ls0 T Ls.
+
 % Triple.seq — Rules.lean:L118
 % The middle assertion is, in order: the certificate's cut; the invariant of a loop that starts
 % the second part (a loop takes its invariant as precondition); or the weakest precondition of
@@ -93,12 +102,17 @@ lh.rg.script Cert (cc.ite _ C1 C2) Anns pre.given (rgst I Pk Lk) S2 Ls :-
   I1 is I + 1, IS is int_to_string I,
   ( lh.rg.has Anns "branch" I, !, lh.rg.annt Cert "branch1" I B1, lh.rg.annt Cert "branch2" I B2,
     Head is "refine LHL.Conc.RG.Triple.ite (P₁ := " ^ B1 ^ ") (P₂ := " ^ B2 ^ ") ?st" ^ IS ^ " ?ob" ^ IS ^ " ?t" ^ IS ^ " ?f" ^ IS
-  ; Head is "refine LambdaHoare.Conc.ite_dflt ?st" ^ IS ^ " ?ob" ^ IS ^ " ?t" ^ IS ^ " ?f" ^ IS ),
+  ; Head is "refine LambdaHoare.Region.ite_dflt ?st" ^ IS ^ " ?ob" ^ IS ^ " ?t" ^ IS ^ " ?f" ^ IS ),
   lh.rg.script Cert C1 Anns pre.given (rgst I1 Pk Lk) S1 L1,
   lh.rg.script Cert C2 Anns pre.given S1 S2 L2,
   lh.rg.case {lh.rg.cat ["t", IS]} L1 CT, lh.rg.case {lh.rg.cat ["f", IS]} L2 CF,
+  ( lh.rg.has Anns "branch" I, !,
+    Ob = [{lh.rg.cat ["case ob", IS, " =>"]},
+          "  intro g σ hp; refine ⟨_, rfl, fun hbv => ?_, fun hbv => ?_⟩",
+          "  all_goals try lh_rg_close"]
+  ; Ob = [{lh.rg.cat ["case ob", IS, " =>"]}, "  intro g σ hp; exact ⟨_, rfl⟩"] ),
   lh.rg.tail "Triple.ite" I "branches" T,
-  std.append [Head | CT] CF L12, std.append L12 T Ls.
+  std.append [Head | Ob] CT L0, std.append L0 CF L12, std.append L12 T Ls.
 
 % Triple.whileDo — Rules.lean:L161
 % The invariant is the goal's precondition (the seq before the loop cut there).
@@ -106,7 +120,7 @@ lh.rg.script Cert (cc.while _ C) Anns pre.given (rgst I Pk Lk) S1 Ls :-
   I1 is I + 1, Lk1 is Lk + 1, IS is int_to_string I,
   ( lh.rg.has Anns "branch" I, !, lh.rg.annt Cert "branch1" I B1,
     Head is "refine LHL.Conc.RG.Triple.whileDo (P₁ := " ^ B1 ^ ") ?st" ^ IS ^ " ?ob" ^ IS ^ " ?t" ^ IS
-  ; Head is "refine LambdaHoare.Conc.while_dflt ?st" ^ IS ^ " ?ob" ^ IS ^ " ?ex" ^ IS ^ " ?t" ^ IS ),
+  ; Head is "refine LambdaHoare.Region.while_dflt ?st" ^ IS ^ " ?ob" ^ IS ^ " ?ex" ^ IS ^ " ?t" ^ IS ),
   lh.rg.script Cert C Anns pre.given (rgst I1 Pk Lk1) S1 L1,
   lh.rg.case {lh.rg.cat ["t", IS]} L1 CT,
   lh.rg.tail "Triple.whileDo" I "invs" T,
@@ -169,9 +183,9 @@ lh.rg.script _ C _ pre.fixed (rgst I Pk Lk) (rgst I1 Pk1 Lk1) [L] :-
   lh.rg.size C N, lh.rg.count C NP NL, I1 is I + N, Pk1 is Pk + NP, Lk1 is Lk + NL, L is "lh_rg_stuck \"Triple.seq\" " ^ int_to_string I ^ " \"cuts\"".
 
 pred lh.rg.wprule i:lh.cmd, i:string, o:string.
-lh.rg.wprule (c.gassign _ _) Gh R :- R is "LambdaHoare.Conc.gassign_wp " ^ Gh.
-lh.rg.wprule (c.lassign _ _) Gh R :- R is "LambdaHoare.Conc.lassign_wp " ^ Gh.
-lh.rg.wprule c.skip _ "LambdaHoare.Conc.skip_wp".
+lh.rg.wprule (c.gassign _ _) Gh R :- R is "LambdaHoare.Region.gassign_wp " ^ Gh.
+lh.rg.wprule (c.lassign _ _) Gh R :- R is "LambdaHoare.Region.lassign_wp " ^ Gh.
+lh.rg.wprule c.skip _ "LambdaHoare.Region.skip_wp".
 
 % Basic commands. A basic command's obligation is opened goal by goal: the evaluation by `rfl`,
 % the ghost move from the certificate, then guarantee and postcondition for the closer.
@@ -236,7 +250,6 @@ lh.rg.count (cc.await _ _) 0 0.
 pred lh.rg.main i:term, i:string, i:list lh.rgann, o:string.
 lh.rg.main P Cert Anns Out :-
   lh.reflect.cprog P (cprog.mk _ _ _ _ Main), !,
-  lh.rg.count Main NP NL,
-  lh.rg.script Cert Main Anns pre.given (rgst 0 0 0) _ Ls,
+  lh.rg.script Cert Main Anns pre.given (rgst 0 0 0) (rgst _ NP NL) Ls,
   std.string.concat "\n" Ls Body,
   Out is int_to_string NP ^ "\n" ^ int_to_string NL ^ "\n" ^ Body.

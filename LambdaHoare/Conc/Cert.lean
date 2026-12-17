@@ -17,7 +17,9 @@ structure):
   it inferred from its second part);
 * `ghosts`: the ghost move of a basic command, `atomic` or `await` node, by its pre-order index
   (none: the ghost stays);
-* `hints`: lemmas the residual goals may use, by name.
+* `hints`: lemmas the residual goals may use, by name;
+* `uses`: a lemma proving a node's whole triple, by node index: `lh_rg` applies it there in
+  place of the rule, and its premises go to the closer.
 
 Nodes are numbered in pre-order over `CCmd`, the root `0`; `#lh_rg_nodes P` prints them.
 A certificate is data: it proves nothing, and `lh_rg` reads it.
@@ -49,6 +51,7 @@ structure RGCert where
   cuts : State → List (Nat × GAssn Gh) := fun _ => []
   ghosts : State → List (Nat × (Gh → State → Gh)) := fun _ => []
   hints : List Lean.Name := []
+  uses : List (Nat × Lean.Name) := []
 
 namespace Cert
 
@@ -98,11 +101,8 @@ def indexed (c : Name) (field : String) (i : Nat) (σ₀ : Lean.Expr) : MetaM (O
     `rely k`, `guar k`, `pre k`, `post k` (the `k`-th thread spec). -/
 syntax (name := lhRgAnn) "rg_ann% " ident ident num term:max : term
 
-@[term_elab lhRgAnn] def elabRgAnn : Term.TermElab := fun stx _ => do
-  let c ← realizeGlobalConstNoOverloadWithInfo stx[1]
-  let field := stx[2].getId.toString
-  let k := stx[3].isNatLit?.getD 0
-  let σ₀ ← Term.elabTerm stx[4] (some (mkConst ``LHL.State))
+/-- The annotation `field k` of the certificate `c` at the entry state `σ₀` (see `rg_ann%`). -/
+def annValue (c : Name) (field : String) (k : Nat) (σ₀ : Lean.Expr) : MetaM Lean.Expr := do
   let v ← match field with
     | "cut" => indexed c "cuts" k σ₀
     | "ghost" => indexed c "ghosts" k σ₀
@@ -117,13 +117,18 @@ syntax (name := lhRgAnn) "rg_ann% " ident ident num term:max : term
         let a ← ctorArgs t
         pure (some a[["trely", "tguar", "tpre", "tpost"].idxOf field]!)
       | none => pure none
-    | "init" | "pre" | "rely" | "guar" | "table" =>
+    | "init" | "pre" | "rely" | "guar" | "table" | "Gh" =>
       let a ← ctorArgs (mkConst c)
       let v := a[["Gh", "table", "rely", "guar", "pre", "init"].idxOf field]!
       pure (some (if field == "init" || field == "pre" then mkApp v σ₀ else v))
-    | _ => throwError "lh_rg_ann: unknown field {field}"
+    | _ => throwError "rg_ann%: unknown field {field}"
   let some v := v | throwError "lh_rg: the certificate {c} has no {field} for {k}"
-  instantiateMVars v.headBeta
+  instantiateMVars (← Meta.transform v.headBeta (pre := fun e => pure (.continue e.headBeta)))
+
+@[term_elab lhRgAnn] def elabRgAnn : Term.TermElab := fun stx _ => do
+  let c ← realizeGlobalConstNoOverloadWithInfo stx[1]
+  let σ₀ ← Term.elabTerm stx[4] (some (mkConst ``LHL.State))
+  annValue c stx[2].getId.toString (stx[3].isNatLit?.getD 0) σ₀
 
 end Cert
 

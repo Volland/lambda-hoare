@@ -22,6 +22,7 @@ import Cert
 import Export
 import ConcRefute
 import ConcRG
+import conc.parallelQuickSort
 
 -- @tg: implements:: [[openspec:lh-proof-layer#Axiom-clean proof-layer theorems]] {confidence: partial}
 /-!
@@ -244,5 +245,7 @@ open Lean in
 #guard_msgs in #print axioms LambdaHoare.Test.ConcRG.disjoint_ok
 /-- info: 'LambdaHoare.Test.ConcRG.locked_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Test.ConcRG.locked_ok
-/-- info: 'LambdaHoare.Conc.gassign_wp' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms LambdaHoare.Conc.gassign_wp
+/-- info: 'LambdaHoare.Cert.Conc.parallelQuickSort_rg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Cert.Conc.parallelQuickSort_rg
+/-- info: 'LambdaHoare.Region.gassign_wp' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Region.gassign_wp
