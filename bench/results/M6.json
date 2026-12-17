@@ -1,0 +1,132 @@
+{
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "machine": "Darwin arm64 arm",
+  "date": "2026-12-17",
+  "note": "Theorems hold of the programs under LHLConc's semantics (Syntax.lean, Semantics.lean). 'Not refuted' is bounded and never means correct. search_s: ELPI (search or replay); check_s: Lean elaboration and kernel check of the Reach chain. GC witnesses were given (lh_conc_refute from): the unaided search is m6c-conc-search.",
+  "refutations": [
+    {
+      "theorem": "LambdaHoare.Test.Conc.racy",
+      "program": "RacyCounter",
+      "how": "search",
+      "outcome": "post violated",
+      "steps": 10,
+      "preemptions": 0,
+      "search_s": 0.0,
+      "check_s": 0.0,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "LambdaHoare.Test.Conc.pqsOverlap_not_ok",
+      "program": "pqsOverlap (right thread sorts [0, n - 1])",
+      "how": "search",
+      "outcome": "post violated",
+      "steps": 241,
+      "preemptions": 0,
+      "search_s": 10.5,
+      "check_s": 0.3,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "LambdaHoare.Test.Conc.gcNoShade_not_ok",
+      "program": "OnTheFlyGC.gcNoShade",
+      "how": "witness given",
+      "outcome": "fault assertionFailed",
+      "steps": 141,
+      "entry_size": 7,
+      "search_s": 0.1,
+      "check_s": 2.3,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    },
+    {
+      "theorem": "LambdaHoare.Test.Conc.gcSW_not_ok",
+      "program": "OnTheFlyGC.gcSW",
+      "how": "witness given",
+      "outcome": "fault assertionFailed",
+      "steps": 349,
+      "entry_size": 11,
+      "search_s": 1.1,
+      "check_s": 1.4,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ]
+    }
+  ],
+  "not_refuted": [
+    {
+      "program": "ParallelQuickSort.program",
+      "bounds": "as in tests/ConcRefute.lean",
+      "entries": 58,
+      "filtered_by_pre": 3,
+      "configurations": 10891,
+      "complete_executions": 232,
+      "budget_hits": 0,
+      "seconds": 8.5
+    },
+    {
+      "program": "OnTheFlyGC.gcCoarse",
+      "bounds": "level 5, preemption bound 3, segment 1, fuel 400, timeout 30 s",
+      "entries": 1,
+      "filtered_by_pre": 663,
+      "configurations": 1696,
+      "complete_executions": 0,
+      "stopped": "timeout",
+      "seconds": 31.6
+    }
+  ],
+  "gc_search_measurements": {
+    "ms_per_configuration": 19,
+    "entries_before_pre": {
+      "level_5": 3198,
+      "level_6": 17606,
+      "level_7": 92868
+    },
+    "gcNoShade_from_witness_entry": [
+      {
+        "preempt": 0,
+        "segment": "2 (old semantics)",
+        "budget": 20000,
+        "found": false,
+        "seconds": 395
+      },
+      {
+        "preempt": 1,
+        "segment": 1,
+        "budget": 20000,
+        "found": false,
+        "seconds": 403
+      },
+      {
+        "preempt": 1,
+        "segment": 2,
+        "budget": 60000,
+        "found": false,
+        "seconds": 1336
+      },
+      {
+        "preempt": 2,
+        "segment": 1,
+        "budget": 60000,
+        "found": false,
+        "seconds": 1377
+      }
+    ],
+    "gcNoShade_entries_level_7_budget_1": {
+      "searched": 133,
+      "filtered_by_pre": 21368,
+      "stopped": "timeout 1500 s"
+    }
+  }
+}

@@ -20,6 +20,8 @@ One of LHL's ways of proving a program correct: opsem, Hoare, WP or VCGen (and c
 
 Each method has its own judgment (`Holds`, `HoareP`, `WpD`, VCGen conditions) and its own `ProgramProvable`, proved equivalent to `Holds`. λHoare proves all four from one certificate: `lh_opsem`, `lh_hoare`, `lh_wp`, `lh_vcgen`.
 
+conc-opsem states `LHL.Conc.CHolds` over interleavings; λHoare refutes it (`lh_conc_refute`) and does not prove it. conc-rg states `LHL.Conc.RG.ProgramProvable`; its proof terms are the change `m6b-conc-rg`.
+
 ## Execution layer
 
 The part of λHoare that runs programs: a first-order mirror of `evalExpr` and `BigStep` used to interpret programs and search for counterexamples.
@@ -61,5 +63,7 @@ Not to be confused with a [[glossary#Certificate]] contract, which the proof lay
 ## Refutation
 
 A kernel-checked proof of `¬ LHL.Holds spec prog`, built from one run of the program that faults or breaks the postcondition, through LHL's `not_holds_of_runRefutes`.
+
+For a concurrent program it is a proof of `¬ LHL.Conc.CHolds spec prog`, built from one interleaving as an explicit `Reach` chain (`lh_conc_refute`). Its search is bounded by preemptions, a segment bound, fuel and a budget, so "not refuted" covers only those bounds.
 
 A failed search for a refutation is not evidence of correctness: "not refuted" never means "correct".

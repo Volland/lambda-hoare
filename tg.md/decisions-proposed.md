@@ -30,29 +30,13 @@ For VCGen the certificate's table is used without `main`'s entry; `main` contrib
 
 Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
 
-## Preemption-bounded interleaving search
-
-Interleavings switch threads only at steps that touch shared state, with iterative deepening on the number of switches.
-
-- motivated_by:: [[decisions#Two tracks and two papers]]
-
-Status: proposed, from `openspec/changes/m6-concurrency/design.md`.
-
-## Concurrency witnesses replayed as Reach derivations
-
-A buggy interleaving found by search is replayed as an explicit `Reach` derivation, from which LHLConc's refutation lemma gives a kernel-checked counterexample.
-
-- motivated_by:: [[decisions#Two tracks and two papers]]
-
-Status: proposed, from `openspec/changes/m6-concurrency/design.md`.
-
 ## RG certificates as a λHoare Lean structure
 
 Rely-guarantee certificates (contracts, rely, guarantee, ghost state) are a λHoare Lean structure, `LambdaHoare.Conc.RGCert`.
 
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
 
-Status: proposed, from `openspec/changes/m6-concurrency/design.md`.
+Status: proposed, from `openspec/changes/m6b-conc-rg/design.md` (moved from `m6-concurrency`).
 
 ## Atomic bodies proved by the WP proof layer
 
@@ -60,7 +44,7 @@ The sequential bodies of atomic blocks are proved with `lh_wp`, as LHL's rely-gu
 
 - motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
 
-Status: proposed, from `openspec/changes/m6-concurrency/design.md`.
+Status: proposed, from `openspec/changes/m6b-conc-rg/design.md` (moved from `m6-concurrency`).
 
 ## Locals and loans are numbered
 

@@ -1,0 +1,27 @@
+% λHoare test support: the interleaving mirror on sequential programs, for tests/ConcDifferential
+% (not part of lh_conc). A case's `main` body goes through `Cmd.toC` (lh.toc) and runs step by
+% step from LHL.Interp.mkEntry's entry state, havoc values from the case's oracle in order; the
+% outcome prints as #lh_run prints, to compare with LHL.Interp.run.
+
+pred lh.cdiff.one i:lh.case, o:string.
+lh.cdiff.one (case _ P Gs As Hs _) Out :-
+  P = prog.mk _ _ Ps M, lh.entry P Gs As S,
+  lh.find.proc Ps M (some (proc.mk _ _ Body)), lh.toc Body C,
+  (lh.conc.atomic.fuel 100000 => lh.cdiff.loop Ps (rt.src C) S (orc Hs) 200000 O),
+  lh.show.outcome P 0 O L, std.string.concat "\n" L Out, !.
+lh.cdiff.one (case N _ _ _ _ _) Out :- Out is "mirror failed on " ^ N.
+
+pred lh.cdiff.loop i:list (pair string lh.proc), i:lh.rt, i:lh.state, i:lh.oracle, i:int, o:lh.outcome.
+lh.cdiff.loop _ (rt.src (cc.basic c.skip)) S H _ (o.done (r.ok (x.ok S)) H) :- !.
+lh.cdiff.loop _ (rt.ret X) S H _ (o.done (r.ok (x.ret X S)) H) :- !.
+lh.cdiff.loop _ _ _ _ 0 o.out_of_fuel :- !.
+lh.cdiff.loop F R S H N O :-
+  lh.havoc.choose H V H1,
+  ( (lh.conc.havoc V => lh.cstep F R S Res D), !,
+    (lh.conc.run.has.havoc D, !, H2 = H1 ; H2 = H),
+    ( Res = sr.fault K, !, O = o.done (r.err K) H2
+    ; Res = sr.next R1 S1, N1 is N - 1, lh.cdiff.loop F R1 S1 H2 N1 O )
+  ; O = o.blocked ).
+
+pred lh.cmd.cdiffs i:term, o:list string.
+lh.cmd.cdiffs T Outs :- lh.reflect.list lh.diff.case T Cases, std.map Cases lh.cdiff.one Outs.

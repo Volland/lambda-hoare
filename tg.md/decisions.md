@@ -1033,3 +1033,63 @@ Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M5 (`openspec/changes/a
 
 The export prints the tactic script the driver ran (a `refine` per procedure body with every `R` written out, then the residual tactic), so no ELPI `lh.export.node` trace is needed; the Hoare steps are LHL's backward lemmas (`LHL.Hoare.seq_bw (R := …)`), not `HoareP.seq`. The round-trip runs in a fresh `lean` process. The failing-region and forbidden-constant scenarios are tested through the test-only option `lh.export.inject` (`break-refine`, `forbidden:<constant>`), since no built proof fails either way. In `M5-unif.json` only `seq_bw` needs an intermediate assertion (`ite_bw` and `while_bw` take none). The `lh` arm's no-LLM records copy the hoare arm's grade. Three `ok` benches (mergeSortBU, quickSortIter, quickSortRec) have no certificate yet and count as unsolved. The grader image is scripted (`bench/container.sh`) but not built, and the LLM pilot is not run: both serve only the gated LLM evaluation. `factorial`'s certificate leaves arithmetic on `fact` that the default closers miss, so its unification count comes from a probe (`bench/unif_probes.json`): the same certificate plus a residual `using` tactic. The probe is recorded with `"probe": true` and is never counted as solved. Export tests run with `Elab.async false`, and the recorded script is keyed per `lh_export` run, because Lean elaborates theorem bodies in parallel.
 
+
+## Preemption-bounded interleaving search
+
+The concurrent search switches threads only at steps on shared state and deepens the number of preemptions, 0 up to a bound (default 3), under a step fuel and a per-search budget (D-M6-1).
+
+- motivated_by:: [[decisions#Refutation search with harvested constants]] {weight: primary}
+- motivated_by:: [[glossary#Refutation]]
+
+Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. M6 (`elpi/lh_conc_search.elpi`).
+
+Additions to the design, each a heuristic that can hide an execution but never invent one:
+- A thread with no `assert` runs `segment` shared steps (default 1) for free. Running on past them costs one preemption and starts a new segment; switching away once they are spent is free, and the bound lifts when no other thread can step.
+- Steps of a thread that holds an `assert` are tried first.
+- Entry states are enumerated by Lean, one ELPI query each, and `pre` filters them before any search. Each search stops at the tactic's deadline (`gettimeofday`), so `timeout` bounds the whole run.
+- The visited map keys a configuration on the runtime term and state with dead locals zeroed. Inside a procedure frame every local is kept. The key also holds the last thread and its segment count.
+- Successors are enumerated structurally, not with `findall`, whose cost in lean-elpi grows with the bindings a query has made.
+
+<option id="full-enumeration" outcome="rejected">
+
+Full interleaving enumeration: exponential in GC's loops even with `M = 3`.
+
+</option>
+
+<option id="dpor" outcome="rejected">
+
+Dynamic partial-order reduction: its pruning needs a dependency analysis we would have to trust for any claim of completeness.
+
+</option>
+
+## Concurrency witnesses replayed as Reach derivations
+
+A found execution is emitted as an explicit `Reach` chain, one `CStep` constructor per step with `rfl` premises, closed by `not_cholds_of_fault_mkCEntry` or `not_cholds_of_post_mkCEntry` (D-M6-2).
+
+- motivated_by:: [[constraints#LHL is the only trusted semantics]] {weight: primary}
+
+Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. M6 (`LambdaHoare/Conc/Refute.lean`, `LambdaHoare/Conc/Witness.lean`).
+
+A step that runs an `atomic` or `await` body is emitted goal by goal through `reach_of_step`, a lemma proved from `Reach.step` and `Reach.fault` that leaves the step's result open. `parLeft` and `parRight` learn their state only from their goal, while their result is computed from the inner step; with `Reach.step` the result is fixed first and the body's `rfl` premises meet an unknown state. `lh_conc_refute from` replays a given execution (entry state, `havoc` values, schedule) through the same path.
+
+The fault kind is passed explicitly: `evalExpr e σ = .error ?k` is not solved by unification. `pre` and `post` are decided with `decide +kernel` under a raised `maxRecDepth`, because the final state of a long run is a deep term. This is a kernel check and adds no axiom.
+
+<option id="fuel-interpreter" outcome="rejected">
+
+A fuel interpreter for `CStep` in Lean with a soundness proof, closed by `decide`: new proved code LHL lacks, and still one schedule to name.
+
+</option>
+
+## M6 split and scenarios amended
+
+M6's rely-guarantee half moved unchanged to `m6b-conc-rg`, a quicksort mutant that is not buggy was replaced, and the GC mutants are refuted from given witnesses, their unaided search moved to `m6c-conc-search`.
+
+- motivated_by:: [[decisions#Preemption-bounded interleaving search]]
+
+Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn (the split is the owner's decision). M6 (`openspec/changes/archive/2026-12-17-m6-concurrency/`, `openspec/changes/m6b-conc-rg/`, `openspec/changes/m6c-conc-search/`).
+
+The split moved RGCert, `lh_rg`, the `conc-rg` targets, D-M6-3, D-M6-4 and the requirements *Rely-guarantee certificate*, *Rely-guarantee proof terms* and *Concurrent benchmark proofs*. Meta's reference RG proofs are 1,118 lines (`parallelQuickSort`) and 2,727 (`gcCoarse`) over about 5,600 lines of lemmas, far more than the refutation half.
+
+The drafted mutant had the right thread sort `[p, n - 1]`. It was not refuted (n ≤ 4, preemption bound 3, segment 0 and 2): the shared pivot cell is only ever rewritten with its own value. As task 1.4 provides, it was replaced by a right thread that sorts `[0, n - 1]`. That mutant is refuted with a lost element. No specification of an LHL program changed.
+
+The GC scenarios were amended on 2026-12-17 by the owner's decision. The search, at about 19 ms per configuration on lean-elpi, does not reach either GC witness: `gcNoShade`'s needs an entry state of size 7 (92,868 candidates at that level), and from that very state 60,000 configurations at preemption bound 1 or 2 did not find it. Both mutants are refuted with `lh_conc_refute from` and a hand-built witness, checked by the kernel like a found one. The unaided scenarios moved unchanged to `m6c-conc-search`.

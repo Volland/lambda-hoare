@@ -9,3 +9,4 @@ How λHoare's layers are built, one file per layer.
 - [[vcgen-rules]] — the `annotAux`, `vcj` and `rel` equations of LHL's VCGen with their clauses, and the markers the conditions keep (M4)
 - [[opsem-rules]] — the `BigStep` constructors `safe_of` inverts, the opsem contracts and evaluation equations (M4)
 - [[benchmarks]] — `lh_export`, grading through LHL's grader, the no-LLM evaluation and the gated LLM harness (M5)
+- [[concurrency]] — the `CStep` mirror, `#lh_conc_run`, the bounded interleaving search and `lh_conc_refute` (M6)

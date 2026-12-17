@@ -92,11 +92,31 @@ OpenSpec change `openspec/changes/archive/2026-12-16-m5-benchmarks/`, Track A. S
 
 ## M6 — Concurrency
 
-Concurrency bugs found by backtracking over interleavings of LHL's concurrent semantics, and rely-guarantee proof terms for parallel quicksort and the coarse GC.
+Concurrency bugs found by backtracking over interleavings of LHL's concurrent semantics, as kernel-checked refutations.
 
 - cites:: [[decisions#Two tracks and two papers]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Preemption-bounded interleaving search]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Concurrency witnesses replayed as Reach derivations]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Refutation search with harvested constants]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#M6 split and scenarios amended]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m6-concurrency/`, Track A. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-17-m6-concurrency/`, Track A. Status: done, 2026-12-17 (tag `m6`). Split on 2026-12-17 (human decision): the rely-guarantee half moved to [[changes#M6b — Rely-guarantee proofs]], the unaided GC search to [[changes#M6c — Faster interleaving search]].
+
+## M6b — Rely-guarantee proofs
+
+Rely-guarantee proof terms for parallel quicksort and the coarse GC from certificates, graded in the conc-rg arm; split from M6 with its requirements unchanged.
+
+- cites:: [[decisions#Certificates are LHL Annots in Lean files]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m6b-conc-rg/`, Track A. Status: proposed.
+
+## M6c — Faster interleaving search
+
+Unaided refutation of the two unsafe GC mutators, which M6 refutes only from given witnesses because its search is too slow to reach them.
+
+- cites:: [[decisions#Preemption-bounded interleaving search]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/m6c-conc-search/`, Track A. Status: proposed. Split from M6 on 2026-12-17 (human decision), its scenarios unchanged.
 
 ## R1 — LLBC semantics
 

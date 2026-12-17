@@ -11,10 +11,10 @@ Website: **[lhoare.lean4knowledge.com](https://lhoare.lean4knowledge.com)** · m
 One relational definition interprets programs, searches for counterexamples and builds proofs.
 The same machinery then verifies safe Rust. ELPI does the work, and the Lean kernel checks every result.
 
-> **Status: Track A built through M4; M5 (benchmarks) is next. Track B is at the spike stage.**
+> **Status: Track A built through M6 (concurrent refutation); M6b (rely-guarantee proofs) is next. Track B is at the spike stage.**
 > `#lh_run`, `lh_refute`, `lh_wp`, `lh_hoare`, `lh_vcgen` and `lh_opsem` work on LHL @1cd8c69: all 23
 > negative Textbook tasks refuted, 10/10 program theorems in WP and Hoare, 9/9 in VCGen and opsem, every
-> one kernel-checked and axiom-clean. Track B (Rust, R1–R4) has its route tested by spikes S5 and S6 and
+> one kernel-checked and axiom-clean. `lh_conc_refute` refutes concurrent programs of LHLConc. Track B (Rust, R1–R4) has its route tested by spikes S5 and S6 and
 > is not built yet. Each theorem is about the program under LHL's semantics. "Not refuted" never
 > means "correct".
 
@@ -81,7 +81,9 @@ A failed counterexample search never means the program is correct.
 | M3 | Proof layer: `lh_wp`, `lh_hoare`, with intermediate assertions inferred by unification |
 | M4 | `lh_vcgen` (checked against LHL's `vcj`), `lh_opsem` |
 | M5 | Benchmarks through LHL's grader, with and without an LLM |
-| M6 | Concurrency: interleaving search, rely-guarantee proofs |
+| M6 | Concurrency: interleaving search and kernel-checked refutations of LHLConc programs |
+| M6b | Rely-guarantee proofs for parallel quicksort and the coarse GC |
+| M6c | A faster interleaving search that finds the GC mutants unaided |
 
 **Track B (safe Rust, `rust/`)**
 
@@ -148,6 +150,18 @@ differs from Meta's in one way that matters:
   results and are not rerun.
 - Only comparisons between arms run through the same adapter are meaningful. Absolute pass rates
   are **not comparable** with Meta's paper.
+
+## Concurrency
+
+`lh_conc_refute` proves `¬ LHL.Conc.CHolds spec prog` for programs of LHL's concurrent language
+(LHLConc). ELPI searches interleavings of the small-step semantics, bounded by preemptions, and
+the kernel replays the execution it finds as a `Reach` derivation. It refutes a lost update in
+RacyCounter and a quicksort whose two threads sort overlapping ranges. For two unsafe variants of
+Dijkstra's on-the-fly garbage collector, the witness has to be given with `lh_conc_refute from`
+(141 and 349 steps), because the search does not reach them yet (M6c). When the search finds
+nothing, it reports its bounds: entry states, `havoc` values, fuel, preemption bound and
+configurations explored. "Not refuted within these bounds" never means the program is correct.
+See [`docs/lh/conc-opsem.md`](docs/lh/conc-opsem.md).
 
 ## Where to read
 
