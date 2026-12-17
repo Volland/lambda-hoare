@@ -1,0 +1,26 @@
+{
+  "milestone": "M6c",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "machine": "Darwin arm64",
+  "date": "2026-12-17",
+  "note": "Baseline of the interleaving search (elpi/lh_conc_search.elpi) on lean-elpi. Per-configuration times are means along the known gcNoShade witness (141 steps), each phase repeated 3 times. 'Not found' is bounded and never means correct.",
+  "profile_ms_per_configuration": {
+    "path": "gcNoShade witness, entry M = 3, R = 2, left = [0, 2, 0]",
+    "before": {"cstep": 2.9, "successors": 7.6, "live_canon": 70.2, "key_to_string": 3.3, "visited_map": 12.1, "locality": 2.0},
+    "after_while_tt_memo": {"cstep": 3.0, "live_canon": 20.7, "key_to_string": 3.2, "visited_map": 12.9, "locality": 2.5}
+  },
+  "search_from_known_entry": {
+    "program": "gcNoShade",
+    "entry": "M = 3, R = 2, left = [0, 2, 0], other arrays 0",
+    "options": {"fuel": 400, "preempt": 2, "havoc": 4, "budget": 20000, "segment": 1, "deadline_s": 900},
+    "per_bound": [
+      {"k": 0, "configurations": 576, "stop": "deadline"},
+      {"k": 1, "configurations": 32, "stop": "deadline"},
+      {"k": 2, "configurations": 32, "stop": "deadline"}
+    ],
+    "found": false,
+    "wall_s": 1602,
+    "remark": "About 1.4 s per configuration on this entry: the known witness (preemption bound 1, havoc [0, 0, 2, 1, 0, 0]) is not reached, and the entry level holds 92,868 candidates."
+  }
+}
