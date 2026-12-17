@@ -2,7 +2,7 @@
 
 - [x] 1.1 Read S5's pinned Charon version and S6's outcome in `tg.md/decisions.md`; if S6 switched Track B to a hand-written Lean deep embedding, rewrite this change's design for that route before any other task
 - [x] 1.2 Confirm every Charon constructor name in the design's table against the pinned Charon's `charon/src/ast/bodies/{structured,bodies,expressions,places,values}.rs`; fix the table and the specs where they differ
-- [ ] 1.3 Record decisions D-R1.1 to D-R1.5 as `type: Decision` sections in `tg.md/decisions.md`, with `motivated_by::` edges as in the design. Record D-R1.6 as a `type: Constraint` section in `tg.md/constraints.md` with a `constrains::` edge. Amend [[decisions#Rust semantics as an LF signature on LLBC]] (no LLBC-level binders; `o_env` outcome for unanswered opaque calls) and [[constraints#Rust semantics is the exported signature]] (adds `Statement.lean`). Human review of the amendments.
+- [x] 1.3 Record decisions D-R1.1 to D-R1.5 as `type: Decision` sections in `tg.md/decisions.md`, with `motivated_by::` edges as in the design. Record D-R1.6 as a `type: Constraint` section in `tg.md/constraints.md` with a `constrains::` edge. Amend [[decisions#Rust semantics as an LF signature on LLBC]] (no LLBC-level binders; `o_env` outcome for unanswered opaque calls) and [[constraints#Rust semantics is the exported signature]] (adds `Statement.lean`). Human review of the amendments.
 
 ## 2. LF signature (ELPI)
 
@@ -76,3 +76,10 @@ out-of-scope list now names the non-scalar casts, the assert kinds and the abort
 Progress note (5.1): `rust/examples/s5` holds the eleven functions, with `lh.toml` listing each
 with its argument types and constants (a format defined here). `cargo test` and
 `cargo +nightly-2026-11-25 miri test` pass, including the expected panics.
+
+1.3 (2026-12-17): D-R1.1, D-R1.3, D-R1.4 and D-R1.5 recorded as written. D-R1.2 recorded as amended
+(fixed-width bits, owner's decision), and D-R1.6 recorded as a constraint. The amendment of
+*Rust semantics as an LF signature on LLBC* is recorded, and the constraint already named
+`Statement.lean`. A finding is recorded too, *LF premises are written in search order*:
+lean-elpi's `#mode` reads `<-` premises in reverse of the search, so 2.8's `#mode` lines wait for an
+upstream fix. Review of the trusted files happens before archive, as the owner decided.

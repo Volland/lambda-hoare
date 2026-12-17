@@ -46,25 +46,13 @@ lean-elpi v0.4.6 facts this design depends on, read from the lean-elpi sources:
 
 This **amends** that decision. Edges: `motivated_by:: [[decisions#Charon front end with an ELPI translator]]` and `motivated_by:: [[constraints#Rust semantics is the exported signature]]` (a smaller export is easier to review).
 
-### D-R1.2 Machine integers are `Nat` bit patterns with bridged core arithmetic (new)
+### D-R1.2 Machine integers are fixed-width bit strings (amended 2026-12-17)
 
-**Choice:**
+**Choice:** `v_int : ity -> bits -> val`, where `bits` is `bz`, `b0 B`, `b1 B`, little-endian, exactly the type's width long. Add, subtract, multiply, divide, shift, bitwise operations and comparisons are LF rules over those bits. Overflow is a carry (unsigned) or a sign test (signed), and equality is structural. Identifiers are unary numerals `z`, `s N`.
 
-- `v_int : ity -> nat -> val` stores the two's-complement bit pattern in `[0, 2^w)`. `nat` is bridged to `Nat`.
-- `add`, `sub`, `mul`, `div`, `mod`, `pow`, `land`, `lor`, `xor`, `shl` and `shr` are bridged to `Nat.add`, `Nat.sub`, `Nat.mul`, `Nat.div`, `Nat.mod`, `Nat.pow`, `Nat.land`, `Nat.lor`, `Nat.xor`, `Nat.shiftLeft` and `Nat.shiftRight`.
-- Comparisons are judgments over equations: `lt A B <- eqn (sub (add A 1) B) 0`.
-- Signed operations work on the biased form `a' = (a + 2^(w-1)) mod 2^w`. For example, signed `a + b` is in range iff `2^(w-1) ≤ a'+b' < 3·2^(w-1)`.
-- Specs read a signed value as `Int.bmod ↑v (2^w)`, as LHL reads signed BitVec values (`BV.val`, `LHL/Core.lean:140`).
+**Amended** (owner's decision): the design bridged `nat` to Lean's `Nat`. lean-elpi 0.4.6 cannot export a bridged type inside a value constructor (`synOrder` does not count bridged families, and the emitted constructor mentions an unknown `Bt.Nat` and `sorry`). See [[decisions#Machine integers are fixed-width bit strings]].
 
-**Rejected:**
-
-- An LF `int` with `pos`/`negsucc` constructors: the bridge cannot evaluate it.
-- `#given` integer relations defined in a hand-written `Prim.lean`: that adds a trusted file of arithmetic.
-- Lean `Int` through `#bridge`: v0.4.6 bridges `Nat` only.
-
-**Reasons:** core `Nat` operations are already in the kernel's trust base and are GMP-accelerated, so `2^64`-sized checks stay fast. The bridge decides ground comparisons during search, and the kernel re-checks them by unfolding.
-
-Edge: `motivated_by:: [[constraints#Rust semantics is the exported signature]]`.
+**Rejected:** bridged `Nat` (not exportable here); an LF `int` with `pos`/`negsucc`; `#given` relations in a hand-written `Prim.lean`.
 
 ### D-R1.3 Stuck states are faults (new)
 

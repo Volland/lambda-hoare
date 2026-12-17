@@ -27,7 +27,7 @@ The trusted semantics of safe Rust for Track B: an LF signature over Charon's LL
 - **THEN** the output is `'LambdaHoare.Rust.Llbc.Exec.exec_assign' does not depend on any axioms`
 
 ### Requirement: Machine integers
-The signature SHALL represent a value of an integer type `T` of width `w` as `v_int T N`, `N` its two's-complement bit pattern in `[0, 2^w)`, computed only through `#bridge` to core `Nat` functions. In `OverflowMode::Panic` an operation SHALL fault with `fk_overflow` exactly where `rustc` with overflow checks panics: `Add`, `Sub`, `Mul`, `Neg`, `Div`/`Rem` of the signed minimum by `-1`, a shift by at least `w`. Division by zero SHALL fault with `fk_div_zero`; `Wrap` SHALL reduce modulo `2^w`.
+The signature SHALL represent a value of an integer type `T` of width `w` as `v_int T N`, `N` its two's-complement bit pattern in `[0, 2^w)` written as exactly `w` little-endian bits, computed only by the signature's own arithmetic rules. In `OverflowMode::Panic` an operation SHALL fault with `fk_overflow` exactly where `rustc` with overflow checks panics: `Add`, `Sub`, `Mul`, `Neg`, `Div`/`Rem` of the signed minimum by `-1`, a shift by at least `w`. Division by zero SHALL fault with `fk_div_zero`; `Wrap` SHALL reduce modulo `2^w`.
 
 #### Scenario: Unsigned overflow panics
 - **WHEN** `#lh_rs_run` evaluates the image of `fn incr(x: &mut u32) { *x += 1; }` with `*x = 4294967295`

@@ -56,3 +56,11 @@ LLM runs share the owner's Claude Pro plan, whose usage limits reset on a rollin
 
 The queue (`bench/agent/queue.py`) runs a few attempts a day, records a usage-limit stop as `rate_limit` (excluded from denominators) and requeues the attempt.
 
+## Conformance runs with overflow checks
+
+Examples compared against the semantics are built with `overflow-checks = true`, so that MIR carries `BinOp::Add(OverflowMode::Panic)` and the overflow `Assert` the signature turns into a fault (D-R1.6).
+
+- constrains:: [[openspec:rs-conformance#Differential conformance against rustc and Miri]] {strength: must}
+
+Source: rustc's `-C overflow-checks`. Applied in `rust/examples/s5/Cargo.toml`.
+
