@@ -1,5 +1,7 @@
 import LHLConc.RG
 import LHLConc.RG.Tactic
+import LHLConc.RG.Program
+import LHL.WP.WPHelpers
 
 /-!
 # Region code for rely-guarantee proofs
@@ -80,6 +82,8 @@ macro_rules
       | done | trivial | assumption
       | exact Stable.bot | exact Stable.const _ | exact Stable.loc
       | exact Act.le_refl _
+      | (intro h; simp [Cmd.mayRet] at h; done)
+      | (intro h; simp [Cmd.mayRet] at h)
       | (simp only [Act.sup_le_iff, Act.le_inf_iff, Act.bot_le, Act.le_top, Act.le_refl, and_true,
           true_and, and_self]; done)
       | exact Or.inl ⟨rfl, rfl⟩
@@ -93,6 +97,48 @@ macro_rules
       | (refine Or.inr ?_; simp only [$ls,*] at *; simp_all; done)
       | (refine Or.inr ?_; simp only [$ls,*] at *; simp_all; omega))
 
+section RGAtomic
+open LHL LHL.Conc LHL.Conc.RG LHL.WP
+
+/-- An atomic body's `AtomicPost` from a `WpD` derivation with no contracts (a body without
+    calls): `AtomicPost.of_wp` under the table whose preconditions are all `False`. -/
+theorem atomic_of_wpd {Gh : Type} {F : ProcTable} {Gu : Act Gh} {c : Cmd} {Q : GAssn Gh}
+    {R : Option Int → GAssn Gh} {g : Gh} {σ : State}
+    (d : WpD F (fun _ => (⟨fun _ => False, fun _ _ => True⟩ : Contract)) c (ExitPost Gu Q R g σ) σ) :
+    AtomicPost F Gu c Q R g σ :=
+  AtomicPost.of_wp (fun _ _ _ _ h => False.elim h) d
+
+/-- `WpD` of a conditional, split on the value of its test. -/
+theorem wpd_ite {F : ProcTable} {Γ : Contracts} {Q : Exit → Prop} {σ : State} {b : BExpr}
+    {c₁ c₂ : Cmd} {bv : Bool} (hv : evalBExpr b σ = .ok bv) (h₁ : bv = true → WpD F Γ c₁ Q σ)
+    (h₂ : bv = false → WpD F Γ c₂ Q σ) : WpD F Γ (.ite b c₁ c₂) Q σ := by
+  cases bv
+  · exact WpD.ite_false hv (h₂ rfl)
+  · exact WpD.ite_true hv (h₁ rfl)
+
+end RGAtomic
+
+/-- `WpD` of a loop-free body, backwards: `seq` with the second part's own `WpD` as middle
+    assertion, assignments and tests evaluated by `rfl`. -/
+macro "lh_rg_wpd" : tactic => `(tactic| repeat (first
+  | (refine LHL.WP.WpD.seq _ ?_ (fun _ h => h))
+  | (apply LHL.WP.WpD.gassign; exact rfl)
+  | (apply LHL.WP.WpD.lassign; exact rfl)
+  | (apply LHL.WP.WpD.store; exact rfl; exact rfl)
+  | (apply LHL.WP.WpD.retv; exact rfl)
+  | (apply LHL.WP.WpD.assert; exact rfl)
+  | apply LHL.WP.WpD.skip
+  | apply LHL.WP.WpD.ret
+  | (apply wpd_ite; exact rfl; intro hbv; rotate_left; intro hbv; rotate_left)
+  | (simp only [LHL.WP.onOk]; done)
+  | (simp only [LHL.WP.onOk])))
+
+/-- A compound atomic body (more than one basic command): `AtomicPost` from `lh_rg_wpd`, then
+    each exit's ghost move `gh` (the certificate's, or none) and the rest to the closer. -/
+macro "lh_rg_atomic_body" gh:term:max : tactic => `(tactic| (
+  refine atomic_of_wpd ?_
+  lh_rg_wpd
+  all_goals (try (simp only [LHL.Conc.RG.ExitPost]; refine ⟨$gh, ?_, ?_⟩))))
 -- @region end
 
 end LambdaHoare.Region

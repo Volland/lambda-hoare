@@ -5,6 +5,7 @@
     python3 -I bench/run_lhl_tasks.py nollm   [--arm A] [--bench B]   # export, splice, grade
     python3 -I bench/run_lhl_tasks.py llm                              # the gated LLM queue
     python3 -I bench/run_lhl_tasks.py summary                          # tables from the records
+    python3 -I bench/run_lhl_tasks.py conc    [--bench B]             # conc-rg: lh_rg, export, grade (M6b)
     python3 -I bench/run_lhl_tasks.py --family textbook --arm vcgen --bench clamp --region R.lean
 
 Tasks come from LHL's `tasks/manifest.jsonl`.  A region replaces only the text between the
@@ -212,6 +213,97 @@ def export_one(task: dict, timeout_s: int = 1200, using: str | None = None) -> d
     e = re.search(r"entry:\s+(.*)", first)
     return {"ok": False, "region": None, "wall_s": wall, "rule": m.group(1).strip() if m else None,
             "entry": e.group(1).strip() if e else None, "error": first[:4000]}
+
+
+# --- conc-rg (M6b) ----------------------------------------------------------------------------
+
+#: The conc-rg benches λHoare proves: the certificate's module, its library file (the region's
+#: lemmas, between `@region` markers), the certificate, and the reference proof.
+CONC_RG = {
+    "parallelQuickSort": ("conc.parallelQuickSort", "certs/conc/parallelQuickSort.lean",
+                          "LambdaHoare.Cert.Conc.parallelQuickSort.rg"),
+    "gcCoarse": ("conc.gcCoarse", "certs/conc/gcCoarse/Lib.lean", "LambdaHoare.Cert.Conc.gcCoarse.rg"),
+}
+
+
+def conc_driver_source(task: dict, out: pathlib.Path) -> str:
+    """A Lean file proving a conc-rg task's `_ok` statement with `lh_rg_export`."""
+    module, lib, cert = CONC_RG[task["bench"]]
+    template = (LHL / task["template"]).read_text()
+    imports = re.findall(r"^import (\S+)", template, re.M)
+    stmt = re.search(r"theorem\s+\w+_ok\s*:\s*(.*?)\s*:=\s*by", template, re.S)
+    if not stmt:
+        raise ValueError(f"{task['template']}: no `_ok` theorem")
+    return "\n".join([f"import {m}" for m in imports] + ["import LambdaHoare", f"import {module}", "",
+        "set_option maxHeartbeats 4000000", "",
+        f"theorem lh_driver_{task['bench']} : {stmt.group(1)} := by",
+        f'  lh_rg_export template:="{LHL / task["template"]}" lib:="{lib}" out:="{out}" (cert := {cert})', ""])
+
+
+def conc_sizes(bench: str, region: str) -> dict:
+    """Lines of the certificate (library and certificate files, comments and blank lines out),
+    of the script `lh_rg` wrote, and of Meta's reference region."""
+    module, lib, _ = CONC_RG[bench]
+    def code_lines(text: str) -> int:
+        text = re.sub(r"/-.*?-/", "", text, flags=re.S)
+        return sum(1 for l in text.splitlines() if l.strip() and not l.strip().startswith("--"))
+    files = {ROOT / lib, ROOT / "certs" / (module.replace(".", "/") + ".lean")}
+    cert = sum(code_lines(f.read_text()) for f in files)
+    script = region.split(":= by", )[-1] if ":= by" in region else ""
+    ref = LHL / "refs" / "blogpost" / "conc-rg" / f"{bench}.lean"
+    return {"certificate_lines": cert, "script_lines": code_lines(script),
+            "region_lines": code_lines(region),
+            "reference_lines": code_lines(region_of(ref.read_text())) if ref.exists() else None}
+
+
+# @tg: implements:: [[openspec:lh-conc#Concurrent benchmark proofs]]
+def conc(benches: list[str] | None = None, grader=None, export=None) -> int:
+    """Prove, export and grade the conc-rg benches; write `bench/results/M6b.json`.
+    "Not refuted" ≠ "correct": a pass is a theorem about the program under LHL's semantics."""
+    tasks = {t["bench"]: t for t in select(manifest(), "blogpost", "conc-rg")}
+    rows = {}
+    for bench in benches or list(CONC_RG):
+        task = tasks[bench]
+        ex = (export or conc_export_one)(task)
+        if not ex["ok"]:
+            rows[bench] = {"verdict": "unsolved", "reason": "export", "error": ex.get("error", "")[:2000]}
+            continue
+        g = grade_region(task, ex["region"], grader)
+        # the grader is the only judge: anything but `pass` counts as unsolved
+        rows[bench] = {"verdict": g.get("verdict"), "solved": g.get("verdict") == "pass",
+                       "reason": g.get("reason"), "checks": g.get("checks"), "axioms": g.get("axioms"),
+                       "wall_s": ex.get("wall_s"), **conc_sizes(bench, ex["region"])}
+    out = {"milestone": "M6b", "arm": "conc-rg", "provenance": provenance(), "benches": rows,
+           "note": "A pass is lhl-check's verdict on a kernel-checked theorem about the program under "
+                   "LHL's semantics; the certificates take their lemma libraries from Meta's reference "
+                   "proofs (decision M5)."}
+    if export is None:
+        (RESULTS / "M6b.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n")
+    print(json.dumps({b: {k: r.get(k) for k in ("verdict", "certificate_lines", "script_lines", "reference_lines")}
+                      for b, r in rows.items()}, indent=2))
+    return 0 if all(r.get("solved") for r in rows.values()) else 1
+
+
+def conc_export_one(task: dict, timeout_s: int = 1800) -> dict:
+    d = WORK / "drivers" / "conc-rg"
+    d.mkdir(parents=True, exist_ok=True)
+    out = WORK / "regions" / "conc-rg" / f"{task['bench']}.lean"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        out.unlink()
+    src = d / f"{task['bench']}.lean"
+    src.write_text(conc_driver_source(task, out))
+    t0 = time.time()
+    try:
+        p = subprocess.run(["lake", "env", "lean", str(src)], cwd=ROOT, capture_output=True, text=True,
+                           timeout=timeout_s)
+        text, code = p.stdout + p.stderr, p.returncode
+    except subprocess.TimeoutExpired:
+        text, code = f"timeout after {timeout_s} s", -1
+    wall = round(time.time() - t0, 1)
+    if code == 0 and ": error" not in text and out.exists():
+        return {"ok": True, "region": out.read_text(), "wall_s": wall}
+    return {"ok": False, "region": None, "wall_s": wall, "error": text[text.find(": error"):][:4000]}
 
 
 # --- the intermediate assertion measure -------------------------------------------------------
@@ -456,7 +548,7 @@ def summary() -> int:
 # @tg: implements:: [[openspec:lh-bench#One command per evaluation part]]
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", nargs="?", choices=["export", "nollm", "llm", "summary"])
+    ap.add_argument("part", nargs="?", choices=["export", "nollm", "llm", "summary", "conc"])
     ap.add_argument("--family", default="textbook")
     ap.add_argument("--arm", action="append")
     ap.add_argument("--bench", action="append")
@@ -467,6 +559,8 @@ def main(argv: list[str] | None = None) -> int:
         return llm(rest)
     if args.part == "summary":
         return summary()
+    if args.part == "conc":
+        return conc(args.bench)
     if args.part is None:
         if not (args.region and args.arm and args.bench):
             ap.error("give a part, or --arm, --bench and --region to grade one region")

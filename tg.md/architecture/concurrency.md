@@ -4,7 +4,7 @@ openspec: [lh-conc]
 ---
 # Concurrency
 
-Bug finding over interleavings of LHLConc, the concurrent language of LHL: an ELPI mirror of its step relation, a bounded search, and a kernel-checked `¬ LHL.Conc.CHolds` built from the execution found.
+Bug finding over interleavings of LHLConc, the concurrent language of LHL, with kernel-checked refutations, and rely-guarantee proofs from certificates.
 
 The trusted semantics is LHL's `Core.lean` plus LHLConc's `Syntax.lean` and `Semantics.lean` at the same pin. The mirror, the search and the tactic are untrusted: an execution becomes a theorem only after the kernel replays it.
 
@@ -39,3 +39,12 @@ Steps on thread-local state (locals, globals no thread writes, `seq`, frames) ar
 - defines:: [[openspec:lh-conc#Concurrent refutation]]
 
 Each step is one `CStep` constructor with `rfl` evaluation premises and explicit values. The fault kind is given rather than left to unification, and the decidable `pre`/`post` goals are closed by `decide +kernel` under a raised `maxRecDepth`, since after a long run the final state is a deep term. A step that runs an atomic body goes goal by goal through `reach_of_step`, so the body is evaluated in a known state. A search that finds nothing reports its domain and bounds and says that "not refuted" does not mean correct (`docs/lh/conc-opsem.md`).
+
+## Rely-guarantee proofs
+
+`lh_rg` proves `LHL.Conc.RG.ProgramProvable` from an `RGCert`: ELPI writes the script that applies `Triple.*` rules backwards, node by node, and Lean runs it.
+
+- defines:: [[openspec:lh-conc#Rely-guarantee proof terms]]
+- defines:: [[openspec:lh-conc#Rely-guarantee certificate]]
+Annotations are put in place by the term elaborator `rg_ann%`. The closer and the derived rules live in `LambdaHoare/Region/ConcRG.lean`, which the export copies into every region, so a graded proof runs the same code. A goal the closer leaves stops the proof at its node, naming the rule, the node's pre-order index and the certificate field (`docs/lh/conc-rg.md`). `lh_rg_export` writes the conc-rg task region, and `bench/run_lhl_tasks.py conc` grades it with LHL's grader, for [[openspec:lh-conc#Concurrent benchmark proofs]]. The choices are [[decisions#RG certificates as a λHoare Lean structure]] and [[decisions#Atomic bodies proved by WP derivations]].
+

@@ -20,7 +20,7 @@ One of LHL's ways of proving a program correct: opsem, Hoare, WP or VCGen (and c
 
 Each method has its own judgment (`Holds`, `HoareP`, `WpD`, VCGen conditions) and its own `ProgramProvable`, proved equivalent to `Holds`. λHoare proves all four from one certificate: `lh_opsem`, `lh_hoare`, `lh_wp`, `lh_vcgen`.
 
-conc-opsem states `LHL.Conc.CHolds` over interleavings; λHoare refutes it (`lh_conc_refute`) and does not prove it. conc-rg states `LHL.Conc.RG.ProgramProvable`; its proof terms are the change `m6b-conc-rg`.
+conc-opsem states `LHL.Conc.CHolds` over interleavings; λHoare refutes it (`lh_conc_refute`) and does not prove it. conc-rg states `LHL.Conc.RG.ProgramProvable`; λHoare proves it with `lh_rg` from an `RGCert` (M6b).
 
 ## Execution layer
 

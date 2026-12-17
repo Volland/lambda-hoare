@@ -42,8 +42,9 @@ syntax (name := lhRgStuck) "lh_rg_stuck " str num str : tactic
   let node := stx[2].isNatLit?.getD 0
   let field := stx[3].isStrLit?.getD ""
   let g ← getMainGoal
+  g.withContext do
   throwError m!"lh_rg: {rule} at node {node} left a goal the closer does not prove" ++
-    m!"\n  goal:  {← g.getType}" ++
+    m!"\n  goal:  {← instantiateMVars (← g.getType)}" ++
     m!"\n  certificate field: {field} (or a hint lemma in `hints`)" ++
     m!"\n  doc:   docs/lh/conc-rg.md#reading-a-failure"
 
@@ -129,5 +130,16 @@ def refineFields (flds : Array Lean.Expr) : TacticM Unit := do
   let (flds, src) ← rgScript c
   refineFields flds
   runScript src
+
+/-- `#lh_rg_nodes P`: the nodes of `P.main` in pre-order, the indices certificates use. -/
+syntax (name := lhRgNodes) "#lh_rg_nodes " ident : command
+
+@[command_elab lhRgNodes] unsafe def elabLhRgNodes : Command.CommandElab := fun stx =>
+  Command.liftTermElabM do
+    let p ← realizeGlobalConstNoOverloadWithInfo stx[1]
+    match (← Elpi.query lh_rg s!"lh.rg.nodes.main \{\{{p}}} Out" LambdaHoare.Refute.searchSteps).head? with
+    | some (.ok sol) => logInfo m!"{(sol.get? "Out" : Option String).getD ""}"
+    | some (.error e) => throwError "#lh_rg_nodes: {e}"
+    | none => throwError "#lh_rg_nodes: {p} is not a concurrent program the mirror reads"
 
 end LambdaHoare.Conc

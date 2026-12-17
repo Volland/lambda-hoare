@@ -2,6 +2,28 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M6b — Rely-guarantee proofs (`m6b-conc-rg`), in progress
+
+- **Certificates** (`LambdaHoare/Conc/Cert.lean`): `RGCert` holds the ghost type, table, rely, guarantee, precondition and entry ghost, then per-node annotations in pre-order:
+  - thread specs per `par`, loop invariants, branch preconditions, `seq` cuts, ghost moves;
+  - hint lemmas and `uses` (a lemma for a node's whole triple).
+- **`lh_rg`** (`LambdaHoare/Conc/RG.lean`, `elpi/lh_conc_rg.elpi`): ELPI writes a script that applies the `Triple.*` rules backwards, one clause per rule, `call`/`lcall`/`ret`/`retv` included. Lean runs it and the kernel checks the term.
+  - A `seq`'s middle assertion comes from a cut, the next loop's invariant, a used lemma, or the weakest precondition of a following assignment, fixed by unification.
+  - Compound atomic bodies get `AtomicPost.of_wp` from a `WpD` derivation built by `lh_rg_wpd`.
+  - A goal the closer leaves stops the proof at its node, naming the rule, the node and the certificate field.
+- **Proved**: `parallelQuickSort_rg`, `gcCoarse_rg`, LHL's `Disjoint`, and `Locked` with four cuts. `#print axioms` for each: `[propext, Classical.choice, Quot.sound]`.
+- **Graded** (`lh_rg_export`, `bench/run_lhl_tasks.py conc`, `bench/results/M6b.json`): both benches pass all eight checks of LHL's grader in conc-rg.
+
+  | Bench | Certificate lines | Reference lines | Script lines |
+  |---|---|---|---|
+  | parallelQuickSort | 873 | 859 | 29 |
+  | gcCoarse | 2057 | 2043 | 35 |
+
+  The certificates take their lemma libraries from Meta's reference proofs, and `lh_rg` writes only the top of each proof.
+- **Open**: the scenario *Lock with a ghost* expects `Locked` without cuts. The inferred assertions are not stable there, and the owner's decision is pending.
+
+A proof is a theorem about the program under LHL's semantics, not about any compiled code.
+
 ## M6 — Concurrency (`m6-concurrency`), 2026-12-17
 
 The concurrent programs here are LHLConc's. LHL's `concurrency/LHLConc/Syntax.lean` and `Semantics.lean` are trusted beside `Core.lean` for `LHL.Conc.*` statements, by the owner's decision.
