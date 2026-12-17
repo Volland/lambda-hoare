@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Scenario tests of scripts/check-rs-mirror.py and of the committed LLBC export.
+
+  python3 -I scripts/test-check-rs-mirror.py           (exit 0 when every scenario holds)
+  python3 -I scripts/test-check-rs-mirror.py --export  also re-export the signature and diff (needs lake)
+"""
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SIG = ROOT / "rust" / "elpi" / "lh_rs_sig.elpi"
+
+
+def run(script, *args):
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / script), *args], capture_output=True, text=True)
+    return r.returncode, r.stdout
+
+
+def check(cond, what):
+    print(("ok   " if cond else "FAIL ") + what)
+    return cond
+
+
+def main() -> int:
+    ok = True
+    # @tg: verifies:: [[openspec:rs-semantics#LLBC LF signature#Mirror check passes on the pinned Charon]]
+    code, out = run("check-rs-mirror.py")
+    ok &= check(code == 0, "the mirror check passes on the committed signature")
+    for c, rule in (("StatementKind::Assign", "exec_assign"), ("Operand::Move", "eval_move"),
+                    ("Rvalue::Ref", "eval_ref_mut"), ("ProjectionElem::Index", "locate_index")):
+        ok &= check(re.search(rf"^{re.escape(c)} \(.*\): .*\b{rule}\b", out, re.M) is not None,
+                    f"it prints {c} with {rule}")
+    # @tg: verifies:: [[openspec:rs-semantics#LLBC LF signature#A constructor without a rule is reported]]
+    with tempfile.TemporaryDirectory() as d:
+        sig = pathlib.Path(d) / "sig.elpi"
+        sig.write_text("\n".join(ln for ln in SIG.read_text().split("\n") if not ln.startswith("exec_loop_continue :")))
+        code, out = run("check-rs-mirror.py", "--sig", str(sig))
+        ok &= check(code == 1, "deleting exec_loop_continue fails the check")
+        ok &= check("ERROR StatementKind::Continue" in out, "and names StatementKind::Continue as uncovered")
+    if "--export" in sys.argv:
+        # @tg: verifies:: [[openspec:rs-semantics#Exported Lean semantics#Committed export is up to date]]
+        code, out = run("export-llbc.py", "--check")
+        ok &= check(code == 0, "the committed export equals a fresh export")
+        code, out = run("gen-rs-images.py", "--check")
+        ok &= check(code == 0, "the generated test images are up to date")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

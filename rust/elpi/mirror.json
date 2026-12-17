@@ -1,0 +1,507 @@
+{
+ "AggregateKind::Adt": {
+  "rules": [
+   "eval_adt"
+  ]
+ },
+ "AggregateKind::Array": {
+  "rules": [
+   "eval_array"
+  ]
+ },
+ "AggregateKind::RawPtr": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "BinOp::Add": {
+  "rules": [
+   "binop_add",
+   "binop_add_unsigned",
+   "binop_add_unsigned_overflow"
+  ]
+ },
+ "BinOp::BitAnd": {
+  "rules": [
+   "bitw_and",
+   "bitb_and"
+  ]
+ },
+ "BinOp::BitOr": {
+  "rules": [
+   "bitw_or",
+   "bitb_or"
+  ]
+ },
+ "BinOp::BitXor": {
+  "rules": [
+   "bitw_xor",
+   "bitb_xor"
+  ]
+ },
+ "BinOp::Cmp": {
+  "out": "three-way comparison yields core::cmp::Ordering, an ADT R1 does not model (design.md D-R1.2)"
+ },
+ "BinOp::Div": {
+  "rules": [
+   "binop_div",
+   "binop_div_zero"
+  ]
+ },
+ "BinOp::Eq": {
+  "rules": [
+   "cmpres_eq_lt",
+   "cmpres_eq_eq",
+   "cmpres_eq_gt"
+  ]
+ },
+ "BinOp::Ge": {
+  "rules": [
+   "cmpres_ge_lt",
+   "cmpres_ge_eq",
+   "cmpres_ge_gt"
+  ]
+ },
+ "BinOp::Gt": {
+  "rules": [
+   "cmpres_gt_lt",
+   "cmpres_gt_eq",
+   "cmpres_gt_gt"
+  ]
+ },
+ "BinOp::Le": {
+  "rules": [
+   "cmpres_le_lt",
+   "cmpres_le_eq",
+   "cmpres_le_gt"
+  ]
+ },
+ "BinOp::Lt": {
+  "rules": [
+   "cmpres_lt_lt",
+   "cmpres_lt_eq",
+   "cmpres_lt_gt"
+  ]
+ },
+ "BinOp::Mul": {
+  "rules": [
+   "binop_mul"
+  ]
+ },
+ "BinOp::Ne": {
+  "rules": [
+   "cmpres_ne_lt",
+   "cmpres_ne_eq",
+   "cmpres_ne_gt"
+  ]
+ },
+ "BinOp::Rem": {
+  "rules": [
+   "binop_rem",
+   "binop_rem_zero"
+  ]
+ },
+ "BinOp::Shl": {
+  "rules": [
+   "shift_def",
+   "shift_overflow_panic"
+  ]
+ },
+ "BinOp::Shr": {
+  "rules": [
+   "shift_def",
+   "shift_overflow_panic"
+  ]
+ },
+ "BinOp::Sub": {
+  "rules": [
+   "binop_sub"
+  ]
+ },
+ "BorrowKind::Mut": {
+  "rules": [
+   "eval_ref_mut"
+  ]
+ },
+ "BorrowKind::Shallow": {
+  "rules": [
+   "eval_ref_shr"
+  ]
+ },
+ "BorrowKind::Shared": {
+  "rules": [
+   "eval_ref_shr"
+  ]
+ },
+ "BorrowKind::TwoPhaseMut": {
+  "rules": [
+   "eval_ref_mut"
+  ]
+ },
+ "BorrowKind::UniqueImmutable": {
+  "rules": [
+   "eval_ref_shr"
+  ]
+ },
+ "BuiltinAssertKind::BoundsCheck": {
+  "rules": [
+   "assk_panic"
+  ]
+ },
+ "BuiltinAssertKind::DivisionByZero": {
+  "rules": [
+   "assk_panic"
+  ]
+ },
+ "BuiltinAssertKind::InvalidEnumConstruction": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "BuiltinAssertKind::MisalignedPointerDereference": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "BuiltinAssertKind::NullPointerDereference": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "BuiltinAssertKind::NullReferenceCreated": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "BuiltinAssertKind::Overflow": {
+  "rules": [
+   "assk_panic"
+  ]
+ },
+ "BuiltinAssertKind::OverflowNeg": {
+  "rules": [
+   "assk_panic"
+  ]
+ },
+ "BuiltinAssertKind::RemainderByZero": {
+  "rules": [
+   "assk_panic"
+  ]
+ },
+ "BuiltinAssertKind::ResumedAfterDrop": {
+  "out": "coroutines are outside R1"
+ },
+ "BuiltinAssertKind::ResumedAfterPanic": {
+  "out": "coroutines are outside R1"
+ },
+ "BuiltinAssertKind::ResumedAfterReturn": {
+  "out": "coroutines are outside R1"
+ },
+ "CastKind::BoxDerefTransmute": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "CastKind::Concretize": {
+  "out": "not emitted for R1's fragment; R2 rejects it as unsupported"
+ },
+ "CastKind::FnDefToFnPtr": {
+  "out": "not emitted for R1's fragment; R2 rejects it as unsupported"
+ },
+ "CastKind::FnPtrToUnsafe": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "CastKind::PtrExposeProvenance": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "CastKind::PtrWithExposedProvenance": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "CastKind::RawPtr": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "CastKind::Scalar": {
+  "rules": [
+   "unv_cast_int",
+   "unv_cast_bool"
+  ]
+ },
+ "CastKind::Subtype": {
+  "out": "not emitted for R1's fragment; R2 rejects it as unsupported"
+ },
+ "CastKind::Transmute": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "CastKind::Unsize": {
+  "out": "not emitted for R1's fragment; R2 rejects it as unsupported"
+ },
+ "FnOperand::Dynamic": {
+  "out": "trait objects and dynamic calls are outside R1"
+ },
+ "FnOperand::Regular": {
+  "rules": [
+   "exec_call"
+  ]
+ },
+ "Operand::Const": {
+  "rules": [
+   "eval_const"
+  ]
+ },
+ "Operand::Copy": {
+  "rules": [
+   "eval_copy",
+   "read_place_bot"
+  ]
+ },
+ "Operand::Move": {
+  "rules": [
+   "eval_move",
+   "move_place_bot"
+  ]
+ },
+ "Operand::Read": {
+  "rules": [
+   "eval_read"
+  ]
+ },
+ "OverflowMode::Panic": {
+  "rules": [
+   "overflow_panic"
+  ]
+ },
+ "OverflowMode::UB": {
+  "rules": [
+   "overflow_ub"
+  ]
+ },
+ "OverflowMode::Wrap": {
+  "rules": [
+   "ovm_wrap_ovf"
+  ]
+ },
+ "PlaceKind::Global": {
+  "out": "statics and constants by reference are outside R1"
+ },
+ "PlaceKind::Local": {
+  "rules": [
+   "locate_local"
+  ]
+ },
+ "PlaceKind::Projection": {
+  "rules": [
+   "locate_deref",
+   "locate_field",
+   "locate_index",
+   "locate_meta"
+  ]
+ },
+ "ProjectionElem::Deref": {
+  "rules": [
+   "locate_deref"
+  ]
+ },
+ "ProjectionElem::Field": {
+  "rules": [
+   "locate_field"
+  ]
+ },
+ "ProjectionElem::Index": {
+  "rules": [
+   "locate_index"
+  ]
+ },
+ "ProjectionElem::Offset": {
+  "out": "slice patterns are outside R1"
+ },
+ "ProjectionElem::PtrMetadata": {
+  "rules": [
+   "locate_meta"
+  ]
+ },
+ "ProjectionElem::Subslice": {
+  "out": "slice patterns are outside R1"
+ },
+ "Rvalue::Aggregate": {
+  "rules": [
+   "eval_adt",
+   "eval_array"
+  ]
+ },
+ "Rvalue::BinaryOp": {
+  "rules": [
+   "eval_bin",
+   "binv_def"
+  ]
+ },
+ "Rvalue::Discriminant": {
+  "rules": [
+   "eval_discr",
+   "dck3_adt"
+  ]
+ },
+ "Rvalue::NullaryOp": {
+  "out": "depends on type layout, which the R1 value model does not have"
+ },
+ "Rvalue::RawPtr": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "Rvalue::Ref": {
+  "rules": [
+   "eval_ref_mut",
+   "eval_ref_shr"
+  ]
+ },
+ "Rvalue::Repeat": {
+  "rules": [
+   "eval_repeat"
+  ]
+ },
+ "Rvalue::UnaryOp": {
+  "rules": [
+   "eval_un"
+  ]
+ },
+ "Rvalue::Use": {
+  "rules": [
+   "eval_use"
+  ]
+ },
+ "StatementKind::Assert": {
+  "rules": [
+   "exec_assert",
+   "assk_ok",
+   "assk_panic"
+  ]
+ },
+ "StatementKind::Assign": {
+  "rules": [
+   "exec_assign"
+  ]
+ },
+ "StatementKind::Borrowck": {
+  "out": "not emitted for R1's fragment; R2 rejects it as unsupported"
+ },
+ "StatementKind::Break": {
+  "rules": [
+   "exec_break",
+   "exec_loop_break",
+   "exec_loop_break_out",
+   "retc_break"
+  ]
+ },
+ "StatementKind::Call": {
+  "rules": [
+   "exec_call",
+   "callk_ok",
+   "fcall_body",
+   "fcall_opaque",
+   "call_opaque",
+   "call_opaque_env",
+   "fcall_builtin",
+   "retc_ret"
+  ]
+ },
+ "StatementKind::Continue": {
+  "rules": [
+   "exec_continue",
+   "exec_loop_continue",
+   "exec_loop_continue_out",
+   "retc_continue"
+  ]
+ },
+ "StatementKind::Drop": {
+  "rules": [
+   "exec_drop"
+  ]
+ },
+ "StatementKind::DropEmptyBox": {
+  "rules": [
+   "exec_drop"
+  ]
+ },
+ "StatementKind::InlineAsm": {
+  "out": "raw pointers, inline assembly and transmutes are outside safe Rust (D-R1.1)"
+ },
+ "StatementKind::Loop": {
+  "rules": [
+   "exec_loop",
+   "exec_loop_end",
+   "exec_loop_continue",
+   "exec_loop_break"
+  ]
+ },
+ "StatementKind::Nop": {
+  "rules": [
+   "exec_nop"
+  ]
+ },
+ "StatementKind::Panic": {
+  "rules": [
+   "exec_panic"
+  ]
+ },
+ "StatementKind::PlaceMention": {
+  "rules": [
+   "exec_mention"
+  ]
+ },
+ "StatementKind::Return": {
+  "rules": [
+   "exec_return",
+   "retc_ret"
+  ]
+ },
+ "StatementKind::SetDiscriminant": {
+  "out": "not emitted for R1's fragment; R2 rejects it as unsupported"
+ },
+ "StatementKind::StorageDead": {
+  "rules": [
+   "exec_storage_dead"
+  ]
+ },
+ "StatementKind::StorageLive": {
+  "rules": [
+   "exec_storage_live"
+  ]
+ },
+ "StatementKind::Switch": {
+  "rules": [
+   "exec_switch",
+   "exec_switch_case",
+   "exec_switch_hit",
+   "exec_switch_miss",
+   "exec_switch_fallback",
+   "exec_switch_nomatch"
+  ]
+ },
+ "StatementKind::UndefinedBehavior": {
+  "rules": [
+   "exec_ub"
+  ]
+ },
+ "StatementKind::UnwindResume": {
+  "out": "unwinding: R1 treats a panic as the end of the run (decisions#Stuck states are faults)"
+ },
+ "StatementKind::UnwindTerminate": {
+  "out": "unwinding: R1 treats a panic as the end of the run (decisions#Stuck states are faults)"
+ },
+ "SwitchScrutinee::Discriminant": {
+  "rules": [
+   "exec_switch_discr"
+  ]
+ },
+ "SwitchScrutinee::Value": {
+  "rules": [
+   "exec_switch"
+  ]
+ },
+ "UnOp::Cast": {
+  "rules": [
+   "unv_cast_int",
+   "unv_cast_bool"
+  ]
+ },
+ "UnOp::Neg": {
+  "rules": [
+   "unv_neg"
+  ]
+ },
+ "UnOp::Not": {
+  "rules": [
+   "unv_not_bool",
+   "unv_not_int"
+  ]
+ },
+ "UnOp::VTableLookup": {
+  "out": "trait objects and dynamic calls are outside R1"
+ }
+}

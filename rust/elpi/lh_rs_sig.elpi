@@ -1233,15 +1233,15 @@ uo_cast : ity -> unop.                   % UnOp::Cast (:161) with CastKind::Scal
 
 unv : unop -> val -> bres -> type.
 negk : om -> bits -> bits -> ity -> bit -> bres -> type.
-% unop_not — UnOp::Not (bodies/expressions.rs:156)
+% unv_not_bool, unv_not_int — UnOp::Not (bodies/expressions.rs:156)
 unv_not_bool : unv uo_not (v_bool K) (br_ok (v_bool K2)) <- bnot K K2.
 unv_not_int : unv uo_not (v_int T B) (br_ok (v_int T B2)) <- notb B B2.
 unv_not_bad : unv uo_not V (br_flt f_stuck) <- kind V K <- kout2 K kd_bool kd_int.
-% unop_neg — UnOp::Neg (bodies/expressions.rs:159)
+% unv_neg — UnOp::Neg (bodies/expressions.rs:159)
 unv_neg : unv (uo_neg M) (v_int T B) R <- ity_sg T sg_s <- neg2 B N <- minq B F <- mkres F N A <- ovm M A T R.
 unv_neg_unsigned : unv (uo_neg M) (v_int T B) (br_flt f_stuck) <- ity_sg T sg_u.
 unv_neg_bad : unv (uo_neg M) V (br_flt f_stuck) <- kind V K <- kne K kd_int.
-% unop_cast — UnOp::Cast(CastKind::Scalar) (bodies/expressions.rs:161, :176)
+% unv_cast_int, unv_cast_bool — UnOp::Cast(CastKind::Scalar) (bodies/expressions.rs:161, :176)
 unv_cast_int : unv (uo_cast U) (v_int T B) (br_ok (v_int U B2)) <- ity_sg T Sg <- fill Sg B E <- ity_w U W <- resize E B W B2.
 unv_cast_bool : unv (uo_cast U) (v_bool K) (br_ok (v_int U B2)) <- ity_w U W <- resize k0 (bc K bnil) W B2.
 unv_cast_bad : unv (uo_cast U) V (br_flt f_stuck) <- kind V K <- kout2 K kd_int kd_bool.
@@ -1283,25 +1283,25 @@ aggk : num -> res -> res -> type.
 arrk : res -> res -> type.
 repk : num -> res -> res -> type.
 reps : num -> val -> val -> type.
-% rv_use — Rvalue::Use (bodies/expressions.rs:16)
+% eval_use — Rvalue::Use (bodies/expressions.rs:16)
 eval_use : eval_rv (rv_use O) S R <- eval_op O S R.
-% rv_binop — Rvalue::BinaryOp (bodies/expressions.rs:35)
+% eval_bin — Rvalue::BinaryOp (bodies/expressions.rs:35)
 eval_bin : eval_rv (rv_bin B O1 O2) S R <- eval_op O1 S R1 <- bink B O2 R1 R.
 bink_ok : bink B O2 (rs_ok S V1) R <- eval_op O2 S R2 <- bink2 B V1 R2 R.
 bink_flt : bink B O2 (rs_flt K) (rs_flt K).
 bink2_ok : bink2 B V1 (rs_ok S V2) R <- binv B V1 V2 BR <- bresk S BR R.
 bink2_flt : bink2 B V1 (rs_flt K) (rs_flt K).
-% rv_unop — Rvalue::UnaryOp (bodies/expressions.rs:37)
+% eval_un — Rvalue::UnaryOp (bodies/expressions.rs:37)
 eval_un : eval_rv (rv_un U O) S R <- eval_op O S R1 <- unk U R1 R.
 unk_ok : unk U (rs_ok S V) R <- unv U V BR <- bresk S BR R.
 unk_flt : unk U (rs_flt K) (rs_flt K).
-% borrow_mut — Rvalue::Ref with BorrowKind::Mut (bodies/expressions.rs:20, :238)
+% eval_ref_mut — Rvalue::Ref with BorrowKind::Mut (bodies/expressions.rs:20, :238)
 eval_ref_mut : eval_rv (rv_ref P bk_mut) S R <- acc m_wr P S A <- bmk A R.
 bmk_ok : bmk (ac_ok (st_mk Fs L Tr) X) R <- setloc (st_mk Fs L Tr) X (v_mloan L) SR <- bmk2 L SR R.
 bmk_flt : bmk (ac_flt K) (rs_flt K).
 bmk2_ok : bmk2 L (sr_ok (st_mk Fs N Tr) Old) (rs_ok (st_mk Fs (s N) Tr) (v_mborrow L Old)).
 bmk2_flt : bmk2 L (sr_flt K) (rs_flt K).
-% borrow_shared — Rvalue::Ref with BorrowKind::Shared (bodies/expressions.rs:20, :237)
+% eval_ref_shr — Rvalue::Ref with BorrowKind::Shared (bodies/expressions.rs:20, :237)
 eval_ref_shr : eval_rv (rv_ref P bk_shr) S R <- acc m_rd P S A <- bsk A R.
 bsk_shr : bsk (ac_ok S (lc_shr L R)) (rs_ok S (v_sborrow L R)).
 bsk_own : bsk (ac_ok (st_mk (fr_cons Fr Fs) N Tr) (lc_own L R)) Res <- vatn Fr L R W St <- bs2 (st_mk (fr_cons Fr Fs) N Tr) (lc_own L R) W St Res.
@@ -1316,7 +1316,7 @@ bs2_stuck : bs2 S X W vs_stuck (rs_flt f_stuck).
 bs2_blk : bs2 S X W (vs_blk L) (rs_flt f_stuck).
 bs3_ok : bs3 L (sr_ok (st_mk Fs N Tr) Old) (rs_ok (st_mk Fs (s N) Tr) (v_sborrow L rp_nil)).
 bs3_flt : bs3 L (sr_flt K) (rs_flt K).
-% rv_discriminant — Rvalue::Discriminant (bodies/expressions.rs:44): the variant's index
+% eval_discr — Rvalue::Discriminant (bodies/expressions.rs:44): the variant's index
 eval_discr : eval_rv (rv_discr P T) S R <- acc m_rd P S A <- dck T A R.
 dck_ok : dck T (ac_ok S X) R <- rdloc S X VR <- dck2 T S VR R.
 dck_flt : dck T (ac_flt K) (rs_flt K).
@@ -1324,15 +1324,15 @@ dck2_ok : dck2 T S (vr_ok V) R <- strip V V2 <- dck3 T S V2 R.
 dck2_flt : dck2 T S (vr_flt K) (rs_flt K).
 dck3_adt : dck3 T S (v_adt N Fs) (rs_ok S (v_int T B)) <- ity_w T W <- n2b W N B.
 dck3_bad : dck3 T S V (rs_flt f_stuck) <- kind V K <- kne K kd_adt.
-% agg_adt — Rvalue::Aggregate with AggregateKind::Adt (bodies/expressions.rs:63, :327)
+% eval_adt — Rvalue::Aggregate with AggregateKind::Adt (bodies/expressions.rs:63, :327)
 eval_adt : eval_rv (rv_adt N Os) S R <- eval_ops Os S R1 <- aggk N R1 R.
 aggk_ok : aggk N (rs_ok S Vs) (rs_ok S (v_adt N Vs)).
 aggk_flt : aggk N (rs_flt K) (rs_flt K).
-% agg_array — Rvalue::Aggregate with AggregateKind::Array (bodies/expressions.rs:63, :333)
+% eval_array — Rvalue::Aggregate with AggregateKind::Array (bodies/expressions.rs:63, :333)
 eval_array : eval_rv (rv_array Os) S R <- eval_ops Os S R1 <- arrk R1 R.
 arrk_ok : arrk (rs_ok S Vs) (rs_ok S (v_array Vs)).
 arrk_flt : arrk (rs_flt K) (rs_flt K).
-% rv_repeat — Rvalue::Repeat (bodies/expressions.rs:65)
+% eval_repeat — Rvalue::Repeat (bodies/expressions.rs:65)
 eval_repeat : eval_rv (rv_repeat O N) S R <- eval_op O S R1 <- repk N R1 R.
 repk_ok : repk N (rs_ok S V) (rs_ok S (v_array Vs)) <- reps N V Vs.
 repk_flt : repk N (rs_flt K) (rs_flt K).
@@ -1684,7 +1684,7 @@ retc_break : retc (o_break N S) (co_fault f_stuck).
 retc_continue : retc (o_continue N S) (co_fault f_stuck).
 retc_fault : retc (o_fault K) (co_fault K).
 retc_env : retc o_env co_env.
-% exec_call_opaque — a call to a function without a body (decisions#Calls without a body read an external trace)
+% fcall_opaque — a call to a function without a body (decisions#Calls without a body read an external trace)
 fcall_opaque : fcall F G fd_opaque As S C <- opq G As S C.
 opq_head : opq G As (st_mk Fs N Tr) C <- thead Tr H <- evmatch G As H K <- opqk K As H (st_mk Fs N Tr) C.
 % call_opaque — the head event answers the call: it is consumed
@@ -1694,11 +1694,11 @@ call_opaque_env : opqk k0 As H S co_env.
 opk_val : opk (r_val V) (or_ok S) (co_ret S V).
 opk_panic : opk r_panic (or_ok S) (co_fault (f_panic fk_explicit)).
 opk_env : opk Ret or_env co_env.
-% exec_call_builtin — a builtin with a structural meaning (decisions#Calls without a body read an external trace)
+% fcall_builtin — a builtin with a structural meaning (decisions#Calls without a body read an external trace)
 fcall_builtin : fcall F G (fd_builtin B) As S C <- bapp B As S R <- bik R C.
 bik_ok : bik (rs_ok S V) (co_ret S V).
 bik_flt : bik (rs_flt K) (co_fault K).
-% exec_call_unknown — a call to a function the table does not have
+% fcall_none — a call to a function the table does not have
 fcall_none : fcall F G fd_none As S (co_fault f_stuck).
 
 % syntax_roots — helper, no rules. lean-elpi counts a family as syntax only when some family takes
