@@ -277,7 +277,9 @@ sovf_sub_101 : sovf_sub k1 k0 k1 k0.
 
 % iadd Sg A B R — helper (BinOp::Add)
 iadd : sgn -> bits -> bits -> ares -> type.
-iadd_u : iadd sg_u A B O <- addc k0 A B R C <- mkres C R O.
+% binop_add_unsigned, binop_add_unsigned_overflow — BinOp::Add (bodies/expressions.rs:137): the carry decides
+binop_add_unsigned : iadd sg_u A B (ar_ok R) <- addc k0 A B R k0.
+binop_add_unsigned_overflow : iadd sg_u A B (ar_ovf R) <- addc k0 A B R k1.
 iadd_s : iadd sg_s A B O <- addc k0 A B R C <- msb A SA <- msb B SB <- msb R SR <- sovf_add SA SB SR F <- mkres F R O.
 
 % isub Sg A B R — helper (BinOp::Sub)
@@ -603,24 +605,24 @@ st_mk : frs -> num -> trace -> st.
 
 % Faults: panics, by kind (BuiltinAssertKind, bodies.rs:350, or explicit), and f_stuck
 % (decisions#Stuck states are faults).
-pk : type.
-fk_bounds : pk.                          % BuiltinAssertKind::BoundsCheck (bodies.rs:351)
-fk_overflow : pk.                        % BuiltinAssertKind::Overflow (bodies.rs:352)
-fk_neg_overflow : pk.                    % BuiltinAssertKind::OverflowNeg (bodies.rs:353)
-fk_div_zero : pk.                        % BuiltinAssertKind::DivisionByZero (bodies.rs:354)
-fk_rem_zero : pk.                        % BuiltinAssertKind::RemainderByZero (bodies.rs:355)
-fk_explicit : pk.                        % StatementKind::Panic, or a panicking opaque call
+faultKind : type.
+fk_bounds : faultKind.                          % BuiltinAssertKind::BoundsCheck (bodies.rs:351)
+fk_overflow : faultKind.                        % BuiltinAssertKind::Overflow (bodies.rs:352)
+fk_neg_overflow : faultKind.                    % BuiltinAssertKind::OverflowNeg (bodies.rs:353)
+fk_div_zero : faultKind.                        % BuiltinAssertKind::DivisionByZero (bodies.rs:354)
+fk_rem_zero : faultKind.                        % BuiltinAssertKind::RemainderByZero (bodies.rs:355)
+fk_explicit : faultKind.                        % StatementKind::Panic, or a panicking opaque call
 
-fk : type.
-f_stuck : fk.
-f_panic : pk -> fk.
+fault : type.
+f_stuck : fault.
+f_panic : faultKind -> fault.
 
 outcome : type.
 o_ok : st -> outcome.
 o_ret : st -> outcome.
 o_break : num -> st -> outcome.
 o_continue : num -> st -> outcome.
-o_fault : fk -> outcome.
+o_fault : fault -> outcome.
 o_env : outcome.                         % the trace did not answer an opaque call
 
 % ==== whole-state traversals (helper) ============================================================
@@ -720,7 +722,7 @@ rel_sborrow : rel (v_sborrow L P) S S.
 % borrow carrying the loan is a fault. end_shared_loan ends a shared loan and kills its borrows.
 eres : type.
 e_ok : st -> eres.
-e_flt : fk -> eres.
+e_flt : fault -> eres.
 end_loan : num -> st -> eres -> type.
 end_loan_k : num -> st -> tout -> eres -> type.
 end_mloan_def : end_loan L S E <- ts (op_take L) S S1 O <- end_loan_k L S1 O E.
@@ -883,7 +885,7 @@ lext_stuck : lext lc_stuck P lc_stuck.
 % vres: a value read at a location.
 vres : type.
 vr_ok : val -> vres.
-vr_flt : fk -> vres.
+vr_flt : fault -> vres.
 
 vrk : val -> vst -> vres -> type.
 vrk_ok : vrk W vs_ok (vr_ok W).
@@ -965,7 +967,7 @@ lmeta_stuck : lmeta lc_stuck lc_stuck.
 % acc M P S A: locate P and end the loans in the way of an access of mode M — helper
 ares2 : type.
 ac_ok : st -> loc -> ares2.
-ac_flt : fk -> ares2.
+ac_flt : fault -> ares2.
 acc : mode -> place -> st -> ares2 -> type.
 acck : mode -> place -> st -> loc -> ares2 -> type.
 acco : mode -> place -> st -> loc -> obs -> ares2 -> type.
@@ -990,7 +992,7 @@ acce_flt : acce M P (e_flt K) (ac_flt K).
 % setloc S X V R: replace the value at an owned location — write_place
 sres : type.
 sr_ok : st -> val -> sres.
-sr_flt : fk -> sres.
+sr_flt : fault -> sres.
 setloc : st -> loc -> val -> sres -> type.
 setk : bit -> st -> val -> sres -> type.
 setloc_own : setloc (st_mk (fr_cons Fr Fs) N Tr) (lc_own L R) V SR <- vsetn Fr L R V Fr2 Old K <- setk K (st_mk (fr_cons Fr2 Fs) N Tr) Old SR.
@@ -1026,7 +1028,7 @@ ops_cons : operand -> ops -> ops.
 % An operand's or rvalue's result.
 res : type.
 rs_ok : st -> val -> res.
-rs_flt : fk -> res.
+rs_flt : fault -> res.
 
 eval_op : operand -> st -> res -> type.
 copyk : ares2 -> res -> type.
@@ -1123,19 +1125,19 @@ boolbad_shift : boolbad cl_shift.
 % An operation's result.
 bres : type.
 br_ok : val -> bres.
-br_flt : fk -> bres.
+br_flt : fault -> bres.
 
 % ovm M A T R: an arithmetic result under an overflow mode — helper
 ovm : om -> ares -> ity -> bres -> type.
 ovm_panic_ok : ovm om_panic (ar_ok R) T (br_ok (v_int T R)).
-ovm_panic_ovf : ovm om_panic (ar_ovf R) T (br_flt (f_panic fk_overflow)).
+overflow_panic : ovm om_panic (ar_ovf R) T (br_flt (f_panic fk_overflow)).
 ovm_wrap_ok : ovm om_wrap (ar_ok R) T (br_ok (v_int T R)).
 ovm_wrap_ovf : ovm om_wrap (ar_ovf R) T (br_ok (v_int T R)).
 ovm_ub_ok : ovm om_ub (ar_ok R) T (br_ok (v_int T R)).
-ovm_ub_ovf : ovm om_ub (ar_ovf R) T (br_flt f_stuck).
+overflow_ub : ovm om_ub (ar_ovf R) T (br_flt f_stuck).
 
 % zdiv M K R: a zero divisor — helper
-zdiv : om -> pk -> bres -> type.
+zdiv : om -> faultKind -> bres -> type.
 zdiv_panic : zdiv om_panic K (br_flt (f_panic K)).
 zdiv_wrap : zdiv om_wrap K (br_flt (f_panic K)).
 zdiv_ub : zdiv om_ub K (br_flt f_stuck).
@@ -1166,8 +1168,8 @@ shk2 : binop -> ity -> bits -> bits -> shv -> bres -> type.
 shdo : binop -> ity -> bits -> num -> bres -> type.
 shift_def : shift B T X Y R <- ity_w T W <- shok Y W V <- shk2 B T X Y V R.
 shk2_in : shk2 B T X Y (sh_in N) R <- shdo B T X N R.
-shk2_panic : shk2 B T X Y sh_out (br_flt (f_panic fk_overflow)) <- shmode B om_panic.
-shk2_ub : shk2 B T X Y sh_out (br_flt f_stuck) <- shmode B om_ub.
+shift_overflow_panic : shk2 B T X Y sh_out (br_flt (f_panic fk_overflow)) <- shmode B om_panic.
+shift_overflow_ub : shk2 B T X Y sh_out (br_flt f_stuck) <- shmode B om_ub.
 shk2_wrap : shk2 B T X Y sh_out R <- shmode B om_wrap <- ity_lg T K <- lowk K Y Y2 <- bval Y2 z N <- shdo B T X N R.
 shdo_shl : shdo (bo_shl M) T X N (br_ok (v_int T Z)) <- shln N X Z.
 shdo_shr : shdo (bo_shr M) T X N (br_ok (v_int T Z)) <- ity_sg T Sg <- fill Sg X E <- shrn E N X Z.
@@ -1403,7 +1405,7 @@ s_live : num -> stmt.                    % StatementKind::StorageLive (:61)
 s_dead : num -> stmt.                    % StatementKind::StorageDead (:66)
 s_mention : place -> stmt.               % StatementKind::PlaceMention (:70)
 s_drop : place -> stmt.                  % StatementKind::Drop (:78), DropEmptyBox (:89)
-s_assert : operand -> bit -> pk -> stmt. % StatementKind::Assert (:93): cond, expected, kind
+s_assert : operand -> bit -> faultKind -> stmt. % StatementKind::Assert (:93): cond, expected, kind
 s_call : num -> ops -> place -> stmt.    % StatementKind::Call (:108)
 s_switch : operand -> stmt -> stmt.      % StatementKind::Switch (:113), SwitchScrutinee::Value (bodies.rs:181)
 s_switchd : place -> ity -> stmt -> stmt.% SwitchScrutinee::Discriminant (bodies.rs:183)
@@ -1570,14 +1572,14 @@ outs_other : outs (v_cons A As) Xs S R <- kind A K <- kne K kd_mborrow <- rel A 
 % The call result of a function: a return value, a fault, or an unanswered opaque call.
 cres : type.
 co_ret : st -> val -> cres.
-co_fault : fk -> cres.
+co_fault : fault -> cres.
 co_env : cres.
 
 exec : fntable -> stmt -> st -> outcome -> type.
 seqk : fntable -> stmt -> outcome -> outcome -> type.
 loopk : fntable -> stmt -> outcome -> outcome -> type.
 asgk : place -> res -> outcome -> type.
-assk : bit -> pk -> res -> outcome -> type.
+assk : bit -> faultKind -> res -> outcome -> type.
 swk : fntable -> stmt -> res -> outcome -> type.
 pick : fntable -> stmt -> val -> st -> outcome -> type.
 pickk : fntable -> bit -> stmt -> stmt -> val -> st -> outcome -> type.
@@ -1634,12 +1636,12 @@ exec_switch : exec F (s_switch O Cs) S Out <- eval_op O S R <- swk F Cs R Out.
 exec_switch_discr : exec F (s_switchd P T Cs) S Out <- eval_rv (rv_discr P T) S R <- swk F Cs R Out.
 swk_ok : swk F Cs (rs_ok S V) O <- pick F Cs V S O.
 swk_flt : swk F Cs (rs_flt K) (o_fault K).
-pick_case : pick F (s_case C B Rest) V S O <- veqs V C K <- pickk F K B Rest V S O.
-pickk_hit : pickk F k1 B Rest V S O <- exec F B S O.
-pickk_miss : pickk F k0 B Rest V S O <- pick F Rest V S O.
-pick_default : pick F (s_default B) V S O <- exec F B S O.
-pick_nomatch : pick F s_nomatch V S (o_fault f_stuck).
-pick_bad : pick F C V S (o_fault f_stuck) <- is_case C k0.
+exec_switch_case : pick F (s_case C B Rest) V S O <- veqs V C K <- pickk F K B Rest V S O.
+exec_switch_hit : pickk F k1 B Rest V S O <- exec F B S O.
+exec_switch_miss : pickk F k0 B Rest V S O <- pick F Rest V S O.
+exec_switch_fallback : pick F (s_default B) V S O <- exec F B S O.
+exec_switch_nomatch : pick F s_nomatch V S (o_fault f_stuck).
+exec_switch_bad : pick F C V S (o_fault f_stuck) <- is_case C k0.
 exec_case : exec F (s_case C B Rest) S (o_fault f_stuck).
 exec_default : exec F (s_default B) S (o_fault f_stuck).
 exec_nomatch : exec F s_nomatch S (o_fault f_stuck).
@@ -1689,7 +1691,6 @@ opq_head : opq G As (st_mk Fs N Tr) C <- thead Tr H <- evmatch G As H K <- opqk 
 call_opaque : opqk k1 As (hd_ev (ev G Bs Ret Xs)) (st_mk Fs N (tr_cons E Tr)) C <- outs As Xs (st_mk Fs N Tr) R <- opk Ret R C.
 % call_opaque_env — the trace is empty or its head names another call: the environment did not answer
 call_opaque_env : opqk k0 As H S co_env.
-call_opaque_nohead : opqk k1 As hd_none S co_env.
 opk_val : opk (r_val V) (or_ok S) (co_ret S V).
 opk_panic : opk r_panic (or_ok S) (co_fault (f_panic fk_explicit)).
 opk_env : opk Ret or_env co_env.
@@ -1702,4 +1703,4 @@ fcall_none : fcall F G fd_none As S (co_fault f_stuck).
 
 % syntax_roots — helper, no rules. lean-elpi counts a family as syntax only when some family takes
 % it as an index; these occur only inside constructors.
-syntax_roots : trace -> event -> bk -> fk -> type.
+syntax_roots : trace -> event -> bk -> fault -> type.
