@@ -132,8 +132,8 @@ Constraint: `constrains::` the conformance requirement. Source: rustc's `-C over
 | `StatementKind::Assign` (`structured.rs:54`) | `exec_assign`, `exec_assign_fault` | `BigStep.lassign_ok`/`_err` (`Core.lean:433`, `:436`) |
 | `StorageLive`, `StorageDead`, `Nop`, `PlaceMention` | `exec_storage_live`, `exec_storage_dead`, `exec_nop`, `exec_mention` | `BigStep.skip` (`:431`) |
 | `Drop` (drop glue of types without a user `Drop` impl), `DropEmptyBox` | `exec_drop` (ends loans inside, writes `v_bot`) | none |
-| `Assert { assert: Assert { cond, expected, check_kind }, on_failure: AbortKind::Panic }` | `exec_assert_ok`, `exec_assert_panic` | `BigStep.assert_ok`/`assert_false` (`:468`, `:471`) |
-| `Call { call: Call { func: FnOperand::Regular, args }, dest }` | `exec_call`, `exec_call_opaque` | `BigStep.lcall_ok` (`:521`) |
+| `Assert { assert: Assert { cond, expected, check_kind, call }, on_failure: AbortKind::Panic, on_unwind }` | `exec_assert_ok`, `exec_assert_panic` | `BigStep.assert_ok`/`assert_false` (`:468`, `:471`) |
+| `Call { call: Call { func: FnOperand::Regular, args, safety }, dest, on_unwind }` | `exec_call`, `exec_call_opaque` | `BigStep.lcall_ok` (`:521`) |
 | `Switch { data: SwitchData { scrutinee: SwitchScrutinee::{Value, Discriminant}, branches, fallback }, branches }` | `exec_switch_hit`, `exec_switch_fallback` | `BigStep.ite_true`/`ite_false` (`:546`, `:550`) |
 | `Loop`, `Break(n)`, `Continue(n)` | `exec_loop_*`, `exec_break`, `exec_continue` | `BigStep.while_*` (`:554`–`:569`) |
 | `Panic` (only with `--reconstruct-panic-calls`), `Return`, `UndefinedBehavior` | `exec_panic`, `exec_return`, `exec_ub` (`f_stuck`) | `BigStep.ret` (`:483`) |
@@ -146,7 +146,7 @@ Constraint: `constrains::` the conformance requirement. Source: rustc's `-C over
 | `AggregateKind::{Adt, Array}` | `agg_adt`, `agg_array` | none |
 | `BuiltinAssertKind::{BoundsCheck, Overflow, OverflowNeg, DivisionByZero, RemainderByZero}` | fault payloads `fk_bounds`, `fk_overflow`, `fk_neg_overflow`, `fk_div_zero`, `fk_rem_zero` | `Fault.*` (`Core.lean:68`) |
 
-Outside R1, each refused with a named error by R2: `InlineAsm`, `UnwindTerminate`, `UnwindResume`, `SetDiscriminant`, `Borrowck`, `FnOperand::Dynamic`, `Rvalue::RawPtr`, `NullaryOp`, `AggregateKind::RawPtr`, `UnOp::VTableLookup`, `ProjectionElem::{Subslice, Offset}` and `PlaceKind::Global` (except constants).
+Outside R1, each refused with a named error by R2: `InlineAsm`, `UnwindTerminate`, `UnwindResume`, `SetDiscriminant`, `Borrowck`, `FnOperand::Dynamic`, `Rvalue::RawPtr`, `NullaryOp`, `AggregateKind::RawPtr`, `UnOp::VTableLookup`, `ProjectionElem::{Subslice, Offset}`, `PlaceKind::Global` (except constants), every `CastKind` other than `Scalar`, `AbortKind::{UndefinedBehavior, UnwindTerminate}` as an assert's `on_failure`, and `BuiltinAssertKind::{MisalignedPointerDereference, NullPointerDereference, NullReferenceCreated, InvalidEnumConstruction, ResumedAfterReturn, ResumedAfterPanic, ResumedAfterDrop}`. `on_unwind` blocks are not executed: a panic is a fault outcome, not an unwind. Checked against `a6031c2` on 2026-12-17 (task 1.2).
 
 ### Signature sketch
 

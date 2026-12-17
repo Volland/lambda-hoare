@@ -1,7 +1,7 @@
 ## 1. Before code
 
-- [ ] 1.1 Read S5's pinned Charon version and S6's outcome in `tg.md/decisions.md`; if S6 switched Track B to a hand-written Lean deep embedding, rewrite this change's design for that route before any other task
-- [ ] 1.2 Confirm every Charon constructor name in the design's table against the pinned Charon's `charon/src/ast/bodies/{structured,bodies,expressions,places,values}.rs`; fix the table and the specs where they differ
+- [x] 1.1 Read S5's pinned Charon version and S6's outcome in `tg.md/decisions.md`; if S6 switched Track B to a hand-written Lean deep embedding, rewrite this change's design for that route before any other task
+- [x] 1.2 Confirm every Charon constructor name in the design's table against the pinned Charon's `charon/src/ast/bodies/{structured,bodies,expressions,places,values}.rs`; fix the table and the specs where they differ
 - [ ] 1.3 Record decisions D-R1.1 to D-R1.5 as `type: Decision` sections in `tg.md/decisions.md`, with `motivated_by::` edges as in the design. Record D-R1.6 as a `type: Constraint` section in `tg.md/constraints.md` with a `constrains::` edge. Amend [[decisions#Rust semantics as an LF signature on LLBC]] (no LLBC-level binders; `o_env` outcome for unanswered opaque calls) and [[constraints#Rust semantics is the exported signature]] (adds `Statement.lean`). Human review of the amendments.
 
 ## 2. LF signature (ELPI)
@@ -66,3 +66,9 @@
 - [ ] 8.3 `python3 -I scripts/check-rs-mirror.py` and `python3 -I rust/tests/conformance/run.py --seed 0`
 - [ ] 8.4 `openspec validate r1-llbc-semantics --strict`, `tg check`, `tg ontology check`, `tg trace rs-semantics --gaps`, `tg trace rs-conformance --gaps`; close every gap
 - [ ] 8.5 `CHANGELOG.md` entry: the signature, the export, the statement file, conformance counts, and the axiom audit output
+
+Progress note (1.1, 1.2, 2026-12-17): S6 confirmed the LF route (decisions#LLBC semantics as an
+environment-style LF signature), so the design stands. The constructor table was checked against
+Charon `a6031c2`. `Assert` and `Call` gained the fields `call`, `safety` and `on_unwind`, and the
+out-of-scope list now names the non-scalar casts, the assert kinds and the abort kinds left out.
+1.3 records decisions and amends two accepted sections: it waits for human review, as the task says.
