@@ -118,8 +118,9 @@ OpenSpec change `openspec/changes/archive/2026-12-17-m6b-conc-rg/`, Track A. Sta
 Unaided refutation of the two unsafe GC mutators, which M6 refutes only from given witnesses because its search is too slow to reach them.
 
 - cites:: [[decisions#Preemption-bounded interleaving search]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Interleaving search scoped to a measured speedup]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m6c-conc-search/`, Track A. Status: in progress (measured). Split from M6 on 2026-12-17 (human decision), its scenarios unchanged. The baseline (`bench/results/M6c.json`): from the known gcNoShade entry the search expands about one configuration per 1.4 s and does not reach the witness in 900 s; the strategy waits for the owner's decision on scope.
+OpenSpec change `openspec/changes/archive/2026-12-17-m6c-conc-search/`, Track A. Status: done, 2026-12-17 (tag `m6c`), scope amended by the owner's decision: the search is profiled, its visited key memoises `while tt` liveness (70 ms to 21 ms per configuration), and the GC mutants stay refuted from given witnesses (`bench/results/M6c.json`).
 
 ## R1 — LLBC semantics
 

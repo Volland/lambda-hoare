@@ -2,10 +2,12 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
-## M6c — Faster interleaving search (`m6c-conc-search`), in progress
+## M6c — Measured interleaving search (`m6c-conc-search`), 2026-12-17
 
 - **Baseline** (`bench/results/M6c.json`): along the gcNoShade witness, the liveness canonicalisation took 70 ms of the visited key's time per configuration. It now computes each `while tt` loop's live-in set once at setup, which brings it to 21 ms (`elpi/lh_conc_search.elpi`).
-- From the known entry state, the search still expands about one configuration per 1.4 s and does not reach the witness in 900 s. Both GC mutants stay refuted from given witnesses only.
+- From the known entry state, the search still expands about one configuration per 1.4 s and does not reach the witness in 900 s.
+- **Scope amended** (owner's decision): unaided discovery of the GC mutants is deferred. Both stay refuted from given witnesses, which the kernel checks like found ones.
+- **Tests**: `tests/ConcRefute.lean` gives the same results with the memo, and `bench/tests/test_m6c.py` checks the baseline.
 
 ## M6b — Rely-guarantee proofs (`m6b-conc-rg`), 2026-12-17
 

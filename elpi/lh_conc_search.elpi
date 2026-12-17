@@ -147,6 +147,7 @@ lh.conc.lv.cc _ _ L :- lh.conc.all.locals L.
 % The live-in set of a `while tt` loop does not depend on its live-out set, so it is computed once
 % per loop of the program, at setup, and looked up (lh.conc.lv.tt.c, lh.conc.lv.tt.cc) by every key.
 % Recomputing its fixpoint, nested loops included, took most of a key's time (m6c, task 1.1).
+/* @tg: implements:: [[openspec:lh-conc#Measured interleaving search]] */
 pred lh.conc.lv.tt.c i:lh.cmd, o:list string.
 pred lh.conc.lv.tt.cc i:lh.ccmd, o:list string.
 pred lh.conc.memo.cc i:lh.ccmd, i:list prop, o:list prop.

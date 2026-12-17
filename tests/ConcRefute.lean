@@ -31,6 +31,7 @@ def pqsOverlap : CProgram :=
       (CMD ("p" ::= CALL "partition" [0, G "n" - 1]) ;;; left ∥ CMD (CALL "quicksort" [0, G "n" - 1])) }
 
 -- @tg: verifies:: [[openspec:lh-conc#Concurrent refutation#Quicksort with overlapping ranges]]
+-- @tg: verifies:: [[openspec:lh-conc#Measured interleaving search#Memoised liveness keeps the search's results]]
 set_option maxHeartbeats 4000000 in
 /--
 info: lh_conc_refute: postcondition violated after 241 steps, preemption bound 0

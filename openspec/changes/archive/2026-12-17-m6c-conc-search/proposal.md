@@ -4,6 +4,8 @@
 
 **Track** A. **Milestone** M6c. **Depends on** `m6-concurrency` (`lh_conc_search.elpi`, `lh_conc_refute`, `lh_conc_refute from`).
 
+**Amended 2026-12-17 (owner's decision):** the measured search from the known entry state is three to four orders of magnitude short of the unaided scenarios. M6c records the measured speedup and the baseline, and unaided discovery of the GC mutants is deferred.
+
 ## What Changes
 
 - A faster or better-guided schedule search, for example a seeded, reproducible random-schedule phase before the exhaustive one, shortest-first fuel deepening, or a native ELPI engine once lean-elpi offers one.
@@ -13,7 +15,7 @@
 ## Capabilities
 
 ### Modified Capabilities
-- `lh-conc`: adds unaided refutation of the GC mutants.
+- `lh-conc`: adds the measured interleaving search.
 
 ## Decisions
 
@@ -23,4 +25,4 @@
 ## Impact
 
 - tg.md sections: [[changes#M6c — Faster interleaving search]].
-- Requirements added: [[openspec:lh-conc#Unaided refutation of the GC mutants]].
+- Requirements added: [[openspec:lh-conc#Measured interleaving search]].
