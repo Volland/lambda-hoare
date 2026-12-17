@@ -40,7 +40,15 @@ def main() -> int:
         code, out = run("check-rs-mirror.py", "--sig", str(sig))
         ok &= check(code == 1, "deleting exec_loop_continue fails the check")
         ok &= check("ERROR StatementKind::Continue" in out, "and names StatementKind::Continue as uncovered")
+    # @tg: verifies:: [[openspec:rs-semantics#Statement file#Statement file is small and self-contained]]
+    stmt = (ROOT / "rust" / "LambdaHoareRust" / "Statement.lean").read_text()
+    ok &= check(stmt.count("\n") <= 120, f"Statement.lean has {stmt.count(chr(10))} lines (at most 120)")
+    imports = re.findall(r"^import (\S+)", stmt, re.M)
+    ok &= check(imports == ["LambdaHoareRust.Llbc"], f"Statement.lean imports only LambdaHoareRust.Llbc ({imports})")
     if "--export" in sys.argv:
+        r = subprocess.run(["lake", "env", "lean", "LambdaHoareRust/Statement.lean"], cwd=ROOT / "rust",
+                           capture_output=True, text=True)
+        ok &= check(r.returncode == 0, "lake env lean rust/LambdaHoareRust/Statement.lean succeeds")
         # @tg: verifies:: [[openspec:rs-semantics#Exported Lean semantics#Committed export is up to date]]
         code, out = run("export-llbc.py", "--check")
         ok &= check(code == 0, "the committed export equals a fresh export")

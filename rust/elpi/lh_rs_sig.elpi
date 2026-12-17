@@ -1,6 +1,6 @@
 #lf
 % λHoare R1: the semantics of safe LLBC (Charon a6031c2) as an LF signature.
-% @tg: implements:: [[openspec:rs-semantics#LLBC LF signature]]
+/* @tg: implements:: [[openspec:rs-semantics#LLBC LF signature]] */
 %
 % TRUSTED. `lf_export llbc` turns this file into rust/LambdaHoareRust/Llbc.lean, the Track B
 % semantics of record; every change is reviewed (constraints#Rust semantics is the exported
@@ -277,6 +277,7 @@ sovf_sub_101 : sovf_sub k1 k0 k1 k0.
 
 % iadd Sg A B R — helper (BinOp::Add)
 iadd : sgn -> bits -> bits -> ares -> type.
+/* @tg: implements:: [[openspec:rs-semantics#Machine integers]] */
 % binop_add_unsigned, binop_add_unsigned_overflow — BinOp::Add (bodies/expressions.rs:137): the carry decides
 binop_add_unsigned : iadd sg_u A B (ar_ok R) <- addc k0 A B R k0.
 binop_add_unsigned_overflow : iadd sg_u A B (ar_ovf R) <- addc k0 A B R k1.
@@ -605,6 +606,7 @@ st_mk : frs -> num -> trace -> st.
 
 % Faults: panics, by kind (BuiltinAssertKind, bodies.rs:350, or explicit), and f_stuck
 % (decisions#Stuck states are faults).
+/* @tg: implements:: [[openspec:rs-semantics#Panics and stuck states are faults]] */
 faultKind : type.
 fk_bounds : faultKind.                          % BuiltinAssertKind::BoundsCheck (bodies.rs:351)
 fk_overflow : faultKind.                        % BuiltinAssertKind::Overflow (bodies.rs:352)
@@ -723,6 +725,7 @@ rel_sborrow : rel (v_sborrow L P) S S.
 eres : type.
 e_ok : st -> eres.
 e_flt : fault -> eres.
+/* @tg: implements:: [[openspec:rs-semantics#Loans and borrows]] */
 end_loan : num -> st -> eres -> type.
 end_loan_k : num -> st -> tout -> eres -> type.
 end_mloan_def : end_loan L S E <- ts (op_take L) S S1 O <- end_loan_k L S1 O E.
@@ -1515,6 +1518,7 @@ args2_one : args2 (v_cons A v_nil) a2_bad.
 args2_more : args2 (v_cons A (v_cons B (v_cons C D))) a2_bad.
 
 % bapp B Args S R: a builtin call — builtin_*
+/* @tg: implements:: [[openspec:rs-semantics#Structural core builtins]] */
 bapp : bi -> val -> st -> res -> type.
 bwrap : bi -> binop -> type.
 bwrap_add : bwrap bi_wadd (bo_add om_wrap).
@@ -1684,6 +1688,7 @@ retc_break : retc (o_break N S) (co_fault f_stuck).
 retc_continue : retc (o_continue N S) (co_fault f_stuck).
 retc_fault : retc (o_fault K) (co_fault K).
 retc_env : retc o_env co_env.
+/* @tg: implements:: [[openspec:rs-semantics#Opaque calls read a trace]] */
 % fcall_opaque — a call to a function without a body (decisions#Calls without a body read an external trace)
 fcall_opaque : fcall F G fd_opaque As S C <- opq G As S C.
 opq_head : opq G As (st_mk Fs N Tr) C <- thead Tr H <- evmatch G As H K <- opqk K As H (st_mk Fs N Tr) C.

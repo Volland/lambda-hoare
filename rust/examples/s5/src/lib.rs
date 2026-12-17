@@ -74,6 +74,35 @@ pub fn get(xs: &[u32], i: usize) -> u32 {
     xs[i]
 }
 
+/// A `while` loop over a slice, indexing with a bounds check.
+pub fn sum_slice(xs: &[u32]) -> u32 {
+    let mut s = 0;
+    let mut i = 0;
+    while i < xs.len() {
+        s += xs[i];
+        i += 1;
+    }
+    s
+}
+
+/// A `match` on an `Option`.
+#[allow(
+    clippy::manual_unwrap_or_default,
+    clippy::manual_unwrap_or,
+    reason = "the match on the discriminant is what R1's semantics tests"
+)]
+pub fn get_or_zero(o: Option<u32>) -> u32 {
+    match o {
+        Some(x) => x,
+        None => 0,
+    }
+}
+
+/// An update through `&mut`: panics at `u32::MAX`.
+pub fn incr(x: &mut u32) {
+    *x += 1;
+}
+
 /// An opaque `std` call (`Vec::push`), answered by the trace in R1's semantics.
 pub fn push2(v: &mut Vec<u32>) {
     v.push(2);
@@ -99,6 +128,12 @@ mod tests {
         assert_eq!(bump(), 3);
         assert_eq!(unbox(Box::new((3, 4))), 7);
         assert_eq!(get(&[1, 2], 1), 2);
+        assert_eq!(sum_slice(&[1, 2, 3]), 6);
+        assert_eq!(get_or_zero(Some(7)), 7);
+        assert_eq!(get_or_zero(None), 0);
+        let mut y = 4;
+        incr(&mut y);
+        assert_eq!(y, 5);
         let mut v = vec![1];
         push2(&mut v);
         assert_eq!(v, [1, 2]);
@@ -113,5 +148,7 @@ mod tests {
         assert!(catch_unwind(|| get(&[1, 2], std::hint::black_box(2))).is_err());
         assert!(catch_unwind(|| sum(&[u32::MAX, 1])).is_err());
         assert!(catch_unwind(|| unbox(Box::new((200, 100)))).is_err());
+        assert!(catch_unwind(|| sum_slice(&[u32::MAX, 1])).is_err());
+        assert!(catch_unwind(|| incr(&mut std::hint::black_box(u32::MAX))).is_err());
     }
 }

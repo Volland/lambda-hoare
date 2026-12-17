@@ -5,6 +5,7 @@ import LambdaHoareRust
 /-! Certified runs: `lf_certify` turns an ELPI run over `rust/elpi/lh_rs_sig.elpi` into a term of the
 exported `Llbc` inductive types, checked by Lean's kernel. -/
 
+-- @tg: implements:: [[openspec:rs-conformance#Certified runs]]
 lf_signature LambdaHoare.Rust.Llbc "../elpi/lh_rs_sig.elpi"
 
 namespace LambdaHoare.Rust

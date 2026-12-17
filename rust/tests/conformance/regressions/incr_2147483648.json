@@ -1,0 +1,6 @@
+{
+ "function": "incr",
+ "input": [2147483648],
+ "expected": "returned x=2147483649",
+ "why": "an unsigned add that overflows only past bit 31 of a u32: a clause comparing with 2^(W-1) instead of 2^W panics here while rustc returns (rs-conformance: Reference wins on a disagreement)"
+}

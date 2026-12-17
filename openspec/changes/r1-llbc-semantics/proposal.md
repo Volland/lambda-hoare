@@ -13,7 +13,7 @@ Track B, milestone **R1**. Depends on `m0-spikes` (S5 for the Charon constructor
 - Faults are outcomes: `f_panic` with Charon's `BuiltinAssertKind` (`Overflow`, `BoundsCheck`, `DivisionByZero`, `RemainderByZero`, `OverflowNeg`), explicit `Panic`, and `f_stuck` for any state outside the borrow protocol. A stuck image therefore cannot be proved safe.
 - Calls to functions with no body (`std`, opaque items) read the next event of an external trace held in the state. Assumed contracts constrain that trace in theorem statements (R4).
 - `lf_export` produces `LambdaHoare.Rust.Llbc` in `rust/LambdaHoareRust/Llbc.lean`. `rust/LambdaHoareRust/Statement.lean` defines `Safe`, `Contract` and `FnHolds` over it.
-- `#mode` on every judgment, and kernel-checked totality theorems for the expression families.
+- Determinism of `exec`, a fuel-indexed `exec?` and totality of the expression families moved to `r1b-llbc-metatheory` (owner, 2026-12-17).
 - `#lh_rs_run`: an ELPI interpreter over the same clauses, with fuel. `lf_certify` turns a concrete run into a kernel-checked `Exec` derivation.
 - Conformance: `rust/tests/conformance/` runs each example under `rustc` (debug profile), `cargo miri test` and `#lh_rs_run` on generated inputs, and compares the results.
 

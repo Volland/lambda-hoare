@@ -47,3 +47,15 @@ args = ["&[u32]", "usize"]
 name = "push2"
 args = ["&mut Vec<u32>"]
 consts = [2]
+
+[[function]]
+name = "sum_slice"
+args = ["&[u32]"]
+
+[[function]]
+name = "get_or_zero"
+args = ["Option<u32>"]
+
+[[function]]
+name = "incr"
+args = ["&mut u32"]

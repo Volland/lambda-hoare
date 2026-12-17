@@ -265,6 +265,7 @@ def certified_lean():
     out = [HEADER, "import LambdaHoareRust\n",
            "/-! Certified runs: `lf_certify` turns an ELPI run over `rust/elpi/lh_rs_sig.elpi` into a term of the\n"
            "exported `Llbc` inductive types, checked by Lean's kernel. -/\n",
+           "-- @tg: implements:: [[openspec:rs-conformance#Certified runs]]",
            'lf_signature LambdaHoare.Rust.Llbc "../elpi/lh_rs_sig.elpi"\n', "namespace LambdaHoare.Rust\n"]
     for thm, (nm, outcome) in CERTIFIED.items():
         im = IMAGES[nm]

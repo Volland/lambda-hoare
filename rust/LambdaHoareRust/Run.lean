@@ -29,8 +29,10 @@ def numLF : Nat → String
   | 0 => "z"
   | n + 1 => s!"(s {numLF n})"
 
-/-- The signature's source, from the `rust` package directory or the repository root. -/
+/-- The signature's source: the file `LH_RS_SIG` names (the conformance runner's mutation tests), or
+`rust/elpi/lh_rs_sig.elpi` from the `rust` package directory or the repository root. -/
 def sigSource : IO String := do
+  if let some p ← IO.getEnv "LH_RS_SIG" then return ← IO.FS.readFile p
   for p in ["elpi/lh_rs_sig.elpi", "rust/elpi/lh_rs_sig.elpi"] do
     if ← System.FilePath.pathExists p then return ← IO.FS.readFile p
   throw (IO.userError "rust/elpi/lh_rs_sig.elpi not found (run from the repository or rust/)")
@@ -120,6 +122,40 @@ def report (src : String) (r : LFResult) : String :=
   | some (.app "co_fault" #[.const "f_stuck"]) => s!"stuck ({where_})"
   | some (.const "co_env") => s!"environment did not answer ({where_})"
   | _ => "no result"
+
+/-- The innermost frame's locals of a state, readably. -/
+def frameOf : ResultTerm → String
+  | .app "st_mk" #[.app "fr_cons" #[fr, _], _, _] => showVal fr
+  | _ => "[]"
+
+/-- Run `fncall` goals (one per line of `rust/.lake/lh-batch.in`, as `TABLE\tG\tARGS\tENTRY`) with
+one load of the signature, and write one outcome per line to `rust/.lake/lh-batch.out`: the
+`#lh_rs_run` report, followed for a return by ` | caller <locals of the caller's frame>`.
+Used by the conformance runner (rust/tests/conformance/run.py). -/
+def batch (fuel : Nat := 1000000) : IO Unit := do
+  let src ← sigSource
+  let lp ← match lfLoad "llbc" src with
+    | .ok lp => pure lp
+    | .error e => throw (IO.userError s!"loading the signature: {e}")
+  let input ← IO.FS.readFile ".lake/lh-batch.in"
+  let h ← IO.FS.Handle.mk ".lake/lh-batch.out" .write
+  for ln in input.splitOn "\n" do
+    match ln.splitOn "\t" with
+    | [table, g, args, entry] =>
+      let goal := s!"fncall {table} {g} {args} {entry} C"
+      let line ← match ← lfSolveIO (fun _ _ => pure (.error "no host judgments")) lp goal fuel with
+        | .error (.engine .outOfFuel) => pure s!"out of fuel after {fuel} steps"
+        | .error e => pure s!"error {e}"
+        | .ok none => pure "no derivation"
+        | .ok (some r) =>
+          let rep := report src r
+          let c : Option ResultTerm := (r.bindings.find? (·.1 == "C")).map (·.2)
+          match c with
+          | some (.app "co_ret" #[st, _]) => pure s!"{rep} | caller {frameOf st}"
+          | _ => pure rep
+      h.putStrLn line
+      h.flush
+    | _ => pure ()
 
 end Run
 
