@@ -7,7 +7,7 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 - **Baseline** (`bench/results/M6c.json`): along the gcNoShade witness, the liveness canonicalisation took 70 ms of the visited key's time per configuration. It now computes each `while tt` loop's live-in set once at setup, which brings it to 21 ms (`elpi/lh_conc_search.elpi`).
 - From the known entry state, the search still expands about one configuration per 1.4 s and does not reach the witness in 900 s. Both GC mutants stay refuted from given witnesses only.
 
-## M6b — Rely-guarantee proofs (`m6b-conc-rg`), in progress
+## M6b — Rely-guarantee proofs (`m6b-conc-rg`), 2026-12-17
 
 - **Certificates** (`LambdaHoare/Conc/Cert.lean`): `RGCert` holds the ghost type, table, rely, guarantee, precondition and entry ghost, then per-node annotations in pre-order:
   - thread specs per `par`, loop invariants, branch preconditions, `seq` cuts, ghost moves;
@@ -25,7 +25,7 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
   | gcCoarse | 2057 | 2043 | 35 |
 
   The certificates take their lemma libraries from Meta's reference proofs, and `lh_rg` writes only the top of each proof.
-- **Open**: the scenario *Lock with a ghost* expects `Locked` without cuts. The inferred assertions are not stable there, and the owner's decision is pending.
+- **Amended scenario**: *Lock with a ghost* now allows the two lock-holding cuts per thread that LHL's `thread_rg` writes, by the owner's decision. Without them, the inferred assertions are not stable.
 
 A proof is a theorem about the program under LHL's semantics, not about any compiled code.
 

@@ -35,7 +35,7 @@ comparator).
 
 ## 4. Tests
 
-- [ ] 4.1 `tests/ConcRG.lean`: `#Certificate for parallelQuickSort`, `#Wrong number of thread specs` of [[openspec:lh-conc#Rely-guarantee certificate]]; `#Disjoint footprints`, `#Lock with a ghost`, `#Unstable intermediate assertion` of [[openspec:lh-conc#Rely-guarantee proof terms]]; `-- @tg: verifies::` above each
+- [x] 4.1 `tests/ConcRG.lean`: `#Certificate for parallelQuickSort`, `#Wrong number of thread specs` of [[openspec:lh-conc#Rely-guarantee certificate]]; `#Disjoint footprints`, `#Lock with a ghost`, `#Unstable intermediate assertion` of [[openspec:lh-conc#Rely-guarantee proof terms]]; `-- @tg: verifies::` above each
 - [x] 4.2 `bench/tests/test_conc_grade.py`: `#parallelQuickSort graded in conc-rg`, `#gcCoarse graded in conc-rg`, `#Checker wins over λHoare` of [[openspec:lh-conc#Concurrent benchmark proofs]], with `# @tg: verifies::` above each
 - [x] 4.3 Add `parallelQuickSort_rg`, `gcCoarse_rg` and the re-elaborated exported `parallelQuickSort_ok`, `gcCoarse_ok` to `tests/Axioms.lean` under `#guard_msgs`, annotated with `-- @tg: verifies::` for `#RG proofs are axiom-clean` and `#Exported conc-rg regions are axiom-clean`
 
@@ -69,3 +69,7 @@ Progress note (1.1, 2.3, 5.x): D-M6-3 is accepted as written. D-M6-4 is accepted
 derivation built by the region tactic `lh_rg_wpd` (loop-free bodies; `tests/ConcRG.lean`
 `atomic_body`). 4.1 stays open for *Lock with a ghost* only.
 6.3: `tg trace lh-conc --gaps` leaves one gap, *Lock with a ghost*, pending the owner's decision.
+
+4.1 (2026-12-17): the scenario *Lock with a ghost* was amended by the owner's decision. It now
+allows the two lock-holding cuts per thread that LHL's `thread_rg` writes, since without them the
+inferred weakest precondition is not stable. `locked_ok` verifies it.

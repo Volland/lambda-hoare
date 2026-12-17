@@ -109,8 +109,9 @@ Rely-guarantee proof terms for parallel quicksort and the coarse GC from certifi
 - cites:: [[decisions#Certificates are LHL Annots in Lean files]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#RG certificates as a λHoare Lean structure]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Atomic bodies proved by WP derivations]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Locked proved with lock-holding cuts]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m6b-conc-rg/`, Track A. Status: in progress. `parallelQuickSort` and `gcCoarse` are proved by `lh_rg` and pass LHL's grader in conc-rg (`bench/results/M6b.json`). The scenario *Lock with a ghost* (no `seq` cut for `Locked`) is open: the inferred assertions are not stable, and the human's decision is pending.
+OpenSpec change `openspec/changes/archive/2026-12-17-m6b-conc-rg/`, Track A. Status: done, 2026-12-17 (tag `m6b`). `parallelQuickSort` and `gcCoarse` are proved by `lh_rg` and pass LHL's grader in conc-rg (`bench/results/M6b.json`). The scenario *Lock with a ghost* was amended to allow lock-holding cuts, by the owner's decision.
 
 ## M6c — Faster interleaving search
 

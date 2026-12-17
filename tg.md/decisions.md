@@ -1086,7 +1086,7 @@ M6's rely-guarantee half moved unchanged to `m6b-conc-rg`, a quicksort mutant th
 
 - motivated_by:: [[decisions#Preemption-bounded interleaving search]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn (the split is the owner's decision). M6 (`openspec/changes/archive/2026-12-17-m6-concurrency/`, `openspec/changes/m6b-conc-rg/`, `openspec/changes/m6c-conc-search/`).
+Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn (the split is the owner's decision). M6 (`openspec/changes/archive/2026-12-17-m6-concurrency/`, `openspec/changes/archive/2026-12-17-m6b-conc-rg/`, `openspec/changes/m6c-conc-search/`).
 
 The split moved RGCert, `lh_rg`, the `conc-rg` targets, D-M6-3, D-M6-4 and the requirements *Rely-guarantee certificate*, *Rely-guarantee proof terms* and *Concurrent benchmark proofs*. Meta's reference RG proofs are 1,118 lines (`parallelQuickSort`) and 2,727 (`gcCoarse`) over about 5,600 lines of lemmas, far more than the refutation half.
 
@@ -1128,6 +1128,22 @@ Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. M6b (`LambdaHoare/Regio
 <option id="unfold-safe" outcome="rejected">
 
 Unfolding `AtomicPost` to `LHL.Safe` and reasoning on `BigStep`: both are forbidden in `arms/conc-rg.json`.
+
+</option>
+
+## Locked proved with lock-holding cuts
+
+The M6b scenario *Lock with a ghost* allows the two lock-holding cuts per thread that LHL's own `thread_rg` writes, instead of a certificate with no `seq` assertion.
+
+- motivated_by:: [[decisions#RG certificates as a λHoare Lean structure]]
+
+Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn (the amendment is the owner's decision). M6b (`tests/ConcRG.lean` `locked_ok`).
+
+Without cuts, the middle assertion `lh_rg` infers before `UNLOCK m` is the weakest precondition of the release. It allows `holder = none`, and the other thread's `LOCK` can then take the lock, so the assertion is not stable under the thread's rely. The cuts state that the thread holds the lock, which is stable.
+
+<option id="ghost-stabilise" outcome="rejected">
+
+Strengthening each inferred assertion with the ghost facts the rely preserves: an open-ended inference that LHL's own proof does not need.
 
 </option>
 

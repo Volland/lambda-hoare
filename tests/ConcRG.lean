@@ -48,6 +48,7 @@ def lockedCert : RGCert where
 
 -- Lock with a ghost, with the two lock-holding cuts per thread that LHL's `thread_rg` also
 -- writes: a cut-free certificate fails, as the inferred weakest precondition is not stable.
+-- @tg: verifies:: [[openspec:lh-conc#Rely-guarantee proof terms#Lock with a ghost]]
 theorem locked_ok : RG.ProgramProvable Locked.spec Locked.prog := by
   lh_rg (cert := lockedCert)
 
