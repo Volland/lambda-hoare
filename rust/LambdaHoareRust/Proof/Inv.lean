@@ -14,7 +14,7 @@ open LambdaHoare.Rust.Llbc
 /-- The bit-arithmetic judgments `rs_inv` and the splits of `lh_rs_wp` never invert: on symbolic
 arguments their inversion unfolds bit by bit; their facts come from `Proof/Arith.lean`. -/
 def keptJudgments : List Lean.Name :=
-  [``Iadd, ``Isub, ``Imul, ``Idiv, ``Addc, ``Fa, ``Udiv, ``Cmpu, ``Cmpi, ``N2b, ``Zeros, ``Zlike]
+  [``Iadd, ``Isub, ``Imul, ``Idiv, ``Addc, ``Fa, ``Udiv, ``Cmpu, ``Cmpi, ``N2b, ``Zeros, ``Zlike, ``Vatb, ``Iszero, ``Nonzero, ``Bdec, ``Vlen]
 
 /-- `inv_tac` with the default forward lemmas, and any given ones. -/
 syntax (name := rsInv) "rs_inv" (" [" ident,* "]")? : tactic

@@ -148,6 +148,31 @@ theorem W128.spec {w : Num} (h : W128 w) : w.toNat = 128 := by
 theorem Ity_w.spec {t : Ity} {w : Num} (h : Ity_w t w) : w.toNat = t.width := by
   cases h <;> rename_i hw <;> simp only [hw.spec, Ity.width]
 
+/-- `Strip` only removes shared loans, and an integer, or a list of integers, has none. -/
+theorem Strip.plain {v w : Val} {t : Ity} (hty : v.AllTy (.int t) ∨ v.HasTy (.int t))
+    (h : Strip v w) : w = v := by
+  induction h with
+  | strip_cons _ _ iht ihh =>
+    rcases hty with hty | hty
+    · simp only [Val.AllTy] at hty
+      rw [iht (Or.inl hty.2), ihh (Or.inr hty.1)]
+    · simp [Val.HasTy] at hty
+  | strip_sloan => rcases hty with hty | hty <;> simp [Val.AllTy, Val.HasTy] at hty
+  | strip_adt => rcases hty with hty | hty <;> simp [Val.AllTy, Val.HasTy] at hty
+  | strip_array => rcases hty with hty | hty <;> simp [Val.AllTy, Val.HasTy] at hty
+  | strip_box => rcases hty with hty | hty <;> simp [Val.AllTy, Val.HasTy] at hty
+  | strip_mborrow => rcases hty with hty | hty <;> simp [Val.AllTy, Val.HasTy] at hty
+  | _ => rfl
+
+/-- The length judgment: `Val.len`. -/
+theorem Vlen.spec {v : Val} {n : Num} (h : Vlen v n) : n.toNat = v.len := by
+  induction h with
+  | vlen_nil => rfl
+  | vlen_cons _ ih => simp [Num.toNat, Val.len, ih]
+
+theorem Cmpi.u {a b : Bits} {o : Cmp3} (h : Cmpi .sg_u a b o) : Cmpu a b o := by
+  cases h; assumption
+
 /-- `Cmpu.spec` for a known outcome: the fact `omega` uses. -/
 theorem Cmpu.lt {a b : Bits} (h : Cmpu a b .c3_lt) : a.toNat < b.toNat := h.spec.2.1 rfl
 theorem Cmpu.eq' {a b : Bits} (h : Cmpu a b .c3_eq) : a.toNat = b.toNat := h.spec.2.2.1 rfl
@@ -165,7 +190,7 @@ def arithFacts (g : MVarId) : MetaM MVarId := g.withContext do
   for h in (← getLCtx) do
     if h.isImplementationDetail then continue
     let ty ← instantiateMVars h.type
-    for (c, ar, lem) in [(``Ity_w, 2, ``Ity_w.spec), (``Nplus, 3, ``Nplus.spec), (``W8, 1, ``W8.spec),
+    for (c, ar, lem) in [(``Vlen, 2, ``Vlen.spec), (``Ity_w, 2, ``Ity_w.spec), (``Nplus, 3, ``Nplus.spec), (``W8, 1, ``W8.spec),
         (``W16, 1, ``W16.spec), (``W32, 1, ``W32.spec), (``W64, 1, ``W64.spec),
         (``W128, 1, ``W128.spec)] do
       if ty.isAppOfArity c ar then
@@ -174,13 +199,17 @@ def arithFacts (g : MVarId) : MetaM MVarId := g.withContext do
     if ty.isAppOfArity ``N2b 3 then
       let (_, g') ← g.note `harith (← mkAppM ``N2b.spec #[h.toExpr])
       g := g'
+    let (ty, hx) ← if ty.isAppOfArity ``Cmpi 4 && (ty.getArg! 0).isConstOf ``Sgn.sg_u then
+        pure (mkApp3 (mkConst ``Cmpu) (ty.getArg! 1) (ty.getArg! 2) (ty.getArg! 3),
+          ← mkAppM ``Cmpi.u #[h.toExpr])
+      else pure (ty, h.toExpr)
     if ty.isAppOfArity ``Cmpu 3 then
       let o := ty.getArg! 2
       let lem := if o.isConstOf ``Cmp3.c3_lt then ``Cmpu.lt
         else if o.isConstOf ``Cmp3.c3_eq then ``Cmpu.eq'
         else if o.isConstOf ``Cmp3.c3_gt then ``Cmpu.gt else Name.anonymous
       unless lem.isAnonymous do
-        let (_, g') ← g.note `harith (← mkAppM lem #[h.toExpr])
+        let (_, g') ← g.note `harith (← mkAppM lem #[hx])
         g := g'
     if ty.isAppOfArity ``Iadd 4 && (ty.getArg! 0).isConstOf ``Sgn.sg_u then
       let a := ty.getArg! 3

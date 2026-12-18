@@ -1,6 +1,7 @@
 import LambdaHoareRust.Proof.WpSound
 import LambdaHoareRust.Proof.Inv
 import LambdaHoareRust.Proof.Arith
+import LambdaHoareRust.Proof.Index
 
 /-!
 The Lean half of `lh_rs_wp`: it runs a proof plan, one `Wp` rule per statement as ELPI's
@@ -59,39 +60,6 @@ def tryArith : TacticM Bool := do
       IO.eprintln s!"arith failed: {(← e.toMessageData.toString).take 600}"
     saved.restore; return false
 
-/-- Symbolic inversion of the main goal's hypotheses (`rs_inv`), then: a goal arithmetic refutes
-is closed; otherwise a judgment with several live cases is split and each case treated the same
-way, at most `depth` times. Returns the goals left. -/
-partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
-  try evalTactic (← `(tactic| rs_inv)) catch _ => pure ()
-  let gs ← getGoals
-  let mut out := []
-  for g in gs do
-    setGoals [g]
-    if ← tryArith then
-      if (← IO.getEnv "LH_RS_TRACE").isSome then IO.eprintln "arith closed"
-      continue
-    if depth = 0 then out := out ++ [g]; continue
-    let hyps := (← g.getDecl).lctx.decls.toArray.filterMap id |>.filter (!·.isImplementationDetail)
-    let mut split := false
-    for h in hyps.reverse do
-      unless ← g.withContext (splittable h.type) do continue
-      let saved ← saveState
-      try
-        let subs ← g.cases h.fvarId
-        if subs.size < 2 then saved.restore; continue
-        if (← IO.getEnv "LH_RS_TRACE").isSome then
-          IO.eprintln s!"split d{depth} {(← instantiateMVars h.type).getAppFn.constName!} -> {subs.size}"
-        split := true
-        for sg in subs do
-          setGoals [sg.mvarId]
-          out := out ++ (← rsSplit (depth - 1))
-        break
-      catch _ => saved.restore
-    unless split do out := out ++ [g]
-  setGoals out
-  return out
-
 /-- The typing definitions a precondition unfolds to. -/
 def tyConsts : List Name :=
   [``ArgsTy, ``Val.HasTy, ``Val.AllTy, ``Val.VariantTy, ``Val.FieldsTy]
@@ -142,6 +110,153 @@ partial def rsTypes (fuel : Nat := 8) : TacticM Unit := do
         out := out ++ (← getGoals)
       | _, _ => out := out ++ [g']
   setGoals out
+
+/-- `Vatb es B [] w st` (element `B` of a list) with `es.AllTy (.int t)`: split on whether `B` is
+in bounds (`Vatb.typed`); in bounds the read succeeds with `es.nth B.toNat = some w` and `w` an
+integer of type `t`, out of bounds it is stuck. The bit-level walk is never unrolled. -/
+def indexTyped (g : MVarId) : MetaM (List MVarId) := g.withContext do
+  for d in (← getLCtx) do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    unless ty.isAppOfArity ``Vatb 5 && (ty.getArg! 2).isConstOf ``Rpath.rp_nil do continue
+    let es := ty.getArg! 0
+    let B := ty.getArg! 1
+    for e in (← getLCtx) do
+      let et ← instantiateMVars e.type
+      unless et.isAppOfArity ``Val.AllTy 2 && et.getArg! 0 == es do continue
+      let tt ← whnfR (et.getArg! 1)
+      unless tt.isAppOfArity ``Ty.int 1 do continue
+      let spec ← mkAppM ``Vatb.typed #[e.toExpr, d.toExpr]
+      let g ← g.clear d.fvarId
+      let (sf, g) ← g.note `hidx spec
+      -- split on `B.toNat < es.len`
+      let bn ← mkAppM ``Bits.toNat #[B]
+      let el ← mkAppM ``Val.len #[es]
+      let em ← mkAppM ``Nat.lt_or_ge #[bn, el]
+      let (ef, g) ← g.note `hbnd em
+      let subs ← g.cases ef
+      let mut out := []
+      for (sg, inb) in subs.toList.zip [true, false] do
+        let g := sg.mvarId
+        let some hb := sg.fields[0]? | out := out ++ [g]; continue
+        let g ← g.withContext do
+          let sfE := (sg.subst.get sf)
+          let part ← mkAppM (if inb then ``And.left else ``And.right) #[sfE]
+          let res := mkApp part hb
+          let (r, g) ← g.note `hidx (← instantiateMVars res)
+          if inb then
+            let gs ← g.casesAnd
+            pure gs
+          else
+            let _ := r
+            pure g
+        -- substitute the read state
+        let g ← g.withContext do
+          let mut g := g
+          for h in (← getLCtx) do
+            let hty ← instantiateMVars h.type
+            if let some (_, l, r) := hty.eq? then
+              if l.isFVar && (r.isConstOf ``Vst.vs_ok || r.isConstOf ``Vst.vs_stuck) then
+                try g ← (← substCore g h.fvarId (symm := false) (tryToSkip := true)).2 |> pure
+                catch _ => pure ()
+          return g
+        -- the element's type
+        let g ← g.withContext do
+          let mut g := g
+          for h in (← getLCtx) do
+            let hty ← instantiateMVars h.type
+            if let some (_, l, _) := hty.eq? then
+              if l.isAppOfArity ``Val.nth 2 then
+                let pf ← mkAppM ``Val.AllTy.nth #[e.toExpr, h.toExpr]
+                let (_, g') ← g.note `hety pf
+                g := g'
+          return g
+        out := out ++ [g]
+      return out
+  return [g]
+
+/-- `Strip v w` with `v` typed as an integer or a list of integers: `w` is `v` (`Strip.plain`).
+Replaces the hypothesis by the substitution, so the symbolic list is never case-split. -/
+def stripTyped (g : MVarId) : MetaM MVarId := g.withContext do
+  let mut g := g
+  for d in (← getLCtx) do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    unless ty.isAppOfArity ``Strip 2 do continue
+    let v := ty.getArg! 0
+    let w := ty.getArg! 1
+    unless w.isFVar do continue
+    let mut proof? : Option Expr := none
+    for e in (← getLCtx) do
+      let et ← instantiateMVars e.type
+      if (et.isAppOfArity ``Val.AllTy 2 || et.isAppOfArity ``Val.HasTy 2) && et.getArg! 0 == v then
+        let t ← whnfR (et.getArg! 1)
+        unless t.isAppOfArity ``Ty.int 1 do continue
+        let allT ← mkAppM ``Val.AllTy #[v, t]
+        let hasT ← mkAppM ``Val.HasTy #[v, t]
+        let side ← if et.isAppOfArity ``Val.AllTy 2 then mkAppOptM ``Or.inl #[allT, hasT, e.toExpr]
+          else mkAppOptM ``Or.inr #[allT, hasT, e.toExpr]
+        proof? := some (← mkAppM ``Strip.plain #[side, d.toExpr])
+        break
+    let some pf := proof? | continue
+    let (eq, g') ← g.note `hstrip pf
+    let g' ← try g'.clear d.fvarId catch _ => pure g'
+    g := g'
+    try g ← (← substCore g eq (symm := false) (tryToSkip := true)).2 |> pure
+    catch _ => pure ()
+  return g
+
+/-- Symbolic inversion of the main goal's hypotheses (`rs_inv`), then: a goal arithmetic refutes
+is closed; otherwise a judgment with several live cases is split and each case treated the same
+way, at most `depth` times. Returns the goals left. -/
+partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
+  try evalTactic (← `(tactic| rs_inv)) catch _ => pure ()
+  let gs ← getGoals
+  let mut out := []
+  let mut gs2 := []
+  for g in gs do
+    let ig ← try indexTyped g catch _ => pure [g]
+    if ig == [g] then gs2 := gs2 ++ [g]; continue
+    for g' in ig do
+      setGoals [g']
+      try rsTypes catch _ => pure ()
+      gs2 := gs2 ++ (← getGoals)
+  let gs := gs2
+  for g in gs do
+    let g ← try stripTyped g catch _ => pure g
+    setGoals [g]
+    if ← tryArith then
+      if (← IO.getEnv "LH_RS_TRACE").isSome then IO.eprintln "arith closed"
+      continue
+    if depth = 0 then out := out ++ [g]; continue
+    let hyps := (← g.getDecl).lctx.decls.toArray.filterMap id |>.filter (!·.isImplementationDetail)
+    let mut split := false
+    for h in hyps.reverse do
+      unless ← g.withContext (splittable h.type) do continue
+      let saved ← saveState
+      try
+        let subs ← g.cases h.fvarId
+        if subs.size < 2 then saved.restore; continue
+        if (← IO.getEnv "LH_RS_TRACE").isSome then
+          IO.eprintln s!"split d{depth} {(← instantiateMVars h.type).getAppFn.constName!} -> {subs.size}"
+          if depth == splitDepth then
+            g.withContext do
+              IO.eprintln s!"   on {(← ppExpr (← instantiateMVars h.type)).pretty.take 200}"
+              for d in (← getLCtx) do
+                let ty ← instantiateMVars d.type
+                if ty.getAppFn.constName?.any (fun n => n.toString.endsWith "Ty" || n.toString.endsWith "Vatb" || n.toString.endsWith "Strip" || n.toString.endsWith "Vlen") then
+                  IO.eprintln s!"   ty {(← ppExpr ty).pretty.take 200}"
+              if (← IO.getEnv "LH_RS_STOP").isSome then throwError "stop"
+        split := true
+        for sg in subs do
+          setGoals [sg.mvarId]
+          out := out ++ (← rsSplit (depth - 1))
+        break
+      catch _ => saved.restore
+    unless split do out := out ++ [g]
+  setGoals out
+  return out
+
 
 /-- Apply leaf rule `r` to the main goal and close its premises symbolically. -/
 def runLeaf (r : String) : TacticM (List MVarId) := do
