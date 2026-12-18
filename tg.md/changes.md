@@ -136,7 +136,7 @@ The safe-Rust semantics as an LF signature on Charon's LLBC, exported to Lean as
 - cites:: [[decisions#LF premises are written in search order]] {intent: usesConclusionsFrom}
 - cites:: [[constraints#Conformance runs with overflow checks]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/r1-llbc-semantics/`, Track B. Status: applied, 2026-12-17; awaiting the owner's review of the trusted files before archive. Determinism, `exec?` and totality moved to R1b by the owner's decision. See [[rust-semantics]].
+OpenSpec change `openspec/changes/archive/2026-12-18-r1-llbc-semantics/`, Track B. Status: done, 2026-12-18 (tag `r1`). The owner reviewed and approved the trusted base. Conformance on seed 0 agrees on 856 of 856 inputs with rustc and Miri, which is not a proof of adequacy. Determinism, `exec?` and totality moved to R1b by the owner's decision. See [[rust-semantics]].
 
 ## R1b — LLBC metatheory
 

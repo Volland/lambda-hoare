@@ -1,0 +1,27 @@
+{
+ "seed": 0,
+ "miri": "nightly-2026-11-25",
+ "functions": {
+  "sum_slice": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": []
+  },
+  "get_or_zero": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": []
+  },
+  "incr": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": []
+  },
+  "div": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": []
+  }
+ },
+ "note": "agreement on these inputs is not a proof of adequacy"
+}

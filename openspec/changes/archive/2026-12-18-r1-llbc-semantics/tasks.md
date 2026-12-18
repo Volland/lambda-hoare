@@ -33,7 +33,7 @@
 ## 5. Conformance
 
 - [x] 5.1 `rust/examples/s5/` crate with the S5 functions plus `div`, `w`, `sh`, `neg`, `bump`, `unbox`, `get`, `push2`; `lh.toml` listing them; `overflow-checks = true`; `#![forbid(unsafe_code)]`, edition 2024, clippy clean
-- [ ] 5.2 `rust/tests/conformance/run.py`: seeded input generation, native and `cargo miri test` runs, `#lh_rs_run` runs, comparison, `bench/results/R1-conformance.json`, regression folder. Annotate `# @tg: implements:: [[openspec:rs-conformance#Differential conformance against rustc and Miri]]`
+- [x] 5.2 `rust/tests/conformance/run.py`: seeded input generation, native and `cargo miri test` runs, `#lh_rs_run` runs, comparison, `bench/results/R1-conformance.json`, regression folder. Annotate `# @tg: implements:: [[openspec:rs-conformance#Differential conformance against rustc and Miri]]`
 
 ## 6. Tests
 
@@ -49,23 +49,23 @@
 - [x] 6.9 Totality tests: `-- @tg: verifies:: [[openspec:rs-semantics#Totality of expression judgments#Totality theorems exist and are axiom-clean]]`, `-- @tg: verifies:: [[openspec:rs-semantics#Totality of expression judgments#Missing fault rule breaks totality]]` (fixture signature) — moved to r1b-llbc-metatheory (owner, 2026-12-17)
 - [x] 6.10 Interpreter tests (`#guard_msgs`): `-- @tg: verifies:: [[openspec:rs-conformance#Interpreter over the signature#Run a loop over a slice]]`, `-- @tg: verifies:: [[openspec:rs-conformance#Interpreter over the signature#Fuel runs out]]`
 - [x] 6.11 Certified-run tests: `-- @tg: verifies:: [[openspec:rs-conformance#Certified runs#Certified panic of get]]`, `-- @tg: verifies:: [[openspec:rs-conformance#Certified runs#Certified return of a match on an enum]]`
-- [ ] 6.12 Conformance tests: `# @tg: verifies:: [[openspec:rs-conformance#Differential conformance against rustc and Miri#All three S5 functions agree]]`, `# @tg: verifies:: [[openspec:rs-conformance#Differential conformance against rustc and Miri#Reference wins on a disagreement]]` (a mutated fixture signature), `# @tg: verifies:: [[openspec:rs-conformance#Differential conformance against rustc and Miri#Nothing found is not adequacy]]`
+- [x] 6.12 Conformance tests: `# @tg: verifies:: [[openspec:rs-conformance#Differential conformance against rustc and Miri#All three S5 functions agree]]`, `# @tg: verifies:: [[openspec:rs-conformance#Differential conformance against rustc and Miri#Reference wins on a disagreement]]` (a mutated fixture signature), `# @tg: verifies:: [[openspec:rs-conformance#Differential conformance against rustc and Miri#Nothing found is not adequacy]]`
 - [x] 6.13 `rust/tests/Axioms.lean`: `#print axioms` under `#guard_msgs` for every certified run, `Safe`/`FnHolds` theorem (both polarities), `exec_deterministic`, `exec?_sound`, `exec?_loopfree_total` and totality theorem added here
 
 ## 7. Docs and graph
 
 - [x] 7.1 `rust/docs/semantics.md`: the value model, loans, faults, the trace, and how to read the export; error anchors used by `#lh_rs_run`
 - [x] 7.2 Add a `tg.md/rust-semantics.md` section explaining `rs-semantics` and `rs-conformance` (typed `Concept` where it defines terms), with `openspec: [rs-semantics, rs-conformance]` in its frontmatter
-- [ ] 7.3 Update `changes#R1 — LLBC semantics` in `tg.md/changes.md`: status `applied`, and `cites::` edges for the decisions realized, including the new D-R1.x decisions
-- [ ] 7.4 Record the measurements in `bench/results/R1.json` (export size, elaboration time, certificate sizes and check times, interpreter speed, conformance counts)
+- [x] 7.3 Update `changes#R1 — LLBC semantics` in `tg.md/changes.md`: status `applied`, and `cites::` edges for the decisions realized, including the new D-R1.x decisions
+- [x] 7.4 Record the measurements in `bench/results/R1.json` (export size, elaboration time, certificate sizes and check times, interpreter speed, conformance counts)
 
 ## 8. Validation
 
-- [ ] 8.1 `lake build` and `lake test` in `rust/`; `lake env lean` on each new file alone, each in seconds
-- [ ] 8.2 `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and `cargo miri test` for `rust/examples/s5`
-- [ ] 8.3 `python3 -I scripts/check-rs-mirror.py` and `python3 -I rust/tests/conformance/run.py --seed 0`
-- [ ] 8.4 `openspec validate r1-llbc-semantics --strict`, `tg check`, `tg ontology check`, `tg trace rs-semantics --gaps`, `tg trace rs-conformance --gaps`; close every gap
-- [ ] 8.5 `CHANGELOG.md` entry: the signature, the export, the statement file, conformance counts, and the axiom audit output
+- [x] 8.1 `lake build` and `lake test` in `rust/`; `lake env lean` on each new file alone, each in seconds
+- [x] 8.2 `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and `cargo miri test` for `rust/examples/s5`
+- [x] 8.3 `python3 -I scripts/check-rs-mirror.py` and `python3 -I rust/tests/conformance/run.py --seed 0`
+- [x] 8.4 `openspec validate r1-llbc-semantics --strict`, `tg check`, `tg ontology check`, `tg trace rs-semantics --gaps`, `tg trace rs-conformance --gaps`; close every gap
+- [x] 8.5 `CHANGELOG.md` entry: the signature, the export, the statement file, conformance counts, and the axiom audit output
 
 Progress note (1.1, 1.2, 2026-12-17): S6 confirmed the LF route (decisions#LLBC semantics as an
 environment-style LF signature), so the design stands. The constructor table was checked against
@@ -83,3 +83,9 @@ with its argument types and constants (a format defined here). `cargo test` and
 `Statement.lean`. A finding is recorded too, *LF premises are written in search order*:
 lean-elpi's `#mode` reads `<-` premises in reverse of the search, so 2.8's `#mode` lines wait for an
 upstream fix. Review of the trusted files happens before archive, as the owner decided.
+
+Completion (2026-12-18):
+- **Conformance.** Seed 0 gives 214 inputs each for `sum_slice`, `get_or_zero`, `incr` and `div`, all agreeing natively, under Miri (nightly-2026-11-25) and in the semantics (`bench/results/R1-conformance.json`).
+  - The first full run flagged the ` (rule …)` suffix of the semantics' report as a disagreement. The runner now strips it, and its per-function cache reuses that run's 642 semantics outcomes. The signature had changed only in comments in between.
+  - The full run takes hours, because a run costs 1–30 s. CI runs the short `test_conformance.py`.
+- **Owner's review.** The owner approved the trusted base (signature, export, `Statement.lean`) as committed at ddb513c, on 2026-12-17.

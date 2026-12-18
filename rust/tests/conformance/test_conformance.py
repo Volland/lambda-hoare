@@ -50,7 +50,7 @@ def main() -> int:
     if "--full" in sys.argv:
         # @tg: verifies:: [[openspec:rs-conformance#Differential conformance against rustc and Miri#All three S5 functions agree]]
         rep = json.loads((ROOT / "bench" / "results" / "R1-conformance.json").read_text())
-        ok &= check(rep["seed"] == 0 and rep["miri"], "the recorded run used seed 0 and Miri")
+        ok &= check(rep["seed"] == 0 and bool(rep["miri"]), "the recorded run used seed 0 and Miri")
         for fn in ("sum_slice", "get_or_zero", "incr"):
             f = rep["functions"][fn]
             ok &= check(f["inputs"] >= 200 and f["agreed"] == f["inputs"],

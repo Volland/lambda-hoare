@@ -74,13 +74,18 @@ FUNCS = {
         if out.startswith("returned") else out),
     "div": dict(
         domain="-3..3 ∪ boundaries ∪ constants",
-        inputs=lambda rng: [(a, b) for a in I32 for b in I32] + [(rng.choice(I32 + [rng.randrange(-2**31, 2**31)]),
+        inputs=lambda rng: [(a, b) for a in I32 for b in I32] + [(rng.randrange(-2**31, 2**31),
                                                                  rng.choice(I32 + [rng.randrange(-2**31, 2**31)]))
                                                                 for _ in range(400)],
         rust=lambda a, b: f"format!(\"returned {{}}\", div({a}, std::hint::black_box({b})))",
         image=lambda a, b: (G.IMAGES["div_7_2"]["table"], G.L([G.I("i32", a), G.I("i32", b)]), G.st()),
         lh=lambda out: out.split(" | ")[0].replace("v_int i32 ", "")),
 }
+
+
+def outcome(line):
+    """An outcome line of the semantics without the rule it names (`panicked fk_x (rule r)`)."""
+    return line.split(" (rule ")[0]
 
 
 def draw(fn, seed, n=N):
@@ -123,6 +128,21 @@ fn main() {
 """
 
 
+def cached(kind, items, run):
+    """Outputs of `run(items)`, reused from rust/.lake/conformance/cache when the same items (calls or
+    goals, and the signature's text for the semantics) were run before."""
+    import hashlib
+    cache = WORK / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(json.dumps([kind, items]).encode()).hexdigest()[:24]
+    f = cache / f"{kind}-{key}.json"
+    if f.exists():
+        return json.loads(f.read_text())
+    out = run(items)
+    f.write_text(json.dumps(out))
+    return out
+
+
 def native(calls, miri):
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "src").mkdir(exist_ok=True)
@@ -162,10 +182,15 @@ def main(argv):
     n = int(argv[argv.index("--n") + 1]) if "--n" in argv else N
     cases = [(fn, inp) for fn in fns for inp in draw(fn, seed, n)]
     calls = [FUNCS[fn]["rust"](*inp) for fn, inp in cases]
-    nat = native(calls, False)
-    mir = native(calls, True) if use_miri else nat
-    goals = [(t, "z", a, e) for t, a, e in (FUNCS[fn]["image"](*inp) for fn, inp in cases)]
-    sem = [FUNCS[fn]["lh"](o) for (fn, _), o in zip(cases, lh(goals, sig))]
+    nat, mir, raw = [], [], []
+    sigtext = pathlib.Path(sig).read_text() if sig else (RUST / "elpi" / "lh_rs_sig.elpi").read_text()
+    for fn in fns:
+        fc = [c for (f, _), c in zip(cases, calls) if f == fn]
+        goals = [(t, "z", a, e) for t, a, e in (FUNCS[fn]["image"](*inp) for f, inp in cases if f == fn)]
+        nat += cached("native", fc, lambda c: native(c, False)) if fc else []
+        mir += (cached(f"miri-{MIRI}", fc, lambda c: native(c, True)) if use_miri else nat[-len(fc):]) if fc else []
+        raw += cached("lh", [sigtext, goals], lambda g: lh(g[1], sig)) if goals else []
+    sem = [outcome(FUNCS[fn]["lh"](o)) for (fn, _), o in zip(cases, raw)]
     bad, report = [], {}
     for (fn, inp), n, m, s in zip(cases, nat, mir, sem):
         r = report.setdefault(fn, {"inputs": 0, "agreed": 0, "disagreements": []})

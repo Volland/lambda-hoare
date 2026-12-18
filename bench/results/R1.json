@@ -1,0 +1,60 @@
+{
+ "change": "r1-llbc-semantics",
+ "charon": "0.1.343 a6031c2",
+ "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+ "lean_toolchain": "leanprover/lean4:v4.35.0",
+ "machine": "Darwin arm64",
+ "signature": {
+  "lines": 1711,
+  "families": 280,
+  "judgments": 218
+ },
+ "export": {
+  "lines": 1378,
+  "inductives": 280,
+  "constructors": 1066,
+  "elaboration_s": 2.5,
+  "note": "one mutual block of 218 judgments did not elaborate in 600 s; split into strongly connected components"
+ },
+ "statement": {
+  "lines": 109,
+  "elaboration_s": 1.0
+ },
+ "certified_runs": {
+  "count": 10,
+  "file": "rust/tests/Certified.lean",
+  "elaboration_s_all": 14.4,
+  "axioms": "none"
+ },
+ "interpreter": {
+  "s_per_run_typical": "1 to 3 (32-bit arithmetic, proof term built)",
+  "slowest": "sum_slice over 5 large u32 values, about 30 s",
+  "note": "a run's cost is dominated by bit-level arithmetic and the proof term ELPI keeps"
+ },
+ "mirror": {
+  "charon_constructors": 102,
+  "covered": 71,
+  "outside_r1": 31
+ },
+ "conformance": {
+  "sum_slice": {
+   "inputs": 214,
+   "agreed": 214
+  },
+  "get_or_zero": {
+   "inputs": 214,
+   "agreed": 214
+  },
+  "incr": {
+   "inputs": 214,
+   "agreed": 214
+  },
+  "div": {
+   "inputs": 214,
+   "agreed": 214
+  }
+ },
+ "conformance_seed": 0,
+ "miri": "nightly-2026-11-25",
+ "note": "agreement is not a proof of adequacy; theorems are about the program under this semantics"
+}
