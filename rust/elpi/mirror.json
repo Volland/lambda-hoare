@@ -368,7 +368,9 @@
   ]
  },
  "StatementKind::Borrowck": {
-  "out": "not emitted for R1's fragment; R2 rejects it as unsupported"
+  "rules": [
+   "exec_nop"
+  ]
  },
  "StatementKind::Break": {
   "rules": [

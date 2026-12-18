@@ -1,0 +1,6 @@
+{
+ "function": "mid",
+ "input": [1, 3],
+ "expected": "returned 2",
+ "why": "hi - lo: a translator that maps the checked subtraction (core::intrinsics::sub_with_overflow, how `hi - lo` reaches LLBC with overflow checks on) to an addition returns 3 here (rs-translator: Reference wins against a translator bug)"
+}

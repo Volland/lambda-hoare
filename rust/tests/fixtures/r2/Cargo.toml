@@ -1,0 +1,22 @@
+# R2's refusal and error fixtures for `cargo lh`: constructs outside R1, specs it must reject, and
+# `mid` for the translator mutation test. Outside the workspace; `unsafe` is allowed for `asm!`.
+[package]
+name = "r2-fixtures"
+edition = "2024"
+version = "0.0.0"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+lh-spec = { path = "../../../crates/lh-spec" }
+
+[profile.dev]
+overflow-checks = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(lh_verify)'] }
+
+[workspace]

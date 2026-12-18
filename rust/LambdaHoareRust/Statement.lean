@@ -21,6 +21,36 @@ def vlist : List Val → Val
   | [] => .v_nil
   | v :: vs => .v_cons v (vlist vs)
 
+/-- A unary numeral as a number. -/
+def Llbc.Num.toNat : Num → Nat
+  | .z => 0
+  | .s n => n.toNat + 1
+
+/-- Little-endian bits (least significant first) as an unsigned number. -/
+def Llbc.Bits.toNat : Bits → Nat
+  | .bnil => 0
+  | .bc .k0 bs => 2 * bs.toNat
+  | .bc .k1 bs => 2 * bs.toNat + 1
+
+/-- Bits as a two's-complement integer: the top bit weighs `-2^(w-1)`. -/
+def Llbc.Bits.toInt : Bits → Int
+  | .bnil => 0
+  | .bc .k0 .bnil => 0
+  | .bc .k1 .bnil => -1
+  | .bc .k0 bs => 2 * bs.toInt
+  | .bc .k1 bs => 2 * bs.toInt + 1
+
+/-- The length of a list value (`v_cons` cells). -/
+def Llbc.Val.len : Val → Nat
+  | .v_cons _ vs => vs.len + 1
+  | _ => 0
+
+/-- Element `i` of a list value. -/
+def Llbc.Val.nth : Val → Nat → Option Val
+  | .v_cons v _, 0 => some v
+  | .v_cons _ vs, i + 1 => vs.nth i
+  | _, _ => none
+
 /-- An assumed contract of a function without a body (a `std` function, or a dependency that uses
 `unsafe`): over its arguments, then its answer and the new values behind its `&mut` arguments.
 A hypothesis of the theorems that use it, never an axiom. -/

@@ -1,0 +1,82 @@
+{
+ "seed": 0,
+ "miri": "nightly-2026-11-25",
+ "functions": {
+  "sum_slice": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": [],
+   "image": "rust/out/s5_conformance/Image/sum_slice.lean"
+  },
+  "get_or_zero": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": [],
+   "image": "rust/out/s5_conformance/Image/get_or_zero.lean"
+  },
+  "incr": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": [],
+   "image": "rust/out/s5_conformance/Image/incr.lean",
+   "spec_checks": {
+    "checks": 427,
+    "agreed": 427
+   }
+  },
+  "get": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": [],
+   "image": "rust/out/s5_conformance/Image/get.lean",
+   "spec_checks": {
+    "checks": 290,
+    "agreed": 290
+   }
+  },
+  "max_index": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": [],
+   "image": "rust/out/s5_conformance/Image/max_index.lean",
+   "spec_checks": {
+    "checks": 642,
+    "agreed": 642
+   }
+  },
+  "big": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": [],
+   "image": "rust/out/s5_conformance/Image/big.lean"
+  },
+  "mid": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": [],
+   "image": "rust/out/s5_conformance/Image/mid.lean"
+  },
+  "div": {
+   "inputs": 214,
+   "agreed": 214,
+   "disagreements": [],
+   "image": "rust/out/s5_conformance/Image/div.lean",
+   "spec_checks": {
+    "checks": 406,
+    "agreed": 406
+   }
+  }
+ },
+ "review": {
+  "incr": [],
+  "get": [],
+  "get_or_zero": [
+   "lh::ensures_lean(o = .v_adt .z .v_nil \u2192 result = .v_int .u32 (bitsN 32 0))"
+  ],
+  "div": [],
+  "max_index": [
+   "lh::ensures(forall(|j: usize| j < xs.len() ==> xs[j] <= xs[result]))"
+  ]
+ },
+ "note": "agreement on these inputs is not a proof of adequacy"
+}

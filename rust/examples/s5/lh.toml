@@ -59,3 +59,16 @@ args = ["Option<u32>"]
 [[function]]
 name = "incr"
 args = ["&mut u32"]
+
+[[function]]
+name = "max_index"
+args = ["&[i32]"]
+
+[[function]]
+name = "big"
+args = ["u128"]
+consts = [18446744073709551621]
+
+[[function]]
+name = "mid"
+args = ["usize", "usize"]

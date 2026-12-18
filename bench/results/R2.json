@@ -1,0 +1,106 @@
+{
+ "change": "r2-rust-translator",
+ "charon": "0.1.343 a6031c2",
+ "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+ "lean_toolchain": "leanprover/lean4:v4.35.0",
+ "machine": "Darwin arm64 (Apple M2 Max)",
+ "translator": {
+  "elpi_lines": 622,
+  "spec_elpi_lines": 389,
+  "charon_constructors": 102,
+  "headers_checked": 102,
+  "functions_translated": 8,
+  "fixtures_refused": [
+   "StatementKind::InlineAsm",
+   "generic item not monomorphised",
+   "specs on macro-generated items",
+   "unknown name in lh::requires",
+   "ill-typed requires_lean"
+  ]
+ },
+ "statement": {
+  "lines": 139,
+  "cap": 150
+ },
+ "mirror": {
+  "charon_constructors": 102,
+  "covered": 72,
+  "outside_r1": 30,
+  "note": "StatementKind::Borrowck now maps to exec_nop (Charon emits FakeRead in real code)"
+ },
+ "runs": [
+  {
+   "name": "cargo lh extract s5 (8 functions, pinned Charon)",
+   "wall_ms": 770,
+   "ok": true
+  },
+  {
+   "name": "cargo lh translate s5, no elaboration (images and contracts)",
+   "wall_ms": 659,
+   "ok": true
+  },
+  {
+   "name": "cargo lh translate s5, each generated file elaborated with lake env lean (8 images, 5 specs, Check.lean)",
+   "wall_ms": 34208,
+   "ok": true
+  },
+  {
+   "name": "cargo lh check r2 fixtures (diagnostics expected, exit 1)",
+   "wall_ms": 256,
+   "ok": true
+  }
+ ],
+ "conformance": {
+  "sum_slice": {
+   "inputs": 214,
+   "agreed": 214
+  },
+  "get_or_zero": {
+   "inputs": 214,
+   "agreed": 214
+  },
+  "incr": {
+   "inputs": 214,
+   "agreed": 214,
+   "spec_checks": {
+    "checks": 427,
+    "agreed": 427
+   }
+  },
+  "get": {
+   "inputs": 214,
+   "agreed": 214,
+   "spec_checks": {
+    "checks": 290,
+    "agreed": 290
+   }
+  },
+  "max_index": {
+   "inputs": 214,
+   "agreed": 214,
+   "spec_checks": {
+    "checks": 642,
+    "agreed": 642
+   }
+  },
+  "big": {
+   "inputs": 214,
+   "agreed": 214
+  },
+  "mid": {
+   "inputs": 214,
+   "agreed": 214
+  },
+  "div": {
+   "inputs": 214,
+   "agreed": 214,
+   "spec_checks": {
+    "checks": 406,
+    "agreed": 406
+   }
+  }
+ },
+ "conformance_seed": 0,
+ "miri": "nightly-2026-11-25",
+ "note": "agreement on these inputs is not a proof of adequacy; a theorem about an image is about the program under our semantics and this translation"
+}

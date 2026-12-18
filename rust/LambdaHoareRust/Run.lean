@@ -132,13 +132,14 @@ def frameOf : ResultTerm → String
 one load of the signature, and write one outcome per line to `rust/.lake/lh-batch.out`: the
 `#lh_rs_run` report, followed for a return by ` | caller <locals of the caller's frame>`.
 Used by the conformance runner (rust/tests/conformance/run.py). -/
-def batch (fuel : Nat := 1000000) : IO Unit := do
+def batch (fuel : Nat := 1000000) (input : String := ".lake/lh-batch.in")
+    (output : String := ".lake/lh-batch.out") : IO Unit := do
   let src ← sigSource
   let lp ← match lfLoad "llbc" src with
     | .ok lp => pure lp
     | .error e => throw (IO.userError s!"loading the signature: {e}")
-  let input ← IO.FS.readFile ".lake/lh-batch.in"
-  let h ← IO.FS.Handle.mk ".lake/lh-batch.out" .write
+  let input ← IO.FS.readFile input
+  let h ← IO.FS.Handle.mk output .write
   for ln in input.splitOn "\n" do
     match ln.splitOn "\t" with
     | [table, g, args, entry] =>

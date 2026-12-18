@@ -1,0 +1,389 @@
+% λHoare R2: contracts (`lh::requires`, `lh::ensures` and their `_lean` forms) to a Lean
+% `LambdaHoare.Rust.Spec`.
+/* @tg: implements:: [[openspec:rs-contracts#Spec translation to Spec]] */
+%
+% UNTRUSTED, and part of what a theorem states: a generated `<f>.spec` is printed beside its source
+% text for review, and conformance compares its quantifier-free parts, decided in Lean, with the
+% Rust evaluation of the same expressions (rs-contracts#Generated contracts are checked against
+% the source spec).
+%
+% Input (written by `cargo lh`, which parsed the attributes with `syn`):
+%   lh.rs.in.spec Fn Params Ret Clauses: the parameters (name, Charon `Ty` as `j.*`), the return
+%   `Ty`, and the clauses in source order.
+% Output: the Lean text of `pre` and `post`, or the first error.
+%
+% Encoding. Arguments are matched against their views (`.val (.v_int .u32 b_x)`, `.mut …`,
+% `.shr (.v_array es_xs)`); numbers are integers read through `Bits.toNat` (unsigned) and
+% `Bits.toInt` (signed), lengths through `Val.len`, elements through `Val.nth`. A quantifier-free
+% clause is a `Bool` (so `decide` evaluates it) stated as `… = true`; an element read outside the
+% value makes its comparison false. Quantifiers range over the integers of their Rust type.
+
+% ==== spec expressions (built by cargo lh from syn) ==============================================
+kind expr type.
+type e.int string -> expr.                 % an integer literal, as written
+type e.bool string -> expr.                % true / false
+type e.var string -> expr.                 % a parameter or a bound variable
+type e.result expr.
+type e.old expr -> expr.
+type e.deref expr -> expr.
+type e.len expr -> expr.
+type e.index expr -> expr -> expr.
+type e.bin string -> expr -> expr -> expr. % + - * / % < <= > >= == != && || ==>
+type e.un string -> expr -> expr.          % ! -
+type e.forall string -> string -> expr -> expr. % variable, Rust integer type, body
+type e.exists string -> string -> expr -> expr.
+type e.const string -> string -> expr.     % u32 MAX, i32 MIN, …
+
+kind param type.
+type sp.param string -> json -> param.
+
+kind clause type.
+type sp.requires expr -> clause.
+type sp.ensures expr -> clause.
+type sp.requires-lean string -> clause.
+type sp.ensures-lean string -> clause.
+
+kind sres type.
+type sp.ok string -> string -> sres.       % pre, post
+type sp.err string -> sres.
+
+pred lh.rs.in.spec o:string, o:list param, o:json, o:list clause.
+
+% ==== views ======================================================================================
+kind view type.
+type vw.int string -> string -> view.      % ity, "u" or "s"
+type vw.bool view.
+type vw.shr view -> view.                  % & of an int or bool
+type vw.mut view -> view.                  % &mut of an int or bool
+type vw.slice string -> string -> view.    % & of a slice of ints: ity, sign
+type vw.unit view.
+type vw.other view.
+
+pred sp.view i:json, o:view.
+sp.view J V :- j.un J T, sp.view1 T V, !.
+sp.view _ vw.other.
+
+pred sp.view1 i:json, o:view.
+sp.view1 (j.obj [j.pr "Scalar" (j.obj [j.pr "Integer" (j.obj [j.pr Sg (j.str T)])])]) (vw.int I S) :-
+  lh.rs.ity-name T _ _, sp.ity-lean T I, sp.sign Sg S.
+sp.view1 (j.obj [j.pr "Scalar" (j.str "Bool")]) vw.bool.
+sp.view1 (j.obj [j.pr "Ref" (j.arr [_, T, j.str "Mut"])]) (vw.mut V) :- sp.view T V, sp.scalar V.
+sp.view1 (j.obj [j.pr "Ref" (j.arr [_, T, j.str "Shared"])]) (vw.shr V) :- sp.view T V, sp.scalar V.
+sp.view1 (j.obj [j.pr "Ref" (j.arr [_, T, j.str "Shared"])]) (vw.slice I S) :-
+  j.un T (j.obj [j.pr "Slice" (j.arr [E | _])]), sp.view E (vw.int I S).
+sp.view1 (j.obj [j.pr "Adt" A]) vw.unit :- j.at A "builtin" (j.str "Tuple"),
+  j.at A "generics" G, j.at G "types" (j.arr []).
+
+pred sp.scalar i:view.
+sp.scalar (vw.int _ _).
+sp.scalar vw.bool.
+
+pred sp.sign i:string, o:string.
+sp.sign "Unsigned" "u".
+sp.sign "Signed" "s".
+
+pred sp.ity-lean i:string, o:string.
+sp.ity-lean "I8" "i8".
+sp.ity-lean "I16" "i16".
+sp.ity-lean "I32" "i32".
+sp.ity-lean "I64" "i64".
+sp.ity-lean "I128" "i128".
+sp.ity-lean "Isize" "isize".
+sp.ity-lean "U8" "u8".
+sp.ity-lean "U16" "u16".
+sp.ity-lean "U32" "u32".
+sp.ity-lean "U64" "u64".
+sp.ity-lean "U128" "u128".
+sp.ity-lean "Usize" "usize".
+
+pred sp.width i:string, o:int.
+sp.width "i8" 8.
+sp.width "u8" 8.
+sp.width "i16" 16.
+sp.width "u16" 16.
+sp.width "i32" 32.
+sp.width "u32" 32.
+sp.width "i64" 64.
+sp.width "u64" 64.
+sp.width "isize" 64.
+sp.width "usize" 64.
+sp.width "i128" 128.
+sp.width "u128" 128.
+
+pred sp.signed i:string.
+sp.signed "i8".
+sp.signed "i16".
+sp.signed "i32".
+sp.signed "i64".
+sp.signed "i128".
+sp.signed "isize".
+
+% The value pattern of a scalar view, with its variable named after P.
+pred sp.vpat i:view, i:string, o:string.
+sp.vpat (vw.int I _) B S :- S is "(.v_int ." ^ I ^ " " ^ B ^ ")".
+sp.vpat vw.bool K S :- S is "(.v_bool " ^ K ^ ")".
+
+% The number (or Bool) a scalar variable denotes.
+pred sp.vterm i:view, i:string, o:string.
+sp.vterm (vw.int _ "u") B S :- !, S is "(Int.ofNat (Bits.toNat " ^ B ^ "))".
+sp.vterm (vw.int _ "s") B S :- !, S is "(Bits.toInt " ^ B ^ ")".
+sp.vterm vw.bool K S :- S is "(match " ^ K ^ " with | .k1 => true | .k0 => false)".
+
+% The argument pattern of a parameter.
+pred sp.apat i:string, i:view, o:string.
+sp.apat N (vw.int I G) S :- !, sp.vpat (vw.int I G) ("b_" ^ N) P, S is ".val " ^ P.
+sp.apat N vw.bool S :- !, sp.vpat vw.bool ("k_" ^ N) P, S is ".val " ^ P.
+sp.apat N (vw.shr V) S :- !, sp.vpat V ("b_" ^ N) P, S is ".shr " ^ P.
+sp.apat N (vw.mut V) S :- !, sp.vpat V ("b_" ^ N) P, S is ".mut " ^ P.
+sp.apat N (vw.slice _ _) S :- !, S is ".shr (.v_array es_" ^ N ^ ")".
+sp.apat N _ S :- S is "a_" ^ N.
+
+% ==== the context: parameters, result, bound variables ===========================================
+% sp.p Name View: a parameter of the function under translation.
+pred sp.p o:string, o:view.
+% sp.r View: the result's view.
+pred sp.r o:view.
+% sp.bound Name Ity: a variable bound by forall/exists.
+pred sp.bound o:string, o:string.
+
+kind mode type.
+type m.pre mode.                           % requires: entry values
+type m.post mode.                          % ensures: results and final values
+type m.old mode.                           % old(…) inside ensures: entry values
+
+% A read (an element of a slice): the scrutinee, the pattern it must match, in order of use.
+kind rd type.
+type rd.nth string -> string -> rd.
+
+% A form the spec language does not have: the translation fails, and sp.why names it.
+pred sp.fail i:string.
+sp.fail _ :- fail.
+
+% ==== numbers ====================================================================================
+% sp.num Mode E N0 N1 Reads Text: the integer E denotes; N threads fresh-name numbering.
+pred sp.num i:mode, i:expr, i:int, o:int, o:list rd, o:string.
+sp.num _ (e.int D) N N [] S :- !, S is "(" ^ D ^ " : Int)".
+sp.num _ (e.const T "MAX") N N [] S :- sp.width T W, !, lh.rs.pow2 W P,
+  (sp.signed T, !, Q is P div 2 - 1 ; Q is P - 1), S is "(" ^ int_to_string Q ^ " : Int)".
+sp.num _ (e.const T "MIN") N N [] S :- sp.width T W, !, lh.rs.pow2 W P,
+  (sp.signed T, !, Q is 0 - P div 2 ; Q = 0), S is "(" ^ int_to_string Q ^ " : Int)".
+sp.num _ (e.var V) N N [] V :- sp.bound V _, !.
+sp.num M (e.var V) N N [] S :- sp.p V W, sp.scalar-of W M V S, !.
+sp.num M (e.deref (e.var V)) N N [] S :- sp.p V W, sp.scalar-of W M V S, !.
+sp.num m.post e.result N N [] S :- sp.r (vw.int I G), !, sp.vterm (vw.int I G) "rb" S.
+sp.num m.post (e.old E) N0 N1 R S :- !, sp.num m.old E N0 N1 R S.
+sp.num M (e.len (e.var V)) N N [] S :- sp.p V (vw.slice _ _), !, S is "(Int.ofNat (Val.len es_" ^ V ^ "))".
+sp.num M (e.index (e.var V) I) N0 N2 R S :- sp.p V (vw.slice T G), !,
+  sp.num M I N0 N1 RI SI, N2 is N1 + 1, E is "e" ^ int_to_string N1,
+  Scrut is "Val.nth es_" ^ V ^ " (Int.toNat " ^ SI ^ ")", Pat is "some (.v_int ." ^ T ^ " " ^ E ^ ")",
+  sp.vterm (vw.int T G) E S, sp.append RI [rd.nth Scrut Pat] R.
+sp.num M (e.un "-" A) N0 N1 R S :- !, sp.num M A N0 N1 R SA, S is "(- " ^ SA ^ ")".
+sp.num M (e.bin Op A B) N0 N2 R S :- sp.arith Op L, !,
+  sp.num M A N0 N1 RA SA, sp.num M B N1 N2 RB SB, sp.append RA RB R,
+  (L = "`Int.tdiv`", !, S is "(Int.tdiv " ^ SA ^ " " ^ SB ^ ")" ;
+   L = "`Int.tmod`", !, S is "(Int.tmod " ^ SA ^ " " ^ SB ^ ")" ;
+   S is "(" ^ SA ^ L ^ SB ^ ")").
+sp.num _ E _ _ _ _ :- sp.show E T, sp.fail ("not an integer of the spec language: " ^ T).
+
+% A parameter's value in a mode: entry values in requires and old(…), final values of &mut in
+% ensures.
+pred sp.scalar-of i:view, i:mode, i:string, o:string.
+sp.scalar-of (vw.int I G) _ V S :- sp.vterm (vw.int I G) ("b_" ^ V) S.
+sp.scalar-of (vw.shr W) _ V S :- sp.vterm W ("b_" ^ V) S.
+sp.scalar-of (vw.mut W) m.post V S :- !, sp.vterm W ("f_" ^ V) S.
+sp.scalar-of (vw.mut W) _ V S :- sp.vterm W ("b_" ^ V) S.
+
+% Arithmetic is on the integers. Rust's `/` and `%` round toward zero: `Int.tdiv`/`Int.tmod`,
+% not Lean's `/`/`%` on `Int`, which are Euclidean (-7 / 2 is -3 in Rust, -4 in Lean).
+pred sp.arith i:string, o:string.
+sp.arith "+" " + ".
+sp.arith "-" " - ".
+sp.arith "*" " * ".
+sp.arith "/" "`Int.tdiv`".
+sp.arith "%" "`Int.tmod`".
+
+% Comparisons.
+pred sp.cmp i:string, o:string.
+sp.cmp "<" " < ".
+sp.cmp "<=" " ≤ ".
+sp.cmp ">" " > ".
+sp.cmp ">=" " ≥ ".
+sp.cmp "==" " = ".
+sp.cmp "!=" " ≠ ".
+
+pred sp.append i:list A, i:list A, o:list A.
+sp.append [] L L.
+sp.append [X | Xs] L [X | R] :- sp.append Xs L R.
+
+% Wrap an atom in its reads: a read that does not match makes the atom false.
+pred sp.wrap i:list rd, i:string, o:string.
+sp.wrap [] S S.
+sp.wrap [rd.nth Sc P | Rs] A S :- sp.wrap Rs A In,
+  S is "(match " ^ Sc ^ " with | " ^ P ^ " => " ^ In ^ " | _ => false)".
+
+% ==== Bool (quantifier-free) =====================================================================
+pred sp.bool i:mode, i:expr, i:int, o:int, o:string.
+sp.bool _ (e.bool "true") N N "true" :- !.
+sp.bool _ (e.bool "false") N N "false" :- !.
+sp.bool M (e.bin "&&" A B) N0 N2 S :- !, sp.bool M A N0 N1 SA, sp.bool M B N1 N2 SB, S is "(" ^ SA ^ " && " ^ SB ^ ")".
+sp.bool M (e.bin "||" A B) N0 N2 S :- !, sp.bool M A N0 N1 SA, sp.bool M B N1 N2 SB, S is "(" ^ SA ^ " || " ^ SB ^ ")".
+sp.bool M (e.bin "==>" A B) N0 N2 S :- !, sp.bool M A N0 N1 SA, sp.bool M B N1 N2 SB, S is "(!" ^ SA ^ " || " ^ SB ^ ")".
+sp.bool M (e.un "!" A) N0 N1 S :- !, sp.bool M A N0 N1 SA, S is "(!" ^ SA ^ ")".
+sp.bool M (e.bin Op A B) N0 N1 S :- sp.cmp Op _, sp.is-bool A, !, sp.bool M A N0 Nm SA, sp.bool M B Nm N1 SB,
+  (Op = "==", !, S is "(" ^ SA ^ " == " ^ SB ^ ")" ; Op = "!=", !, S is "(" ^ SA ^ " != " ^ SB ^ ")" ;
+   sp.fail ("an ordering of booleans: " ^ Op)).
+sp.bool M (e.bin Op A B) N0 N2 S :- sp.cmp Op L, !, sp.num M A N0 N1 RA SA, sp.num M B N1 N2 RB SB,
+  sp.append RA RB R, sp.wrap R ("decide (" ^ SA ^ L ^ SB ^ ")") S.
+sp.bool M (e.var V) N N S :- sp.p V W, sp.boolv W, !, sp.scalar-of W M V S.
+sp.bool M (e.deref (e.var V)) N N S :- sp.p V W, sp.boolv W, !, sp.scalar-of W M V S.
+sp.bool m.post e.result N N S :- sp.r vw.bool, !, sp.vterm vw.bool "rk" S.
+sp.bool m.post (e.old E) N0 N1 S :- !, sp.bool m.old E N0 N1 S.
+sp.bool _ E _ _ _ :- sp.show E T, sp.fail ("not a condition of the spec language: " ^ T).
+
+pred sp.boolv i:view.
+sp.boolv vw.bool.
+sp.boolv (vw.shr vw.bool).
+sp.boolv (vw.mut vw.bool).
+
+pred sp.is-bool i:expr.
+sp.is-bool (e.bool _).
+sp.is-bool (e.bin Op _ _) :- (Op = "&&" ; Op = "||" ; Op = "==>" ; sp.cmp Op _), !.
+sp.is-bool (e.un "!" _).
+sp.is-bool (e.var V) :- sp.p V W, sp.boolv W.
+sp.is-bool (e.deref (e.var V)) :- sp.p V W, sp.boolv W.
+sp.is-bool e.result :- sp.r vw.bool.
+
+% ==== Prop =======================================================================================
+pred sp.qfree i:expr.
+sp.qfree (e.forall _ _ _) :- !, fail.
+sp.qfree (e.exists _ _ _) :- !, fail.
+sp.qfree (e.bin _ A B) :- !, sp.qfree A, sp.qfree B.
+sp.qfree (e.un _ A) :- !, sp.qfree A.
+sp.qfree (e.old A) :- !, sp.qfree A.
+sp.qfree (e.deref A) :- !, sp.qfree A.
+sp.qfree (e.index A B) :- !, sp.qfree A, sp.qfree B.
+sp.qfree _.
+
+pred sp.prop i:mode, i:expr, i:int, o:int, o:string.
+sp.prop M E N0 N1 S :- sp.qfree E, !, sp.bool M E N0 N1 B, S is "(" ^ B ^ ") = true".
+sp.prop M (e.bin "&&" A B) N0 N2 S :- !, sp.prop M A N0 N1 SA, sp.prop M B N1 N2 SB, S is "(" ^ SA ^ " ∧ " ^ SB ^ ")".
+sp.prop M (e.bin "||" A B) N0 N2 S :- !, sp.prop M A N0 N1 SA, sp.prop M B N1 N2 SB, S is "(" ^ SA ^ " ∨ " ^ SB ^ ")".
+sp.prop M (e.bin "==>" A B) N0 N2 S :- !, sp.prop M A N0 N1 SA, sp.prop M B N1 N2 SB, S is "(" ^ SA ^ " → " ^ SB ^ ")".
+sp.prop M (e.un "!" A) N0 N1 S :- !, sp.prop M A N0 N1 SA, S is "(¬ " ^ SA ^ ")".
+sp.prop M (e.forall V T B) N0 N1 S :- !, sp.range V T Rg, (sp.bound V T => sp.prop M B N0 N1 SB),
+  S is "(∀ " ^ V ^ " : Int, " ^ Rg ^ " → " ^ SB ^ ")".
+sp.prop M (e.exists V T B) N0 N1 S :- !, sp.range V T Rg, (sp.bound V T => sp.prop M B N0 N1 SB),
+  S is "(∃ " ^ V ^ " : Int, " ^ Rg ^ " ∧ " ^ SB ^ ")".
+sp.prop _ E _ _ _ :- sp.show E T, sp.fail ("not a condition of the spec language: " ^ T).
+
+% The integers of a Rust integer type.
+pred sp.range i:string, i:string, o:string.
+sp.range V T S :- sp.width T W, !, lh.rs.pow2 W P,
+  (sp.signed T, !, Lo is 0 - P div 2, Hi is P div 2 ; Lo = 0, Hi = P),
+  S is "(" ^ int_to_string Lo ^ " ≤ " ^ V ^ " ∧ " ^ V ^ " < " ^ int_to_string Hi ^ ")".
+sp.range _ T _ :- sp.fail ("a quantifier over a type that is not an integer type: " ^ T).
+
+% A short rendering of an expression, for error messages.
+pred sp.show i:expr, o:string.
+sp.show (e.int D) D :- !.
+sp.show (e.var V) V :- !.
+sp.show e.result "result" :- !.
+sp.show (e.len A) S :- !, sp.show A SA, S is SA ^ ".len()".
+sp.show (e.index A B) S :- !, sp.show A SA, sp.show B SB, S is SA ^ "[" ^ SB ^ "]".
+sp.show (e.deref A) S :- !, sp.show A SA, S is "*" ^ SA.
+sp.show (e.old A) S :- !, sp.show A SA, S is "old(" ^ SA ^ ")".
+sp.show (e.bin O A B) S :- !, sp.show A SA, sp.show B SB, S is SA ^ " " ^ O ^ " " ^ SB.
+sp.show _ "an expression".
+
+% ==== the spec ===================================================================================
+% The conjunction of the clauses of one kind, as Prop text ("True" for none).
+pred sp.clauses i:mode, i:list clause, o:list string.
+sp.clauses _ [] [].
+sp.clauses m.pre [sp.requires E | Cs] [S | Ss] :- !, sp.prop m.pre E 0 _ S, sp.clauses m.pre Cs Ss.
+sp.clauses m.pre [sp.requires-lean T | Cs] [S | Ss] :- !, S is "(" ^ T ^ ")", sp.clauses m.pre Cs Ss.
+sp.clauses m.post [sp.ensures E | Cs] [S | Ss] :- !, sp.prop m.post E 0 _ S, sp.clauses m.post Cs Ss.
+sp.clauses m.post [sp.ensures-lean T | Cs] [S | Ss] :- !, S is "(" ^ T ^ ")", sp.clauses m.post Cs Ss.
+sp.clauses M [_ | Cs] Ss :- sp.clauses M Cs Ss.
+
+pred sp.conj i:list string, o:string.
+sp.conj [] "True".
+sp.conj [S] S :- !.
+sp.conj [S | Ss] R :- sp.conj Ss T, R is S ^ " ∧ " ^ T.
+
+pred sp.join i:list string, i:string, o:string.
+sp.join [] _ "".
+sp.join [S] _ S :- !.
+sp.join [S | Ss] Sep R :- sp.join Ss Sep T, R is S ^ Sep ^ T.
+
+/* @tg: implements:: [[openspec:rs-contracts#Lean escape hatch]] */
+% The `_lean` clauses see each parameter as its value (`LambdaHoare.Rust.Llbc.Val`) and `result`.
+pred sp.lets i:list param, o:string.
+sp.lets [] "".
+sp.lets [sp.param N _ | Ps] S :- sp.lets Ps T,
+  S is "let " ^ N ^ " : Val := (match a_" ^ N ^ " with | .val v | .mut v | .shr v => v); " ^ T.
+
+pred sp.uses-lean i:list clause.
+sp.uses-lean [sp.requires-lean _ | _] :- !.
+sp.uses-lean [sp.ensures-lean _ | _] :- !.
+sp.uses-lean [_ | Cs] :- sp.uses-lean Cs.
+
+% With a `_lean` clause, arguments are matched by name only (`a_x`), so that every parameter is
+% bound as a value; otherwise by their views.
+pred sp.pats i:bool, i:list param, o:list string, o:list string.
+sp.pats _ [] [] [].
+sp.pats tt [sp.param N _ | Ps] [S | Ss] Fs :- !, S is "a_" ^ N, sp.pats tt Ps Ss Fs.
+sp.pats ff [sp.param N J | Ps] [S | Ss] Fs :- sp.view J W, sp.apat N W S, sp.pats ff Ps Ss Fs0,
+  (W = vw.mut V, !, sp.vpat V ("f_" ^ N) P, Fs = [("some " ^ P) | Fs0] ; Fs = Fs0).
+
+% The final values of the `&mut` parameters, in order (also with `_lean` clauses).
+pred sp.finals i:list param, o:list string.
+sp.finals [] [].
+sp.finals [sp.param N J | Ps] Fs :- sp.finals Ps Fs0, sp.view J W,
+  (W = vw.mut V, !, sp.vpat V ("f_" ^ N) P, Fs = [("some " ^ P) | Fs0] ; Fs = Fs0).
+
+pred sp.ctx i:list param, o:list prop.
+sp.ctx [] [].
+sp.ctx [sp.param N J | Ps] [sp.p N W | Hs] :- sp.view J W, sp.ctx Ps Hs.
+
+% sp.spec Fn Res: the Lean text of the spec of Fn, or the first error.
+pred sp.spec i:string, o:sres.
+sp.spec F R :- lh.rs.in.spec F Ps Ret Cs, sp.view Ret RV, sp.ctx Ps Hyps,
+  (sp.uses-lean Cs, !, L = tt ; L = ff),
+  sp.pats L Ps Pats _, sp.finals Ps Fins,
+  sp.join Pats ", " AP, sp.join Fins ", " FP,
+  (L = tt, !, sp.lets Ps Lets, LetR = "let result : Val := r; ", RPat = "r" ;
+   Lets = "", LetR = "",
+   (RV = vw.int _ _, !, sp.vpat RV "rb" RPat ; RV = vw.bool, !, sp.vpat RV "rk" RPat ; RPat = "_")),
+  (Hyps => sp.r RV => (sp.clauses m.pre Cs Pre, sp.clauses m.post Cs Post)), !,
+  sp.conj Pre PreS, sp.conj Post PostS,
+  PreT is "fun args => match args with\n    | [" ^ AP ^ "] => " ^ Lets ^ PreS ^ "\n    | _ => False",
+  % `[]` is written `List.nil`: a bare `[]` pattern does not parse after the export's notations.
+  (Fins = [], !, FL = "List.nil" ; FL is "[" ^ FP ^ "]"),
+  PostT is "fun args r fs => match args, r, fs with\n    | [" ^ AP ^ "], " ^ RPat ^
+    ", " ^ FL ^ " => " ^ Lets ^ LetR ^ PostS ^ "\n    | _, _, _ => False",
+  R = sp.ok PreT PostT.
+sp.spec F (sp.err M) :- lh.rs.in.spec F Ps Ret Cs, !, sp.view Ret RV,
+  (sp.first-error Ps RV Cs M, ! ; M = "the spec could not be translated").
+sp.spec F (sp.err M) :- M is "no spec input for " ^ F.
+
+pred sp.first-error i:list param, i:view, i:list clause, o:string.
+sp.first-error Ps RV Cs M :- sp.ctx Ps Hyps, sp.err-of Hyps RV Cs M.
+
+pred sp.err-of i:list prop, i:view, i:list clause, o:string.
+sp.err-of Hyps RV [C | Cs] M :- sp.clause-err Hyps RV C M0, !, M = M0.
+sp.err-of Hyps RV [_ | Cs] M :- !, sp.err-of Hyps RV Cs M.
+sp.err-of _ _ [] "the spec could not be translated".
+
+pred sp.clause-err i:list prop, i:view, i:clause, o:string.
+sp.clause-err Hyps RV (sp.requires E) M :- sp.why Hyps RV m.pre E M.
+sp.clause-err Hyps RV (sp.ensures E) M :- sp.why Hyps RV m.post E M.
+
+% The message of the first failing sub-expression: run it with sp.fail recording into a variable.
+pred sp.why i:list prop, i:view, i:mode, i:expr, o:string.
+sp.why Hyps RV M E Msg :- not (Hyps => sp.r RV => sp.prop M E 0 _ _), sp.msg Hyps RV M E Msg.
+
+pred sp.msg i:list prop, i:view, i:mode, i:expr, o:string.
+sp.msg _ _ _ (e.var V) Msg :- !, Msg is "unknown name " ^ V ^ " or a variable of a type the spec language does not read".
+sp.msg Hyps RV M (e.bin _ A B) Msg :- not (Hyps => sp.r RV => sp.prop M A 0 _ _), sp.is-bool A, !, sp.msg Hyps RV M A Msg.
+sp.msg Hyps RV M (e.bin _ A B) Msg :- not (Hyps => sp.r RV => sp.prop M B 0 _ _), sp.is-bool B, !, sp.msg Hyps RV M B Msg.
+sp.msg _ _ _ E Msg :- sp.show E T, Msg is "not in the spec language: " ^ T.

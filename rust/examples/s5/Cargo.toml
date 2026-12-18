@@ -10,6 +10,9 @@ license = "Apache-2.0"
 [lib]
 path = "src/lib.rs"
 
+[dependencies]
+lh-spec = { path = "../../crates/lh-spec" }
+
 [profile.dev]
 overflow-checks = true
 
@@ -18,5 +21,6 @@ overflow-checks = true
 
 [lints.rust]
 unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(lh_verify)'] }
 
 [workspace]

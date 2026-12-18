@@ -20,11 +20,6 @@ theorem not_safe_of_fault {F : Fntable} {s : Stmt} {st : St} {Q : Outcome → Pr
 theorem moved_not_safe : ¬ Safe .ft_nil Images.moved.body Images.moved.frame (fun _ => True) :=
   not_safe_of_fault moved_body
 
-/-- The value `n` as a `w`-bit little-endian bit string. -/
-def bitsN : Nat → Nat → Bits
-  | 0, _ => .bnil
-  | w + 1, n => .bc (if n % 2 = 1 then .k1 else .k0) (bitsN w (n / 2))
-
 /-- `n : u32`. -/
 def u32 (n : Nat) : Val := .v_int .u32 (bitsN 32 n)
 
@@ -57,5 +52,19 @@ theorem push2_not_holds_without_contract : ¬ FnHolds (fun _ => none) Images.pus
     simp [traceOf, Images.push2_panic.entry, TraceOk]
   have hc := h [.mut (.v_array (vlist [u32 1]))] _ ⟨[u32 1], rfl⟩ htr _ push2_panic_run
   rcases hc with hc | ⟨_, _, hc, _⟩ <;> cases hc
+
+-- @tg: verifies:: [[openspec:rs-semantics#Statement file#Numeric views agree with Rust on boundaries]]
+-- The numeric views contracts read (Statement.lean), on `i32`/`u32` boundary patterns.
+#guard (bitsN 32 (2 ^ 31)).toInt = -2147483648
+#guard (bitsN 32 (2 ^ 32 - 1)).toInt = -1
+#guard (bitsN 32 (2 ^ 31 - 1)).toInt = 2147483647
+#guard (bitsN 32 (2 ^ 32 - 1)).toNat = 4294967295
+#guard (bitsN 64 0).toInt = 0
+#guard (Val.v_cons (u32 1) (.v_cons (u32 2) .v_nil)).len = 2
+#guard match (Val.v_cons (u32 1) (.v_cons (u32 2) .v_nil)).nth 1 with
+  | some (.v_int .u32 b) => b.toNat == 2
+  | _ => false
+#guard ((Val.v_cons (u32 1) .v_nil).nth 1).isNone
+#guard (Num.s (.s .z)).toNat = 2
 
 end LambdaHoare.Rust

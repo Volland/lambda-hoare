@@ -11,3 +11,4 @@ How λHoare's layers are built, one file per layer.
 - [[benchmarks]] — `lh_export`, grading through LHL's grader, the no-LLM evaluation and the gated LLM harness (M5)
 - [[concurrency]] — the `CStep` mirror, `#lh_conc_run`, the bounded interleaving search and `lh_conc_refute` (M6)
 - [[rust-semantics]] — the LLBC signature, its export, the statement file, `#lh_rs_run` and conformance (R1)
+- [[rust-translator]] — `cargo lh`, the ELPI translator, refusals, generated images and contracts (R2)

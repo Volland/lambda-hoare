@@ -2,6 +2,27 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## R2 — Translator and contracts (`r2-rust-translator`), 2026-12-18
+
+- **`cargo lh`** (`rust/crates/cargo-lh`, stable Rust, `#![forbid(unsafe_code)]`) has three commands:
+  - `extract` runs the pinned Charon (0.1.343, a6031c2) and refuses another version with exit code 2;
+  - `translate` writes `rust/out/<crate>/{Image,Spec}/<f>.lean`, `Names.lean`, `images.json`, `specs.md` and the spec-conformance files, then elaborates each with `lake env lean`;
+  - `check` reports without writing.
+  `--message-format json` gives one diagnostic per line (`stage`, `fn`, `span`, `charon_ctor` or `rule`, `message`, `doc`). Usage and the refused constructs are in `rust/docs/translator.md`.
+- **Translator** (`rust/elpi/lh_rs_translate.elpi`, about 620 lines, untrusted): one clause per Charon constructor, translated or refused. Charon's JSON reaches it as generic `j.*` terms, with `u128` values exact. It runs in the compiled `lh-rs` executable (0.2 s for the s5 crate).
+  - `scripts/check-rs-translator.py` checks all 102 constructors against the pin.
+  - The fixtures' inline assembly, still-generic item, macro-generated spec and bad specs are refused with their spans.
+  - `StatementKind::Borrowck` (`FakeRead`) is a no-op (`exec_nop`).
+- **Contracts**: `lh-spec` adds `requires_lean`/`ensures_lean` and now keeps the item's spans. `rust/elpi/lh_rs_spec.elpi` turns `requires`/`ensures` (with `old`, `result`, `forall`, `exists`, `==>`) into `f.spec : Spec`, as a `match` that `decide` evaluates. Rust's `/` and `%` become `Int.tdiv`/`Int.tmod`, since Lean's `Int` division is Euclidean. `rust/docs/contracts.md` describes the language.
+- **Statement file** (trusted, for the owner's review): the numeric views `Num.toNat`, `Bits.toNat`, `Bits.toInt`, `Val.len` and `Val.nth` bring it to 139 lines (cap 150). `#guard`s check them on `i32`/`u32` boundaries.
+- **Proofs**: `rust/tests/Translate/Specs.lean` proves what the generated `get`, `incr` and `get_or_zero` contracts mean (`[propext]`, `[propext, Quot.sound]`). Golden tests of the clauses are in `rust/tests/Translate/Clauses.lean`.
+- **Conformance** (`run.py` now runs the translated images through the compiled `lh-rs batch`), seed 0, eight functions of `rust/examples/s5` (`incr`, `get`, `sum_slice`, `get_or_zero`, `div`, `max_index`, `big`, `mid`):
+  - 1712 of 1712 inputs agree under rustc with overflow checks, Miri and the semantics;
+  - 1765 of 1765 checks of quantifier-free spec clauses agree between the Rust evaluators and `decide` in Lean;
+  - mutation tests catch a translator mapping checked subtraction to addition, and a spec translator mapping `<=` to `<`.
+  This is not a proof of adequacy: a theorem about an image is about the program under our semantics and this translation.
+- **Finding**: with overflow checks on, Charon emits `hi - lo` as a `sub_with_overflow` call, not `BinOp::Sub`. The translator mutation scenario now names that clause.
+
 ## R1 — LLBC semantics (`r1-llbc-semantics`), 2026-12-18
 
 - **Signature** (`rust/elpi/lh_rs_sig.elpi`, trusted, reviewed by the owner): safe LLBC as an LF signature, about 1,700 lines and 280 families. It covers:

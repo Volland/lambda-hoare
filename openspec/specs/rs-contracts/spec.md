@@ -1,8 +1,9 @@
-## Purpose
+# rs-contracts Specification
 
+## Purpose
 Prusti-style contracts on Rust functions: the `lh-spec` attribute crate, reading the attributes from Charon's output, the spec expression language, and its translation by ELPI clauses into `LambdaHoare.Rust.Spec` with the same name mapping as the code, plus a raw-Lean escape hatch.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Spec attributes are inert on stable
 The `lh-spec` crate SHALL provide the proc-macro attributes `requires`, `ensures`, `requires_lean` and `ensures_lean`. Each SHALL return the annotated item with the attribute re-emitted as `#[cfg_attr(lh_verify, lh::<name>(…))]` (decisions#Contracts reach Charon as registered tool attributes), so annotated code builds with plain stable `rustc` and behaves the same. `lh-spec` SHALL have `#![forbid(unsafe_code)]` and no runtime dependency.
@@ -38,7 +39,8 @@ Spec expressions SHALL be Rust expressions over the function's parameters, integ
 
 #### Scenario: Spec of get
 - **WHEN** the specs of `get` are translated
-- **THEN** `Spec/get.lean` defines `get.spec` with `pre := fun as => ∃ es i, as = [.shr (.v_array es), .val (.v_int .usize i)] ∧ i.toNat < es.len`
+- **THEN** `Spec/get.lean` defines `get.spec`, whose `pre` is a `match` on the arguments (so that `decide` evaluates it)
+- **AND** `rust/tests/Translate/Specs.lean` proves `get.spec.pre args ↔ ∃ es i, args = [.shr (.v_array es), .val (.v_int .usize i)] ∧ i.toNat < es.len`
 - **AND** the file elaborates against the export
 
 #### Scenario: old and the exit view of a mutable borrow
