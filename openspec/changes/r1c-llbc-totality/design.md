@@ -22,14 +22,16 @@ Each totality theorem is by induction on the input value or statement. The case 
 the clause heads that the mode analysis of `scripts/gen-exec-facts.py` already computes. Where a
 family has a catch-all fault clause, the theorem names it.
 
-### D-R1c.2 Loop-free fuel
+### D-R1c.2 Loop-free fuel: depth plus state size
 
-The fuel of `exec?` bounds the nesting of the `exec` block. For a statement without `s_loop` and
-`s_call`, that nesting is at most the statement's depth plus a constant, which
-`exec?_loopfree_total` states.
+R1b's interpreter runs helper judgments on a fixed fuel of 100000, so for a large enough state
+`exec?` returns `none` whatever its fuel, and a depth-only bound is false. The owner chose
+(2026-12-18) to give helpers the same fuel as `exec?` and to bound it by the statement's depth
+and the state's size. `gen-exec-facts.py` drops the constant; `exec?_loopfree_total` names the
+bound.
 
 ## Risks / Trade-offs
 
-- **Helper fuel.** Helpers start with a constant fuel (100000). The totality proof must show that
-  their derivations stay below it for the values in scope, or the constant must become a function
-  of the input size.
+- **Bound on helper derivations.** The proof must bound each helper's derivation height by the
+  size of its inputs (bit strings, value trees, frames); arithmetic over bit strings is the
+  longest.
