@@ -12,9 +12,10 @@ set_option linter.unusedVariables false
   lh::ensures(result == a / b)
 -/
 @[reducible] def div.spec : LambdaHoare.Rust.Spec where
-  pre := fun args => match args with
+  pre := fun args => ArgsTy args [(.val (.int .i32)), (.val (.int .i32))] ∧
+    (fun args => match args with
     | [.val (.v_int .i32 b_a), .val (.v_int .i32 b_b)] => ((decide ((Bits.toInt b_b) ≠ (0 : Int)) && (!(decide ((Bits.toInt b_a) = (-2147483648 : Int)) && decide ((Bits.toInt b_b) = (- (1 : Int))))))) = true
-    | _ => False
+    | _ => False) args
   post := fun args r fs => match args, r, fs with
     | [.val (.v_int .i32 b_a), .val (.v_int .i32 b_b)], (.v_int .i32 rb), List.nil => (decide ((Bits.toInt rb) = (Int.tdiv (Bits.toInt b_a) (Bits.toInt b_b)))) = true
     | _, _, _ => False

@@ -12,9 +12,10 @@ set_option linter.unusedVariables false
   lh::ensures(*x == old(*x) + 1)
 -/
 @[reducible] def incr.spec : LambdaHoare.Rust.Spec where
-  pre := fun args => match args with
+  pre := fun args => ArgsTy args [(.mut (.int .u32))] ∧
+    (fun args => match args with
     | [.mut (.v_int .u32 b_x)] => (decide ((Int.ofNat (Bits.toNat b_x)) < (100 : Int))) = true
-    | _ => False
+    | _ => False) args
   post := fun args r fs => match args, r, fs with
     | [.mut (.v_int .u32 b_x)], _, [some (.v_int .u32 f_x)] => (decide ((Int.ofNat (Bits.toNat f_x)) = ((Int.ofNat (Bits.toNat b_x)) + (1 : Int)))) = true
     | _, _, _ => False

@@ -14,11 +14,6 @@ def Bit.val : Bit → Nat
   | .k0 => 0
   | .k1 => 1
 
-/-- The width of a bit string. -/
-def Bits.len : Bits → Nat
-  | .bnil => 0
-  | .bc _ bs => bs.len + 1
-
 @[simp] theorem Bit.val_k0 : Bit.val .k0 = 0 := rfl
 @[simp] theorem Bit.val_k1 : Bit.val .k1 = 1 := rfl
 @[simp] theorem Bits.len_bnil : Bits.len .bnil = 0 := rfl

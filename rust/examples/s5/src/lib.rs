@@ -11,7 +11,7 @@
 #![cfg_attr(lh_verify, feature(register_tool))]
 #![cfg_attr(lh_verify, register_tool(lh))]
 
-use lh_spec::{ensures, ensures_lean, requires};
+use lh_spec::{ensures, ensures_lean, requires, requires_lean};
 
 /// Spike S5: a loop over a slice.
 pub fn sum(xs: &[u32]) -> u32 {
@@ -87,6 +87,12 @@ pub fn get(xs: &[u32], i: usize) -> u32 {
 }
 
 /// A `while` loop over a slice, indexing with a bounds check.
+#[requires_lean(
+    "match xs with | .v_array es => es.len < 1000 ∧ ∀ j, j < es.len → ∃ b, es.nth j = some (.v_int .u32 b) ∧ b.toNat < 1000 | _ => False"
+)]
+#[ensures_lean(
+    "match xs, result with | .v_array es, .v_int .u32 b => b.toNat = es.sumNat | _, _ => False"
+)]
 pub fn sum_slice(xs: &[u32]) -> u32 {
     let mut s = 0;
     let mut i = 0;
@@ -141,6 +147,8 @@ pub fn max_index(xs: &[i32]) -> usize {
 }
 
 /// The midpoint without overflow; panics when `hi < lo` (`BinOp::Sub`, R2's translator mutation test).
+#[requires(lo <= hi)]
+#[ensures(result == lo + (hi - lo) / 2)]
 pub fn mid(lo: usize, hi: usize) -> usize {
     lo + (hi - lo) / 2
 }

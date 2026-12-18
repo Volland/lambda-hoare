@@ -184,8 +184,12 @@ def runFn (p : Plan) : TacticM Unit := do
   setGoals [gb]
   evalTactic (← `(tactic| intro args tr hpre htr Fr K hm))
   evalTactic (← `(tactic| whnfR_at hpre))
+  evalTactic (← `(tactic| obtain ⟨hty, hpre⟩ := hpre))
+  evalTactic (← `(tactic| whnfR_at hpre))
   evalTactic (← `(tactic| try split at hpre))
   evalTactic (← `(tactic| all_goals try exact hpre.elim))
+  evalTactic (← `(tactic| all_goals try simp only [ArgsTy, Val.HasTy, Val.AllTy, Val.VariantTy,
+    Val.FieldsTy, Ity.width, true_and, and_true] at hty))
   let entries ← getGoals
   let mut left := []
   for g in entries do

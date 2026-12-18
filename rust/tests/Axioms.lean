@@ -49,11 +49,11 @@ import Translate.Specs
 #guard_msgs in #print axioms LambdaHoare.Rust.push2_not_holds_without_contract
 
 -- R2: what the generated contracts mean (rust/tests/Translate/Specs.lean).
-/-- info: 'LambdaHoare.Rust.Out.s5_conformance.get_pre_iff' depends on axioms: [propext] -/
+/-- info: 'LambdaHoare.Rust.Out.s5_conformance.get_pre_iff' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.get_pre_iff
 /-- info: 'LambdaHoare.Rust.Out.s5_conformance.incr_post_iff' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.incr_post_iff
-/-- info: 'LambdaHoare.Rust.Out.s5_conformance.get_or_zero_none' depends on axioms: [propext] -/
+/-- info: 'LambdaHoare.Rust.Out.s5_conformance.get_or_zero_none' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.get_or_zero_none
 
 -- R1b: determinism, the interpreter and the statement theorems (rust/LambdaHoareRust/ExecFacts.lean,
