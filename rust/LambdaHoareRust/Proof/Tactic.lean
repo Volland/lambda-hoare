@@ -1,0 +1,217 @@
+import LambdaHoareRust.Proof.WpSound
+import LambdaHoareRust.Proof.Inv
+import LambdaHoareRust.Proof.Arith
+
+/-!
+The Lean half of `lh_rs_wp`: it runs a proof plan, one `Wp` rule per statement as ELPI's
+`rust/elpi/lh_rs_proof.elpi` chooses it, and closes what each rule leaves:
+* a sequence's intermediate assertion `M` is `fun τ => Wp F Γ B Q τ`, found by `refine`'s unifier
+  (higher-order pattern unification, as in ELPI);
+* a rule's relational premises are inverted symbolically by `rs_inv`; judgments with several
+  live cases are split, and the cases arithmetic refutes are closed by `rs_arith`;
+* the outcomes left at the end are judged by the specification (`retQ`).
+Untrusted: it only builds terms, checked by the kernel against `Wp.sound`.
+-/
+
+namespace LambdaHoare.Rust.Proof
+open Lean Meta Elab Tactic LambdaHoare.Rust.Llbc
+
+/-- A sequence's continuation: an `o_ok` outcome meets the intermediate assertion. -/
+theorem good_ok {M : St → Prop} {Q : Outcome → Prop} {τ : St} (h : M τ) :
+    Good (onOk M Q) (.o_ok τ) :=
+  .inr ⟨h, fun _ e => nomatch e⟩
+
+/-- A proof plan: the `Wp` rule for each statement of a body, in the statement's shape. -/
+inductive Plan where
+  /-- A rule with no sub-statement: `nop`, `assign`, `live`, `dead`, `mention`, `drop`, `assert`,
+  `brk`, `cont`, `ret`, `call_rel`. -/
+  | leaf (rule : String)
+  /-- `Wp.seq`, its assertion left to unification. -/
+  | seq (a b : Plan)
+  /-- `Wp.loop` with the certificate's invariant number `inv` (pre-order). -/
+  | loop (inv : Nat) (body : Plan)
+  /-- `Wp.switch` or `Wp.switchd` (`rule`), then `WpCases` with a plan per case, the default last. -/
+  | switch (rule : String) (cases : List Plan)
+  deriving Inhabited, Repr
+
+/-- How many cases-splits `rsSplit` makes along one branch. -/
+def splitDepth : Nat := 4
+
+/-- Whether `e` is a hypothesis judgment of the signature that a split may invert. -/
+def splittable (ty : Expr) : MetaM Bool := do
+  let ty ← instantiateMVars ty
+  unless ty.getAppFn.isConst do return false
+  let n := ty.getAppFn.constName!
+  unless (`LambdaHoare.Rust.Llbc).isPrefixOf n do return false
+  unless ← isProp ty do return false
+  let some (.inductInfo _) := (← getEnv).find? n | return false
+  return !keptJudgments.contains n
+
+/-- Try to close the main goal by arithmetic (`rs_arith` on `False`). -/
+def tryArith : TacticM Bool := do
+  let saved ← saveState
+  try
+    evalTactic (← `(tactic| (exfalso; rs_arith)))
+    if (← getGoals).isEmpty then return true
+    saved.restore; return false
+  catch _ => saved.restore; return false
+
+/-- Symbolic inversion of the main goal's hypotheses (`rs_inv`), then: a goal arithmetic refutes
+is closed; otherwise a judgment with several live cases is split and each case treated the same
+way, at most `depth` times. Returns the goals left. -/
+partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
+  try evalTactic (← `(tactic| rs_inv)) catch _ => pure ()
+  let gs ← getGoals
+  let mut out := []
+  for g in gs do
+    setGoals [g]
+    if ← tryArith then continue
+    if depth = 0 then out := out ++ [g]; continue
+    let hyps := (← g.getDecl).lctx.decls.toArray.filterMap id |>.filter (!·.isImplementationDetail)
+    let mut split := false
+    for h in hyps.reverse do
+      unless ← g.withContext (splittable h.type) do continue
+      let saved ← saveState
+      try
+        let subs ← g.cases h.fvarId
+        if subs.size < 2 then saved.restore; continue
+        split := true
+        for sg in subs do
+          setGoals [sg.mvarId]
+          out := out ++ (← rsSplit (depth - 1))
+        break
+      catch _ => saved.restore
+    unless split do out := out ++ [g]
+  setGoals out
+  return out
+
+/-- Apply leaf rule `r` to the main goal and close its premises symbolically. -/
+def runLeaf (r : String) : TacticM (List MVarId) := do
+  let tac ← match r with
+    | "nop" => `(tactic| refine Wp.nop ?_)
+    | "mention" => `(tactic| refine Wp.mention ?_)
+    | "ret" => `(tactic| refine Wp.ret ?_)
+    | "brk" => `(tactic| refine Wp.brk ?_)
+    | "cont" => `(tactic| refine Wp.cont ?_)
+    | "live" => `(tactic| refine Wp.live (fun _ _ => ?_))
+    | "dead" => `(tactic| refine Wp.dead (fun _ _ => ?_))
+    | "drop" => `(tactic| refine Wp.drop (fun _ _ => ?_))
+    | "assign" => `(tactic| refine Wp.assign (fun _ _ _ _ => ?_))
+    | "assert" => `(tactic| refine Wp.assert (fun _ _ _ _ => ?_))
+    | "call_rel" => `(tactic| refine Wp.call_rel (fun _ _ _ _ => ?_))
+    | _ => throwError "lh_rs_wp: no Wp rule {r}"
+  try evalTactic tac
+  catch e => throwError "lh_rs_wp: rule Wp.{r} does not apply: {e.toMessageData}"
+  rsSplit
+
+/-- Run plan `p` on the main goal `Wp F Γ s Q S`; return the goals left, each an outcome to be
+judged by `Q` (`Good Q o`). -/
+partial def runPlan (p : Plan) : TacticM (List MVarId) := do
+  match p with
+  | .leaf r => runLeaf r
+  | .seq a b =>
+    evalTactic (← `(tactic| refine Wp.seq _ ?_ (fun _ h => h)))
+    let gs ← runPlan a
+    let mut out := []
+    for g in gs do
+      setGoals [g]
+      let saved ← saveState
+      try
+        evalTactic (← `(tactic| refine good_ok ?_))
+        evalTactic (← `(tactic| try dsimp only))
+      catch _ =>
+        saved.restore
+        out := out ++ [g]
+        continue
+      out := out ++ (← runPlan b)
+    setGoals out
+    return out
+  | .loop _ _ => throwError "lh_rs_wp: loops need a certificate invariant (Wp.loop)"
+  | .switch _ _ => throwError "lh_rs_wp: switch plans are not supported yet"
+
+/-- Unfold hypothesis `h` to weak-head normal form at reducible transparency (a generated
+specification's `pre` to its `match`). -/
+elab "whnfR_at " h:ident : tactic => withMainContext do
+  let d ← getLocalDeclFromUserName h.getId
+  let ty ← whnfR (← instantiateMVars d.type)
+  liftMetaTactic fun g => return [← g.replaceLocalDeclDefEq d.fvarId ty]
+
+/-- The goal at weak-head normal form, reducible transparency. -/
+elab "whnfR_goal" : tactic => liftMetaTactic fun g => do
+  return [← g.replaceTargetDefEq (← whnfR (← instantiateMVars (← g.getType)))]
+
+/-- A function's entry in its table: `Lookup_fn F g D`. -/
+macro "rs_lookup" : tactic => `(tactic| repeat (first
+  | exact Lookup_fn.lookup_fn_body
+  | refine Lookup_fn.lookup_fn_body_miss ?_ (by repeat constructor)
+  | refine Lookup_fn.lookup_fn_opaque_miss ?_ (by repeat constructor)
+  | refine Lookup_fn.lookup_fn_builtin_miss ?_ (by repeat constructor)))
+
+/-- What a postcondition asks, once the outcome is known: arithmetic, or computation. -/
+macro "rs_post" : tactic => `(tactic| first
+  | rs_arith
+  | decide
+  | (simp_all; done)
+  | omega)
+
+/-- The outcome `o` of the whole body is acceptable: `Good (retQ spec as) o`, under the
+sequence's `onOk`s. -/
+macro "rs_close_ret" : tactic => `(tactic| first
+  | exact Or.inl rfl
+  | (refine Or.inr ⟨?_, fun _ e => nomatch e⟩
+     try simp only [onOk]
+     intro c hr
+     rs_inv
+     first
+     | exact Or.inl rfl
+     | (right
+        refine ⟨_, _, rfl, ?_⟩
+        whnfR_goal
+        simp only [mutFinals, callerLocal, callerLocal.nth, List.length, List.range,
+          List.range.loop, List.zip, List.zipWith, List.filterMap]
+        rs_post)))
+
+/-- Prove `FnHolds ext F g spec`, with no contracts for callees, by the plan `p` for `g`'s body.
+Throws with the goals left when the plan does not close. -/
+def runFn (p : Plan) : TacticM Unit := do
+  evalTactic (← `(tactic| apply fnProvable_holds (Γ := fun _ => none)))
+  evalTactic (← `(tactic| refine ⟨fun _ _ h => (by cases h), ?_, ?_, ?_, ?_⟩))
+  let gs ← getGoals
+  let [_, _, gl, gb] := gs | throwError "lh_rs_wp: unexpected FnProvable shape ({gs.length} goals)"
+  setGoals [gl]
+  evalTactic (← `(tactic| rs_lookup))
+  unless (← getGoals).isEmpty do throwError "lh_rs_wp: the function is not a body in the table"
+  setGoals [gb]
+  evalTactic (← `(tactic| intro args tr hpre htr Fr K hm))
+  evalTactic (← `(tactic| whnfR_at hpre))
+  evalTactic (← `(tactic| try split at hpre))
+  evalTactic (← `(tactic| all_goals try exact hpre.elim))
+  let entries ← getGoals
+  let mut left := []
+  for g in entries do
+    setGoals [g]
+    evalTactic (← `(tactic| simp only [argsOf, List.length, List.range, List.range.loop, List.zip,
+      List.zipWith, List.map, vlist, Arg.value, num] at hm))
+    evalTactic (← `(tactic| rs_inv))
+    evalTactic (← `(tactic| refine ⟨rfl, fun Fs N' Tr hE => ?_⟩))
+    evalTactic (← `(tactic| simp only [entryState, List.length, List.range, List.range.loop,
+      List.zip, List.zipWith, List.map, vlist, Arg.lender, num] at hE))
+    evalTactic (← `(tactic| cases hE))
+    for r in ← runPlan p do
+      setGoals [r]
+      try evalTactic (← `(tactic| rs_close_ret))
+      catch _ => left := left ++ [r]
+  unless left.isEmpty do
+    let shown ← left.mapM fun g => do return m!"{g}"
+    throwError m!"lh_rs_wp: {left.length} goal(s) left:\n{MessageData.joinSep shown "\n\n"}"
+  setGoals []
+
+/-- `lh_rs_wp_plan p`: `runFn` with the plan `p`, a closed term of type `Plan`. -/
+syntax (name := lhRsWpPlan) "lh_rs_wp_plan " term : tactic
+
+@[tactic lhRsWpPlan] def evalLhRsWpPlan : Tactic := fun stx => do
+  let e ← Term.elabTermEnsuringType stx[1] (mkConst ``Plan)
+  let p ← unsafe evalExpr Plan (mkConst ``Plan) (← instantiateMVars e)
+  withMainContext (runFn p)
+
+end LambdaHoare.Rust.Proof
