@@ -5,3 +5,4 @@ import LambdaHoareRust.Values
 import LambdaHoareRust.Run
 import LambdaHoareRust.Translate
 import LambdaHoareRust.ExecFacts
+import LambdaHoareRust.EqFacts

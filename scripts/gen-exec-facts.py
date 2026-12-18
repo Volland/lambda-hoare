@@ -16,6 +16,9 @@
 The generated file is untrusted: the kernel checks every theorem.
 
 Usage: python3 -I scripts/gen-exec-facts.py [--check] [--modes]
+
+It also writes rust/LambdaHoareRust/ExecFn.lean, the proof-carrying interpreter (`J?` per moded
+judgment) behind `exec?`.
 """
 # @tg: implements:: [[openspec:rs-semantics#Exec is deterministic and fuel-adequate]]
 import re
@@ -26,6 +29,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SIG = ROOT / "rust" / "elpi" / "lh_rs_sig.elpi"
 EXPORT = ROOT / "rust" / "LambdaHoareRust" / "Llbc.lean"
 OUT = ROOT / "rust" / "LambdaHoareRust" / "Det.lean"
+OUT_FN = ROOT / "rust" / "LambdaHoareRust" / "ExecFn.lean"
+
+# The fuel each helper judgment (outside the `exec` block) starts with: a bound on the height of
+# its derivations, far above what any value of the semantics needs (bit strings are at most 128
+# bits long), so that `exec?`'s fuel counts the `exec` block's nesting only.
+HELPER_FUEL = 100000
 
 ENTRY = ("exec", {0, 1, 2})
 
@@ -311,18 +320,198 @@ def generate():
     return "\n".join(out) + "\n", ins, count
 
 
+# ---- the interpreter ----------------------------------------------------------------------------
+
+class Gen:
+    """Lean code of one clause as a term of type `Option (result of its judgment)`."""
+
+    def __init__(self, ins, arity, exec_block):
+        self.ins, self.arity, self.exec_block = ins, arity, exec_block
+        self.fresh = 0
+        # constructor -> number of constructors of its type, from the export
+        self.ctors, typ, count = {}, None, {}
+        for line in EXPORT.read_text().split("\n"):
+            m = re.match(r"inductive (\w+) : Type where", line)
+            if m:
+                typ = m.group(1)
+                continue
+            m = re.match(r"  \| (\w+)", line)
+            if m and typ:
+                self.ctors[m.group(1)] = typ
+                count[typ] = count.get(typ, 0) + 1
+            elif not line.startswith("  |"):
+                typ = None if not line.startswith("inductive") else typ
+        self.ctors = {c: count[ty] for c, ty in self.ctors.items()}
+
+    def var(self, v):
+        return f"«{v}»"
+
+    def refutable(self, t):
+        """Whether a pattern can fail: it has a constructor of a type with several."""
+        if isinstance(t, str):
+            return not t[0].isupper() and self.ctors.get(t, 2) > 1
+        if len(t) == 1:
+            return self.refutable(t[0])
+        return self.ctors.get(t[0], 2) > 1 or any(self.refutable(x) for x in t[1:])
+
+    def term(self, t, ren):
+        """A ground term (all variables bound) as a Lean term; `ren` maps duplicates to originals."""
+        if isinstance(t, str):
+            return self.var(ren.get(t, t)) if t[0].isupper() else f".{t}"
+        if len(t) == 1:
+            return self.term(t[0], ren)
+        return "(" + " ".join(self.term(x, ren) for x in t) + ")"
+
+    def pattern(self, t, bound, dups):
+        """A pattern binding the new variables of `t`; a variable already bound becomes a fresh one,
+        recorded in `dups` to be compared after the match."""
+        if isinstance(t, str):
+            if not t[0].isupper():
+                return f".{t}"
+            if t in bound:
+                self.fresh += 1
+                n = f"{t}__{self.fresh}"
+                dups.append((t, n))
+                return self.var(n)
+            bound.add(t)
+            return self.var(t)
+        if len(t) == 1:
+            return self.pattern(t[0], bound, dups)
+        return "(" + " ".join(self.pattern(x, bound, dups) for x in t) + ")"
+
+    def eqs(self, dups, body):
+        """Compare each duplicate with its original; substitute on equality."""
+        for orig, dup in reversed(dups):
+            body = f"(match decEq {self.var(orig)} {self.var(dup)} with\n | .isTrue rfl => {body}\n | .isFalse _ => none)"
+        return body
+
+    def clause(self, fam, name, ts, fuel_of):
+        head, prems = ts[0], ts[1:]
+        n = self.arity[fam]
+        inp = sorted(self.ins[fam])
+        outs = [i for i in range(n) if i not in self.ins[fam]]
+        bound, dups = set(), []
+        pats = [self.pattern(head[1 + i], bound, dups) for i in inp]
+        refutable = any(self.refutable(head[1 + i]) for i in inp)
+        # build the body from the inside out: first the premises' code, in order
+        steps = []
+        for k, p in enumerate(prems):
+            pf, pa = p[0], p[1:]
+            pin = sorted(self.ins[pf])
+            pout = [i for i in range(len(pa)) if i not in self.ins[pf]]
+            args = " ".join(self.term(pa[i], {}) for i in pin)
+            pd = []
+            opats = [self.pattern(pa[i], bound, pd) for i in pout]
+            call = f"{cap(pf)}? {fuel_of(pf)} {args}".rstrip()
+            pat = f"some ⟨{', '.join(opats + [f'h{k}'])}⟩"
+            steps.append((call, pat, pd))
+        proofs = " ".join(f"h{k}" for k in reversed(range(len(prems))))
+        ctor = f"{cap(fam)}.{name}"
+        outterms = [self.term(head[1 + i], {}) for i in outs]
+        body = f"some ⟨{', '.join(outterms + [f'({ctor} {proofs})' if proofs else ctor])}⟩"
+        for call, pat, pd in reversed(steps):
+            body = f"(match {call} with\n | {pat} => {self.eqs(pd, body)}\n | _ => none)"
+        body = self.eqs(dups, body)
+        if not inp:
+            return body
+        disc = ", ".join(f"x{i}" for i in inp)
+        alt = f"\n | {', '.join('_' for _ in inp)} => none" if refutable else ""
+        return f"(match {disc} with\n | {', '.join(pats)} => {body}{alt})"
+
+
+def cap(name):
+    return name[0].upper() + name[1:]
+
+
+def generate_fn():
+    arity, clauses = signature()
+    ins = modes(arity, clauses)
+    fams = families()
+    exec_block = next(b for name, _, b in fams if name == "Exec")
+    in_exec = {lf_name(name) for name, _, b in fams if b == exec_block}
+    by_fam = {}
+    for name, ts in clauses:
+        by_fam.setdefault(ts[0][0], []).append((name, ts))
+    out = [
+        "import LambdaHoareRust.Llbc",
+        "",
+        "/-!",
+        "A proof-carrying interpreter of the LLBC semantics: for each judgment reachable from `exec`,",
+        "`J? fuel ins` tries `J`'s clauses in order, as ELPI's search does, and returns the outputs with",
+        "the derivation, or `none` when no clause applies within the fuel. Generated by",
+        "scripts/gen-exec-facts.py from rust/elpi/lh_rs_sig.elpi; do not edit. Untrusted: every",
+        "derivation it returns is checked by Lean's type checker.",
+        "",
+        "Fuel bounds the nesting of judgments. The judgments of `exec`'s block (statements, loops,",
+        f"calls) pass their own fuel on; a helper judgment called from it starts with {HELPER_FUEL}.",
+        "-/",
+        "",
+        "set_option linter.unusedVariables false",
+        "set_option maxRecDepth 4096",
+        "",
+        "namespace LambdaHoare.Rust.Llbc",
+        "",
+    ]
+    for line in EXPORT.read_text().split("\n"):
+        m = re.match(r"inductive (\w+) : Type where", line)
+        if m:
+            out.append(f"deriving instance DecidableEq for {m.group(1)}")
+    out.append("")
+    cur = None
+    gen = Gen(ins, arity, in_exec)
+    for name, tys, block in fams:
+        key = lf_name(name)
+        if key not in ins:
+            continue
+        if block != cur:
+            if isinstance(cur, int):
+                out.append("end\n")
+            if isinstance(block, int):
+                out.append("mutual")
+            cur = block
+        inp = sorted(ins[key])
+        outs = [i for i in range(len(tys)) if i not in ins[key]]
+        args = " ".join(f"x{i}" if i in ins[key] else f"y{i}" for i in range(len(tys)))
+        if outs:
+            res = "".join(f"(y{i} : {tys[i]}) ×' " for i in outs) + f"{name} {args}"
+        else:
+            res = f"PLift ({name} {args})"
+        sig = " → ".join([f"(x{i} : {tys[i]})" for i in inp] + [f"Option ({res})"])
+        mine = key in in_exec
+
+        def fuel_of(pf, mine=mine):
+            return "n" if (pf in in_exec) == mine or not mine else str(HELPER_FUEL)
+
+        alts = [gen.clause(key, cname, ts, lambda pf: "n" if (pf in in_exec) or not mine else str(HELPER_FUEL))
+                for cname, ts in by_fam.get(key, [])]
+        body = "\n  <|> ".join(alts) if alts else "none"
+        out.append(f"/-- `{key}`'s clauses, in order. -/")
+        out.append(f"def {name}? : Nat → {sig}")
+        out.append(f"  | 0{''.join(', _' for _ in inp)} => none")
+        out.append(f"  | n + 1{''.join(f', x{i}' for i in inp)} =>")
+        out.append("    " + body.replace("\n", "\n    "))
+        out.append("")
+    if isinstance(cur, int):
+        out.append("end\n")
+    out.append("end LambdaHoare.Rust.Llbc")
+    return "\n".join(out) + "\n"
+
+
 def main():
     text, ins, count = generate()
     if "--modes" in sys.argv:
         for f in sorted(ins):
             print(f, sorted(ins[f]))
         return
+    fn = generate_fn()
     if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text() != text:
-            sys.exit(f"gen-exec-facts: {OUT.relative_to(ROOT)} is out of date; run scripts/gen-exec-facts.py")
-        print(f"gen-exec-facts: up to date ({count} uniqueness theorems)")
+        for path, want in ((OUT, text), (OUT_FN, fn)):
+            if not path.exists() or path.read_text() != want:
+                sys.exit(f"gen-exec-facts: {path.relative_to(ROOT)} is out of date; run scripts/gen-exec-facts.py")
+        print(f"gen-exec-facts: up to date ({count} uniqueness theorems, {len(ins)} interpreter functions)")
         return
     OUT.write_text(text)
+    OUT_FN.write_text(fn)
     print(f"gen-exec-facts: wrote {OUT.relative_to(ROOT)} ({count} uniqueness theorems, {len(ins)} judgments moded)")
 
 

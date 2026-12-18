@@ -1374,3 +1374,41 @@ Each generated contract is a `match` on the arguments whose quantifier-free clau
 Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R2 (`rust/elpi/lh_rs_spec.elpi`, `rust/crates/cargo-lh/src/spec.rs`, `rust/tests/conformance/run.py`).
 
 The design had the `lh-spec` macro emit the evaluator. `cargo lh` emits it instead (`spec_eval.rs`), because it holds the parsed spec and the parameter types from Charon. Each checked clause is also emitted alone as a `Spec` (`Check.lean`), so a disagreement names the clause. `rust/tests/Translate/Specs.lean` proves the `match` form equal to the existential form the scenarios state. Quantified and `_lean` clauses are listed for review in `specs.md`.
+
+## Uniqueness by recursors and a mode analysis
+
+Each judgment reachable from `exec` gets a uniqueness theorem `J.det`, with input and output positions from a groundness mode analysis of the signature, proved per mutual block by the recursors (`det_rec`) and an inversion tactic (`det_tac`).
+
+- motivated_by:: [[decisions#LF premises are written in search order]]
+- motivated_by:: [[decisions#Stuck states are faults]]
+
+Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R1b (`scripts/gen-exec-facts.py`, `rust/LambdaHoareRust/Det.lean`, `DetTac.lean`).
+
+The analysis starts from `exec`'s inputs and widens an input to an output only when the family stays well-moded and its clause heads do not overlap on the other inputs; `nsmem` is listed by hand. 224 judgments are moded and 203 have outputs. A handful of forward lemmas on numbers and bits (`DetFacts.lean`) close the cases where two clauses overlap on their heads but not on their premises.
+
+<option id="structural" outcome="rejected">
+
+Mutual structural recursion through `cases` with recursive calls: the kernel rejected the terms with an application type mismatch.
+
+</option>
+
+## exec? is a generated proof-carrying interpreter
+
+`exec?` runs `ExecFn.lean`, generated from the signature: one function per moded judgment that tries its clauses in order and returns the outputs with the derivation, so `exec?_sound` is immediate.
+
+- motivated_by:: [[decisions#Uniqueness by recursors and a mode analysis]]
+
+Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R1b (`rust/LambdaHoareRust/ExecFn.lean`, `ExecFacts.lean`).
+
+Fuel bounds the nesting of the `exec` block (statements, loop iterations, calls); helpers start with a constant fuel of 100000. The design had a hand-written `exec?` with a soundness proof by induction on fuel; generating it keeps it in step with the clauses.
+
+## push2's specification is over Vec<u32>
+
+`push2Spec` admits an argument whose view is a list of `u32` values, as the Rust type `&mut Vec<u32>` says; with any `Val` as element the theorem is false.
+
+- motivated_by:: [[decisions#Stuck states are faults]]
+
+Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R1b (`rust/tests/Semantics.lean`).
+
+ELPI found the counterexample: with the vector `[v_mloan 0]` and a `TraceOk` trace the call ends in `co_fault f_stuck`. The owner chose to narrow the precondition rather than prove a weaker post; the counterexample is kept as a regression note next to the spec.
+

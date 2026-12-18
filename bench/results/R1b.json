@@ -1,0 +1,44 @@
+{
+ "axioms": {
+  "break3_call": [
+   "propext"
+  ],
+  "exec?_sound": [
+   "propext"
+  ],
+  "exec_deterministic": [],
+  "get_in_safe": [
+   "propext"
+  ],
+  "push2_holds": [
+   "propext"
+  ]
+ },
+ "change": "r1b-llbc-metatheory",
+ "elaboration_wall_s": {
+  "Det.lean (203 uniqueness theorems, det_rec + det_tac)": 7.6,
+  "EqFacts.lean": 1.0,
+  "ExecFn.lean (224 proof-carrying interpreter functions)": 4.4,
+  "tests/Semantics.lean (push2_holds by inv_tac about 22 s)": 27.0
+ },
+ "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+ "lean_toolchain": "leanprover/lean4:v4.35.0",
+ "lines": {
+  "Det.lean": 2174,
+  "DetFacts.lean": 64,
+  "DetTac.lean": 380,
+  "EqFacts.lean": 133,
+  "ExecFacts.lean": 34,
+  "ExecFn.lean": 5114,
+  "gen-exec-facts.py": 519
+ },
+ "machine": "Darwin arm64 (Apple M2 Max)",
+ "modes": {
+  "judgments_moded": 224,
+  "override": [
+   "nsmem"
+  ],
+  "with_outputs": 203
+ },
+ "note": "Single-file `lake env lean` wall times; totality moved to R1c (owner, 2026-12-18)."
+}

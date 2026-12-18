@@ -16,7 +16,15 @@ repeatedly, in this order:
 * uses `J.det` on two hypotheses `J ins o₁` and `J ins o₂`, then substitutes or refutes `o₁ = o₂`;
 * applies an induction hypothesis `∀ o', J ins o' → o = o'` to a hypothesis it fits;
 * inverts a hypothesis with a constructor among its indices when one rule fits it.
-It closes the goal by `rfl` (splitting a conjunction) as soon as it can.
+It closes the goal by `rfl` (splitting a conjunction) as soon as it can. A forward lemma is not
+applied when its conclusion is already in the context or is made of trivial equations.
+
+`inv_tac [lemmas]` is `det_tac` for proofs about one program (`push2_holds`): when no cheap step
+applies, it also inverts a hypothesis whose other cases are refuted by a short search (at most
+three single-case inversions of the hypotheses each case adds, or a forward lemma proving
+`False`). It leaves the goals it cannot close. Inversions that failed once are cached by their
+type. `inv_on J` inverts the first hypothesis of judgment `J`, keeping every case. Setting the
+environment variable `LH_DET_TRACE` prints each inversion `inv_tac` makes.
 -/
 
 namespace LambdaHoare.Rust.Det
@@ -55,9 +63,18 @@ def indicesFixed (ty : Expr) : MetaM Bool := do
     let a ← whnfR a
     return a.getAppFn.isConst && (← isConstructorApp a)
 
+/-- A conjunction of equations whose sides are already equal. -/
+partial def trivialConcl (ty : Expr) : MetaM Bool := do
+  if ty.isAppOfArity ``Eq 3 then return ← isDefEq ty.appFn!.appArg! ty.appArg!
+  if ty.isAppOfArity ``And 2 then
+    return (← trivialConcl ty.appFn!.appArg!) && (← trivialConcl ty.appArg!)
+  if ty.isConstOf ``True then return true
+  return false
+
+mutual
 /-- One step of `det_tac`; `none` when no step applies. `fwd` are forward lemmas `P → Q`, applied
 to a hypothesis `P` when no hypothesis `Q` is present yet. -/
-def step (fwd : Array Name) (g : MVarId) : MetaM (Option (List MVarId)) := g.withContext do
+partial def step (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))) (depth : Nat) (g : MVarId) : MetaM (Option (List MVarId)) := g.withContext do
   let hyps := (← getLCtx).decls.toArray.filterMap id |>.filter (fun d => !d.isImplementationDetail)
   -- forward lemmas: instantiate each premise that is a proposition by a hypothesis
   for lem in fwd do
@@ -88,6 +105,8 @@ def step (fwd : Array Name) (g : MVarId) : MetaM (Option (List MVarId)) := g.wit
           return some []
         let dup ← hyps.anyM fun d => do isDefEq (← instantiateMVars d.type) ty
         if dup then saved.restore; continue
+        -- a conclusion made of trivial equations says nothing
+        if ← trivialConcl ty then saved.restore; continue
         let (_, g') ← g.note `hfwd pf
         return some [g']
       catch _ => saved.restore
@@ -105,12 +124,14 @@ def step (fwd : Array Name) (g : MVarId) : MetaM (Option (List MVarId)) := g.wit
     let ty ← instantiateMVars h.type
     if ty.getAppFn.isConst && (← isProp ty) then
       if let some (.inductInfo _) := (← getEnv).find? ty.getAppFn.constName! then
+        if (← cache.get).contains (0, ty) then continue
         let saved ← saveState
         try
           let gs ← g.cases h.fvarId
           if gs.isEmpty then return some []
           saved.restore
         catch _ => saved.restore
+        cache.modify (·.insert (0, ty))
   -- two derivations of the same family on the same inputs
   for h1 in hyps do
     let t1 ← instantiateMVars h1.type
@@ -147,21 +168,33 @@ def step (fwd : Array Name) (g : MVarId) : MetaM (Option (List MVarId)) := g.wit
               return some gs
         saved.restore
       catch _ => saved.restore
-  -- an inversion with one case and a constructor among its indices: it only adds premises
+  -- an inversion with a constructor among its indices that leaves one case once the cases with
+  -- an absurd premise are closed: it only adds premises
   for h in hyps do
     let ty ← instantiateMVars h.type
     if ty.getAppFn.isConst && (← isProp ty) && (← indicesFixed ty) then
       if let some (.inductInfo _) := (← getEnv).find? ty.getAppFn.constName! then
+        if (← cache.get).contains (depth, ty) then continue
         let saved ← saveState
         try
+          let old ← g.withContext do
+            return (← getLCtx).decls.toList.filterMap (·.map (·.fvarId))
           let gs ← g.cases h.fvarId
-          if gs.size == 1 then return some (gs.toList.map (·.mvarId))
+          let mut open_ : Array MVarId := #[]
+          for sg in gs do
+            unless ← refutes fwd cache depth old sg.mvarId do open_ := open_.push sg.mvarId
+          if open_.size ≤ 1 then
+            if (← IO.getEnv "LH_DET_TRACE").isSome then
+              IO.eprintln s!"inv d{depth} {ty.getAppFn.constName!} {gs.size}->{open_.size} hyps={hyps.size}"
+            return some open_.toList
           saved.restore
         catch _ => saved.restore
+        cache.modify (·.insert (depth, ty))
   return none
 
 /-- Run `step` until the goals close or no step applies. -/
-partial def loop (fwd : Array Name) (g : MVarId) (fuel : Nat := 200) : MetaM (List MVarId) := do
+partial def loop (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))) (g : MVarId) (fuel : Nat := 200) (depth : Nat := 1) :
+    MetaM (List MVarId) := do
   if fuel = 0 then return [g]
   if (← g.isAssigned) then return []
   try
@@ -172,13 +205,77 @@ partial def loop (fwd : Array Name) (g : MVarId) (fuel : Nat := 200) : MetaM (Li
     let saved ← saveState
     try
       let gs ← g.apply (mkConst ``And.intro)
-      let rest ← gs.mapM (loop fwd · (fuel - 1))
+      let rest ← gs.mapM (loop fwd cache · (fuel - 1) depth)
       if rest.all (·.isEmpty) then return []
       saved.restore
     catch _ => saved.restore
-  match ← step fwd g with
-  | some gs => return (← gs.mapM (loop fwd · (fuel - 1))).flatten
+  -- the cheap steps first; the deep search for absurd cases only when none applies
+  let r ← match ← step fwd cache 1 g with
+    | some gs => pure (some gs)
+    | none => if depth > 1 then step fwd cache depth g else pure none
+  match r with
+  | some gs => return (← gs.mapM (loop fwd cache · (fuel - 1) depth)).flatten
   | none => return [g]
+
+/-- Whether `g` has a hypothesis that cannot hold, found by following inversions with a
+constructor among their indices that leave at most one case (greedy: such an inversion loses
+nothing), up to `fuel` of them. `g` is left untouched when it has none. -/
+partial def refutes (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))) (depth : Nat) (old : List FVarId) (g : MVarId) :
+    MetaM Bool := do
+  if depth ≤ 1 then return false
+  let saved ← saveState
+  if ← chase fwd cache old g 3 then return true
+  saved.restore
+  return false
+
+/-- See `refutes`. -/
+partial def chase (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))) (old : List FVarId) (g : MVarId) (fuel : Nat) :
+    MetaM Bool := g.withContext do
+  if fuel = 0 then return false
+  let all := (← getLCtx).decls.toArray.filterMap id |>.filter (fun d => !d.isImplementationDetail)
+  -- only the hypotheses the inversions added: the old ones were already there before
+  let hyps := all.filter (fun d => !old.contains d.fvarId)
+  -- a forward lemma that proves `False`
+  for lem in fwd do
+    for h in hyps do
+      let saved ← saveState
+      try
+        let c ← mkConstWithFreshMVarLevels lem
+        let (ms, _, concl) ← forallMetaTelescopeReducing (← inferType c)
+        unless (← instantiateMVars concl).isConstOf ``False do saved.restore; continue
+        let props ← ms.filterM fun m => do isProp (← inferType m)
+        let some m0 := props[0]? | saved.restore; continue
+        unless ← isDefEq (← inferType m0) h.type do saved.restore; continue
+        m0.mvarId!.assign h.toExpr
+        let mut ok := true
+        for m in props.extract 1 props.size do
+          let mty ← instantiateMVars (← inferType m)
+          let mut found := false
+          for h' in all do
+            if ← isDefEq mty h'.type then
+              m.mvarId!.assign h'.toExpr; found := true; break
+          unless found do ok := false; break
+        unless ok do saved.restore; continue
+        let pf ← instantiateMVars (mkAppN c ms)
+        if pf.hasExprMVar then saved.restore; continue
+        g.assign (← mkFalseElim (← g.getType) pf)
+        return true
+      catch _ => saved.restore
+  for h in hyps do
+    let ty ← instantiateMVars h.type
+    unless ty.getAppFn.isConst && (← isProp ty) do continue
+    let some (.inductInfo _) := (← getEnv).find? ty.getAppFn.constName! | continue
+    unless ← indicesFixed ty do continue
+    let saved ← saveState
+    try
+      let gs ← g.cases h.fvarId
+      if gs.isEmpty then return true
+      if let #[sg] := gs then
+        if ← chase fwd cache old sg.mvarId (fuel - 1) then return true
+      saved.restore
+    catch _ => saved.restore
+  return false
+end
 
 /-- The conjuncts of a right-nested conjunction. -/
 partial def conjs (e : Expr) : List Expr :=
@@ -254,16 +351,38 @@ elab "det_rec" : tactic => do
     g.assign pf
     replaceMainGoal goals.toList
 
-/-- `det_tac [lemmas]`: close a uniqueness goal after inversion (see the module docstring). -/
+/-- `det_tac [lemmas]`: close a uniqueness goal after inversion (see the module docstring).
+`inv_tac [lemmas]` is the same with a deeper search for the absurd cases of an inversion, for
+proofs about one program; it leaves the goals it cannot close. -/
 syntax (name := detTac) "det_tac" (" [" ident,* "]")? : tactic
+@[inherit_doc detTac] syntax (name := invTac) "inv_tac" (" [" ident,* "]")? : tactic
+
+def runDet (ids : Option (Syntax.TSepArray `ident ",")) (depth : Nat) : TacticM Unit := do
+  let names ← match ids with
+    | some ids => ids.getElems.mapM fun i => realizeGlobalConstNoOverload i
+    | none => pure #[]
+  let gs ← getGoals
+  let cache ← IO.mkRef {}
+  let rest ← gs.mapM fun g => loop names cache g 400 depth
+  setGoals rest.flatten
 
 elab_rules : tactic
-  | `(tactic| det_tac $[[$ids,*]]?) => do
-    let names ← match ids with
-      | some ids => ids.getElems.mapM fun i => realizeGlobalConstNoOverload i
-      | none => pure #[]
-    let gs ← getGoals
-    let rest ← gs.mapM fun g => loop names g
-    setGoals rest.flatten
+  | `(tactic| det_tac $[[$ids,*]]?) => runDet ids 1
+  | `(tactic| inv_tac $[[$ids,*]]?) => runDet ids 3
+
+/-- `inv_on J`: invert the first hypothesis whose judgment is `J`, keeping every case. -/
+syntax (name := invOn) "inv_on " ident : tactic
+
+elab_rules : tactic
+  | `(tactic| inv_on $j:ident) => do
+    let n ← realizeGlobalConstNoOverload j
+    let g ← getMainGoal
+    let gs ← g.withContext do
+      let hyps := (← getLCtx).decls.toArray.filterMap id |>.filter (fun d => !d.isImplementationDetail)
+      for h in hyps do
+        if (← instantiateMVars h.type).getAppFn.isConstOf n then
+          return (← g.cases h.fvarId).toList.map (·.mvarId)
+      throwError "inv_on: no hypothesis of {n}"
+    replaceMainGoal gs
 
 end LambdaHoare.Rust.Det

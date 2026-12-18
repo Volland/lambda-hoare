@@ -55,3 +55,31 @@ import Translate.Specs
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.incr_post_iff
 /-- info: 'LambdaHoare.Rust.Out.s5_conformance.get_or_zero_none' depends on axioms: [propext] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.get_or_zero_none
+
+-- R1b: determinism, the interpreter and the statement theorems (rust/LambdaHoareRust/ExecFacts.lean,
+-- rust/tests/Semantics.lean).
+-- @tg: verifies:: [[openspec:rs-semantics#Exec is deterministic and fuel-adequate#Determinism is axiom-clean]]
+/-- info: 'LambdaHoare.Rust.Llbc.exec_deterministic' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.exec_deterministic
+/-- info: 'LambdaHoare.Rust.Llbc.exec?_sound' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.exec?_sound
+/-- info: 'LambdaHoare.Rust.get_in_body' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.get_in_body
+/-- info: 'LambdaHoare.Rust.get_in_safe' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.get_in_safe
+/-- info: 'LambdaHoare.Rust.break3_call' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.break3_call
+/-- info: 'LambdaHoare.Rust.break3_call_exec' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.break3_call_exec
+-- @tg: verifies:: [[openspec:rs-semantics#Safe, TraceOk and FnHolds#push2 holds under its contract for every trace]]
+/-- info: 'LambdaHoare.Rust.push2_holds' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.push2_holds
+/-- info: 'LambdaHoare.Rust.vlist_inj' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.vlist_inj
+/-- info: 'LambdaHoare.Rust.Dob.u32s' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Dob.u32s
+-- The generated uniqueness lemmas of Det.lean are covered through exec_deterministic above.
+/-- info: 'LambdaHoare.Rust.Llbc.Veq.eq' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Veq.eq
+/-- info: 'LambdaHoare.Rust.Llbc.Kne.irrefl' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Kne.irrefl

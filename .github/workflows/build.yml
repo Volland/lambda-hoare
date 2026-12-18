@@ -66,5 +66,6 @@ jobs:
         run: |
           (cd rust && lake build lh-rs && cargo test --workspace)
           python3 -I scripts/gen-rs-printer.py --check
+          python3 -I scripts/gen-exec-facts.py --check
           python3 -I scripts/check-rs-translator.py
           python3 -I scripts/check-rs-translator.py --self-test
