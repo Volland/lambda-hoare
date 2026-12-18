@@ -54,7 +54,10 @@ def tryArith : TacticM Bool := do
     evalTactic (← `(tactic| (exfalso; rs_arith)))
     if (← getGoals).isEmpty then return true
     saved.restore; return false
-  catch _ => saved.restore; return false
+  catch e =>
+    if (← IO.getEnv "LH_RS_TRACE").isSome then
+      IO.eprintln s!"arith failed: {(← e.toMessageData.toString).take 600}"
+    saved.restore; return false
 
 /-- Symbolic inversion of the main goal's hypotheses (`rs_inv`), then: a goal arithmetic refutes
 is closed; otherwise a judgment with several live cases is split and each case treated the same
@@ -65,7 +68,9 @@ partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
   let mut out := []
   for g in gs do
     setGoals [g]
-    if ← tryArith then continue
+    if ← tryArith then
+      if (← IO.getEnv "LH_RS_TRACE").isSome then IO.eprintln "arith closed"
+      continue
     if depth = 0 then out := out ++ [g]; continue
     let hyps := (← g.getDecl).lctx.decls.toArray.filterMap id |>.filter (!·.isImplementationDetail)
     let mut split := false
@@ -75,6 +80,8 @@ partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
       try
         let subs ← g.cases h.fvarId
         if subs.size < 2 then saved.restore; continue
+        if (← IO.getEnv "LH_RS_TRACE").isSome then
+          IO.eprintln s!"split d{depth} {(← instantiateMVars h.type).getAppFn.constName!} -> {subs.size}"
         split := true
         for sg in subs do
           setGoals [sg.mvarId]
@@ -85,8 +92,72 @@ partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
   setGoals out
   return out
 
+/-- The typing definitions a precondition unfolds to. -/
+def tyConsts : List Name :=
+  [``ArgsTy, ``Val.HasTy, ``Val.AllTy, ``Val.VariantTy, ``Val.FieldsTy]
+
+/-- The variable a typing hypothesis waits on to unfold: the value of `HasTy v t` (not for
+slices, whose elements stay symbolic), the variant number of `VariantTy fs n vs`, the fields of
+`FieldsTy fs ts`. -/
+def tyStuck? (ty : Expr) : MetaM (Option FVarId) := do
+  let ty ← instantiateMVars ty
+  if ty.isAppOfArity ``ArgsTy 2 then
+    let as ← whnfR (ty.getArg! 0)
+    if as.isFVar then return some as.fvarId!
+    if as.isAppOfArity ``List.cons 3 && (as.getArg! 1).isFVar then return some (as.getArg! 1).fvarId!
+  if ty.isAppOfArity ``Val.HasTy 2 then
+    let v := ty.getArg! 0
+    let t ← whnf (ty.getArg! 1)
+    if v.isFVar && !t.isAppOf ``Ty.slice && !t.isConstOf ``Ty.any then return some v.fvarId!
+  if ty.isAppOfArity ``Val.VariantTy 3 then
+    let n := ty.getArg! 1
+    if n.isFVar then return some n.fvarId!
+  if ty.isAppOfArity ``Val.FieldsTy 2 then
+    let fs := ty.getArg! 0
+    if fs.isFVar then return some fs.fvarId!
+  return none
+
+/-- Split the argument values by their types: case on a value a typing hypothesis waits on,
+unfold the typing definitions, drop the cases they rule out; at most `fuel` splits deep. -/
+partial def rsTypes (fuel : Nat := 8) : TacticM Unit := do
+  let gs ← getGoals
+  let mut out := []
+  for g in gs do
+    setGoals [g]
+    evalTactic (← `(tactic| try simp only [ArgsTy, Val.HasTy, Val.AllTy, Val.VariantTy,
+      Val.FieldsTy, Ity.width, true_and, and_true, and_self] at *))
+    if (← getGoals).isEmpty then continue
+    liftMetaTactic fun g => return [← g.casesAnd]
+    for g' in ← getGoals do
+      let stuck ← g'.withContext do
+        for d in (← getLCtx) do
+          if d.isImplementationDetail then continue
+          if let some v ← tyStuck? d.type then return some v
+        return none
+      match stuck, fuel with
+      | some v, k + 1 =>
+        let subs ← g'.cases v
+        setGoals (subs.toList.map (·.mvarId))
+        rsTypes k
+        out := out ++ (← getGoals)
+      | _, _ => out := out ++ [g']
+  setGoals out
+
 /-- Apply leaf rule `r` to the main goal and close its premises symbolically. -/
 def runLeaf (r : String) : TacticM (List MVarId) := do
+  if r == "absurd" then
+    evalTactic (← `(tactic| exfalso))
+    let left ← rsSplit
+    unless left.isEmpty do
+      if (← IO.getEnv "LH_RS_TRACE").isSome then
+        left.head!.withContext do
+          for d in (← getLCtx) do
+            if d.isImplementationDetail then continue
+            let ty ← instantiateMVars d.type
+            if (← isProp ty) && ty.approxDepth.toNat < 40 then
+              IO.eprintln s!"  {d.userName} : {(← ppExpr ty).pretty.take 400}"
+      throwError "lh_rs_wp: a statement that faults (s_ub, s_panic, s_nomatch) may be reached:\n{← left.head!.getType}"
+    return []
   let tac ← match r with
     | "nop" => `(tactic| refine Wp.nop ?_)
     | "mention" => `(tactic| refine Wp.mention ?_)
@@ -104,6 +175,7 @@ def runLeaf (r : String) : TacticM (List MVarId) := do
   catch e => throwError "lh_rs_wp: rule Wp.{r} does not apply: {e.toMessageData}"
   rsSplit
 
+mutual
 /-- Run plan `p` on the main goal `Wp F Γ s Q S`; return the goals left, each an outcome to be
 judged by `Q` (`Good Q o`). -/
 partial def runPlan (p : Plan) : TacticM (List MVarId) := do
@@ -127,7 +199,56 @@ partial def runPlan (p : Plan) : TacticM (List MVarId) := do
     setGoals out
     return out
   | .loop _ _ => throwError "lh_rs_wp: loops need a certificate invariant (Wp.loop)"
-  | .switch _ _ => throwError "lh_rs_wp: switch plans are not supported yet"
+  | .switch r cases =>
+    let tac ← match r with
+      | "switch" => `(tactic| refine Wp.switch (fun _ h => ?_) (fun _ _ h => ?_))
+      | _ => `(tactic| refine Wp.switchd (fun _ h => ?_) (fun _ _ h => ?_))
+    evalTactic tac
+    let [gf, gc] ← getGoals | throwError "lh_rs_wp: Wp.{r}: unexpected premises"
+    -- the scrutinee does not fault
+    setGoals [gf]
+    let left ← rsSplit
+    unless left.isEmpty do
+      throwError "lh_rs_wp: rule Wp.{r}: the scrutinee may fault:\n{← left.head!.getType}"
+    setGoals [gc]
+    let gs ← rsSplit
+    let mut out := []
+    for g in gs do
+      setGoals [g]
+      out := out ++ (← runCases cases)
+    setGoals out
+    return out
+
+/-- Run the plans of a switch's cases on the main goal `WpCases F Γ Cs V Q S`. -/
+partial def runCases (ps : List Plan) : TacticM (List MVarId) := do
+  match ps with
+  | [] => throwError "lh_rs_wp: a switch with no cases"
+  | [p] =>
+    -- the default (`s_default`), or a last case followed by the default
+    let saved ← saveState
+    let isDefault ← try
+        evalTactic (← `(tactic| refine WpCases.default ?_))
+        pure true
+      catch _ => saved.restore; pure false
+    if isDefault then runPlan p else runCase p []
+  | p :: rest => runCase p rest
+where
+  runCase (p : Plan) (rest : List Plan) : TacticM (List MVarId) := do
+    evalTactic (← `(tactic| refine WpCases.case (fun _ h e => ?_) (fun _ h e => ?_)))
+    let [gh, gm] ← getGoals | throwError "lh_rs_wp: WpCases.case: unexpected premises"
+    let mut out := []
+    setGoals [gh]
+    evalTactic (← `(tactic| subst e))
+    for g in ← rsSplit do
+      setGoals [g]
+      out := out ++ (← runPlan p)
+    setGoals [gm]
+    evalTactic (← `(tactic| subst e))
+    for g in ← rsSplit do
+      setGoals [g]
+      out := out ++ (← runCases rest)
+    return out
+end
 
 /-- Unfold hypothesis `h` to weak-head normal form at reducible transparency (a generated
 specification's `pre` to its `match`). -/
@@ -188,8 +309,7 @@ def runFn (p : Plan) : TacticM Unit := do
   evalTactic (← `(tactic| whnfR_at hpre))
   evalTactic (← `(tactic| try split at hpre))
   evalTactic (← `(tactic| all_goals try exact hpre.elim))
-  evalTactic (← `(tactic| all_goals try simp only [ArgsTy, Val.HasTy, Val.AllTy, Val.VariantTy,
-    Val.FieldsTy, Ity.width, true_and, and_true] at hty))
+  rsTypes
   let entries ← getGoals
   let mut left := []
   for g in entries do

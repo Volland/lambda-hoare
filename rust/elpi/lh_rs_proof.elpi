@@ -25,6 +25,7 @@ r_call_rel : rname.
 r_call : rname.
 r_switch : rname.
 r_switchd : rname.
+r_absurd : rname.
 
 plan : type.
 plans : type.
@@ -73,6 +74,12 @@ hascontract : num -> type.
 wpplan_call : wpplan (s_call G Os P) K K (pl_leaf r_call) <- hascontract G.
 % Wp.call_rel — Proof/Wp.lean:L105
 wpplan_call_rel : wpplan (s_call G Os P) K K (pl_leaf r_call_rel).
+
+% Unreachable — no Wp rule: `s_ub`, `s_panic` and `s_nomatch` fault, so a proof must show the
+% statement is not reached (its context is contradictory: `rs_inv` refutes it).
+wpplan_ub : wpplan s_ub K K (pl_leaf r_absurd).
+wpplan_panic : wpplan s_panic K K (pl_leaf r_absurd).
+wpplan_nomatch : wpplan s_nomatch K K (pl_leaf r_absurd).
 
 % WpCases.case — Proof/Wp.lean:L111
 wpcases_case : wpcases (s_case C B Rest) K0 K2 (pl_cons PB Ps) <- wpplan B K0 K1 PB <- wpcases Rest K1 K2 Ps.

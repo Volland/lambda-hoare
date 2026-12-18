@@ -2,6 +2,7 @@ import LambdaHoareRust
 import S6.Llbc
 import Semantics
 import Translate.Specs
+import Proof.Examples
 
 /-! Track B theorems and their axioms (only `propext`, `Classical.choice`, `Quot.sound`). -/
 
@@ -83,3 +84,14 @@ import Translate.Specs
 #guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Veq.eq
 /-- info: 'LambdaHoare.Rust.Llbc.Kne.irrefl' does not depend on any axioms -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Kne.irrefl
+
+-- R3: functions proved by lh_rs_wp (rust/tests/Proof/Examples.lean).
+-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]
+/-- info: 'LambdaHoare.Rust.Out.s5_conformance.incr_holds' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.incr_holds
+/-- info: 'LambdaHoare.Rust.Out.s5_conformance.get_or_zero_holds' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.get_or_zero_holds
+/-- info: 'LambdaHoare.Rust.Proof.Wp.sound' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Proof.Wp.sound
+/-- info: 'LambdaHoare.Rust.Proof.fnProvable_holds' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Proof.fnProvable_holds
