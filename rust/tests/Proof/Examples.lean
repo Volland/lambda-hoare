@@ -3,6 +3,8 @@ import s5_conformance.Image.incr
 import s5_conformance.Spec.incr
 import s5_conformance.Image.get_or_zero
 import s5_conformance.Spec.get_or_zero
+import s5_conformance.Image.mid
+import s5_conformance.Spec.mid
 
 /-!
 Rust functions of `examples/s5` proved against their generated specs by `lh_rs_wp`: the ELPI
@@ -27,6 +29,11 @@ theorem incr_holds : FnHolds (fun _ => none) incr.table incr.id incr.spec := by
 unreachable. -/
 theorem get_or_zero_holds :
     FnHolds (fun _ => none) get_or_zero.table get_or_zero.id get_or_zero.spec := by
+  lh_rs_wp
+
+/-- `mid` meets its spec: for `lo ≤ hi` it returns `lo + (hi - lo) / 2` and never overflows; the
+division's stuck and divide-by-zero branches are refuted, since the divisor is the constant 2. -/
+theorem mid_holds : FnHolds (fun _ => none) mid.table mid.id mid.spec := by
   lh_rs_wp
 
 end LambdaHoare.Rust.Out.s5_conformance

@@ -91,6 +91,8 @@ import Proof.Examples
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.incr_holds
 /-- info: 'LambdaHoare.Rust.Out.s5_conformance.get_or_zero_holds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.get_or_zero_holds
+/-- info: 'LambdaHoare.Rust.Out.s5_conformance.mid_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.mid_holds
 /-- info: 'LambdaHoare.Rust.Proof.Wp.sound' depends on axioms: [propext] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Proof.Wp.sound
 /-- info: 'LambdaHoare.Rust.Proof.fnProvable_holds' depends on axioms: [propext] -/

@@ -17,7 +17,7 @@ def arithFacts (g : MVarId) : MetaM MVarId := g.withContext do
     let ty ← instantiateMVars h.type
     for (c, ar, lem) in [(``Vlen, 2, ``Vlen.spec), (``Ity_w, 2, ``Ity_w.spec), (``Nplus, 3, ``Nplus.spec), (``W8, 1, ``W8.spec),
         (``W16, 1, ``W16.spec), (``W32, 1, ``W32.spec), (``W64, 1, ``W64.spec),
-        (``W128, 1, ``W128.spec)] do
+        (``W128, 1, ``W128.spec), (``Iszero, 1, ``Iszero.spec), (``Nonzero, 1, ``Nonzero.spec)] do
       if ty.isAppOfArity c ar then
         let (_, g') ← g.note `harith (← mkAppM lem #[h.toExpr])
         g := g'
@@ -103,6 +103,15 @@ def numeric (ty : Expr) : Bool :=
 state hypotheses are left alone, as they are too large to simplify. -/
 def arithCopies (g : MVarId) : MetaM (MVarId × Nat) := do
   let g ← arithFacts g
+  -- every bit string is below 2 ^ its width
+  let g ← g.withContext do
+    let mut g := g
+    for d in (← getLCtx) do
+      if d.isImplementationDetail then continue
+      if (← instantiateMVars d.type).isConstOf ``Bits then
+        let (_, g') ← g.note `harith (← mkAppM ``Bits.toNat_lt #[d.toExpr])
+        g := g'
+    return g
   g.withContext do
     let mut g := g
     let mut n := 0
@@ -124,7 +133,7 @@ elab "rs_arith" : tactic => do
   let hs : Array Ident := (Array.range n).map fun i => mkIdent (Name.mkSimple s!"ha_{i}")
   let simpTac ← `(tactic| simp only [reduceBitsToNat, reduceBitsLen, reduceNumToNat,
       Bit.val_k0, Bit.val_k1, Nat.two_pow_pos, Ity.width, Nat.reduceMod, Nat.reduceLT, Nat.lt_irrefl, true_implies,
-      forall_const, decide_eq_true_eq, Int.ofNat_eq_natCast, Nat.reduceAdd, Nat.reduceMul,
+      forall_const, decide_eq_true_eq, Int.ofNat_eq_natCast, Int.tdiv_eq_ediv, Nat.reduceAdd, Nat.reduceMul,
       Nat.reducePow, Nat.zero_add, Nat.mul_zero, Nat.add_zero, Nat.mul_one] at $hs* ⊢)
   try evalTactic simpTac
   catch e =>
@@ -140,19 +149,72 @@ elab "rs_arith" : tactic => do
         if l.isAppOfArity ``Num.toNat 1 && (l.getArg! 0).isFVar && r.nat?.isSome then
           ws := ws.push (mkIdent d.userName)
     return ws
+  -- a bit string's width under a power, `2 ^ x.len`: when the facts fix it, rewrite it
+  let pows ← withMainContext do
+    let mut xs : Array Expr := #[]
+    for h in hs do
+      let some d := (← getLCtx).findFromUserName? h.getId | continue
+      let ty ← instantiateMVars d.type
+      let rec collect (e : Expr) (acc : Array Expr) : Array Expr :=
+        match e with
+        | .app f a =>
+          let acc := collect f (collect a acc)
+          if e.isAppOfArity ``HPow.hPow 6 && (e.getArg! 5).isAppOfArity ``Bits.len 1 then
+            let x := (e.getArg! 5).getArg! 0
+            if x.isFVar && !acc.contains x then acc.push x else acc
+          else acc
+        | .lam _ t b _ | .forallE _ t b _ => collect b (collect t acc)
+        | .mdata _ b => collect b acc
+        | _ => acc
+      xs := collect ty xs
+    return xs
+  -- the candidate widths: the literals of the facts `y.len = n`
+  let lits ← withMainContext do
+    let mut ns : Array Nat := #[]
+    for h in hs do
+      let some d := (← getLCtx).findFromUserName? h.getId | continue
+      let ty ← instantiateMVars d.type
+      if let some (_, l, r) := ty.eq? then
+        if l.isAppOfArity ``Bits.len 1 then
+          if let some n := r.nat? then
+            unless ns.contains n do ns := ns.push n
+    return ns
+  let mut widths := widths
+  let mut k := 0
+  for x in pows do
+    for w in lits do
+      let ok ← withMainContext do
+        let ty ← mkEq (← mkAppM ``Bits.len #[x]) (mkNatLit w)
+        let mv ← mkFreshExprMVar ty
+        let saved ← saveState
+        try
+          let rest ← Lean.Elab.Term.TermElabM.run' (Lean.Elab.Tactic.run mv.mvarId! (evalTactic (← `(tactic| omega))))
+          unless rest.isEmpty do throwError "open"
+          let nm := Name.mkSimple s!"hw_{k}"
+          let (_, g') ← (← getMainGoal).note nm (← instantiateMVars mv)
+          replaceMainGoal [g']
+          pure true
+        catch _ => saved.restore; pure false
+      if ok then
+        widths := widths.push (mkIdent (Name.mkSimple s!"hw_{k}"))
+        k := k + 1
+        break
   for w in widths do
     if (← getGoals).isEmpty then return
-    try evalTactic (← `(tactic| simp only [$w:ident, Nat.reducePow, Nat.reduceLT, Nat.reduceMul,
+    try evalTactic (← `(tactic| simp only [$w:ident, Nat.reducePow, Nat.reduceLT, Nat.reduceMul, Nat.reduceSub,
         Nat.reduceAdd, true_implies, forall_const] at $hs* ⊢))
     catch _ => pure ()
   if (← getGoals).isEmpty then return
-  try evalTactic (← `(tactic| omega))
+  try evalTactic (← `(tactic| first | omega | (split <;> omega)))
   catch e =>
-    if (← IO.getEnv "LH_RS_TRACE").isSome then
+    if let some f ← (IO.getEnv "LH_RS_ARITH" : IO _) then
       withMainContext do
+        let h ← IO.FS.Handle.mk f .append
         for d in (← getLCtx) do
           if d.userName.toString.startsWith "ha_" then
-            IO.eprintln s!"  {d.userName} : {(← ppExpr (← instantiateMVars d.type)).pretty.take 300}"
+            h.putStrLn s!"  {d.userName} : {(← ppExpr (← instantiateMVars d.type)).pretty.take 300}"
+        h.putStrLn s!"  ⊢ {(← ppExpr (← instantiateMVars (← getMainTarget))).pretty.take 300}\n----"
+        h.flush
     throw e
 
 end LambdaHoare.Rust.Proof

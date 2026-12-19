@@ -407,10 +407,24 @@ macro "rs_lookup" : tactic => `(tactic| repeat (first
   | refine Lookup_fn.lookup_fn_opaque_miss ?_ (by repeat constructor)
   | refine Lookup_fn.lookup_fn_builtin_miss ?_ (by repeat constructor)))
 
-/-- What a postcondition asks, once the outcome is known: arithmetic, or computation. -/
+/-- A closed goal (no free variables once its premises are introduced), by `rfl` or `decide`;
+fails at once on any other goal, where unfolding could run without end. -/
+elab "rs_closed" : tactic => do
+  evalTactic (← `(tactic| intros))
+  let tgt ← instantiateMVars (← getMainTarget)
+  if tgt.hasFVar || tgt.hasMVar then throwError "rs_closed: the goal is not closed"
+  evalTactic (← `(tactic| first | exact rfl | decide))
+
+/-- What a postcondition asks, once the outcome is known: arithmetic, or computation on closed
+values. -/
 macro "rs_post" : tactic => `(tactic| first
   | rs_arith
-  | omega)
+  | omega
+  | rs_closed
+  -- a premise that compares values of different constructors (another enum variant)
+  | (simp only [Val.v_adt.injEq, Val.v_int.injEq, Val.v_cons.injEq, Num.s.injEq, reduceCtorEq,
+      false_and, and_false, false_implies, true_implies, forall_const, and_self, implies_true]
+     first | done | rs_arith | rs_closed))
 
 /-- The outcome `o` of the whole body is acceptable: `Good (retQ spec as) o`, under the
 sequence's `onOk`s. -/
@@ -429,26 +443,49 @@ macro "rs_close_ret" : tactic => `(tactic| first
           List.range.loop, List.zip, List.zipWith, List.filterMap]
         rs_post)))
 
+/-- With `LH_RS_TIMES=<file>`, append a marker line to the file. -/
+def mark (what : String) : IO Unit := do
+  if let some f ← IO.getEnv "LH_RS_TIMES" then
+    let h ← IO.FS.Handle.mk f .append
+    h.putStrLn s!"mark {what}"
+    h.flush
+
 /-- `rs_close_ret`, step by step (each step timed under `LH_RS_TIMES`). -/
 def closeRet : TacticM Unit := do
-  let s0 ← saveState
-  try
+  -- `Good Q o` with `o` the environment outcome: by `Or.inl rfl`, decided on the syntax only
+  let tgt := (← getMainTarget).cleanupAnnotations
+  if tgt.isAppOfArity ``Good 2 && (← instantiateMVars (tgt.getArg! 1)).isConstOf ``Outcome.o_env then
     evalTactic (← `(tactic| exact Or.inl rfl))
     return
-  catch _ => s0.restore
   timed "cr refine" (evalTactic (← `(tactic| refine Or.inr ⟨?_, fun _ e => nomatch e⟩)))
   timed "cr onOk" (evalTactic (← `(tactic| try simp only [onOk])))
   evalTactic (← `(tactic| intro c hr))
   timed "cr rs_inv" (evalTactic (← `(tactic| rs_inv)))
+  mark s!"cr goals {(← getGoals).length}"
   for g in ← getGoals do
     setGoals [g]
-    let s1 ← saveState
-    try
-      evalTactic (← `(tactic| exact Or.inl rfl))
-      continue
-    catch _ => s1.restore
+    mark "cr goal"
+    -- `c = .co_env ∨ …` with `c` the environment completion
+    let tgt := (← getMainTarget).cleanupAnnotations
+    if let some (l, _) := tgt.app2? ``Or then
+      if let some (_, c, _) := l.eq? then
+        if (← instantiateMVars c).isConstOf ``Cres.co_env then
+          evalTactic (← `(tactic| exact Or.inl rfl))
+          continue
     evalTactic (← `(tactic| right))
-    timed "cr exists" (evalTactic (← `(tactic| refine ⟨_, _, rfl, ?_⟩)))
+    -- the outcome must be a return: `∃ st v, c = .co_ret st v ∧ …` with `c` a `co_ret`
+    let ok ← do
+      let tgt := (← getMainTarget).cleanupAnnotations
+      let some (_, b1) := tgt.app2? ``Exists |>.map (fun (a, b) => (a, b)) | pure false
+      let .lam _ _ b1 _ := b1 | pure false
+      let some (_, b2) := b1.app2? ``Exists | pure false
+      let .lam _ _ b2 _ := b2 | pure false
+      let some (eq, _) := b2.app2? ``And | pure false
+      let some (_, l, _) := eq.eq? | pure false
+      pure ((← instantiateMVars l).isAppOfArity ``Cres.co_ret 2)
+    mark s!"cr ret? {ok}"
+    unless ok do throwError "rs_close_ret: the outcome is not a return"
+    timed "cr exists" (evalTactic (← `(tactic| with_reducible refine ⟨_, _, rfl, ?_⟩)))
     timed "cr whnfR" (evalTactic (← `(tactic| whnfR_goal)))
     timed "cr simp" (evalTactic (← `(tactic| simp only [mutFinals, callerLocal, callerLocal.nth,
       List.length, List.range, List.range.loop, List.zip, List.zipWith, List.filterMap])))
@@ -487,9 +524,37 @@ def runFn (p : Plan) : TacticM Unit := do
     for r in ← runPlan p do
       setGoals [r]
       try timed "rs_close_ret" closeRet
-      catch _ => left := left ++ [r]
+      catch _ => mark "close failed"; left := left ++ [r]
+  mark s!"left {left.length}"
   unless left.isEmpty do
-    let shown ← left.mapM fun g => do return m!"{g}"
+    -- printed shallowly: a residual goal can hold a continuation too large to print in full
+    let shown ← left.mapM fun g => g.withContext do
+      let mut lines : Array String := #[]
+      for d in (← getLCtx) do
+        if d.isImplementationDetail then continue
+        let ty ← instantiateMVars d.type
+        if ty.approxDepth.toNat < 24 && (← isProp ty) then
+          lines := lines.push s!"{d.userName} : {(← ppExpr ty).pretty.take 300}"
+        else if (← isProp ty) then
+          let args ← ty.getAppArgs.toList.mapM fun a => do
+            let a ← instantiateMVars a
+            if a.approxDepth.toNat < 12 then pure (toString (← ppExpr a))
+            else pure s!"<{a.getAppFn.constName?.getD `_}>"
+          lines := lines.push s!"{d.userName} :: {ty.getAppFn.constName?.getD `_} {args}"
+      let tgt ← instantiateMVars (← g.getType)
+      let ts ← withOptions (fun o => o.setBool `pp.deepTerms false) do ppExpr tgt
+      lines := lines.push s!"⊢ {ts.pretty.take 600}"
+      let tgt' := tgt.cleanupAnnotations
+      if tgt'.isAppOfArity ``Good 2 then
+        let o ← whnfR (tgt'.getArg! 1)
+        let os ← withOptions (fun o => o.setBool `pp.deepTerms false) do ppExpr o
+        lines := lines.push s!"  outcome: {os.pretty.take 800}"
+      let s := "\n".intercalate lines.toList
+      if let some f ← (IO.getEnv "LH_RS_GOAL" : IO _) then
+        let h ← IO.FS.Handle.mk f .append
+        h.putStrLn (s ++ "\n----")
+        h.flush
+      return m!"{s}"
     throwError m!"lh_rs_wp: {left.length} goal(s) left:\n{MessageData.joinSep shown "\n\n"}"
   setGoals []
 
