@@ -93,7 +93,7 @@ syntax (name := lhRsWp) "lh_rs_wp" : tactic
 @[tactic lhRsWp] def evalLhRsWp : Tactic := fun _ => withMainContext do
   let ty ← whnfR (← instantiateMVars (← getMainTarget))
   unless ty.isAppOfArity ``FnHolds 4 do throwError "lh_rs_wp: the goal is not FnHolds ext F g spec"
-  let p ← plan (ty.getArg! 1) (ty.getArg! 2)
+  let p ← timed "plan" (plan (ty.getArg! 1) (ty.getArg! 2))
   runFn p
 
 end LambdaHoare.Rust.Proof

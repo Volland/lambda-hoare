@@ -2,6 +2,7 @@ import LambdaHoareRust.Proof.WpSound
 import LambdaHoareRust.Proof.Inv
 import LambdaHoareRust.Proof.Arith
 import LambdaHoareRust.Proof.Index
+import LambdaHoareRust.Proof.ArithTac
 
 /-!
 The Lean half of `lh_rs_wp`: it runs a proof plan, one `Wp` rule per statement as ELPI's
@@ -111,6 +112,23 @@ partial def rsTypes (fuel : Nat := 8) : TacticM Unit := do
       | _, _ => out := out ++ [g']
   setGoals out
 
+/-- Run `k`; with `LH_RS_TIMES=<file>`, append what it was and how long it took (ms) to the file. -/
+def timed {m : Type → Type} {α : Type} [Monad m] [MonadLiftT IO m] (what : String) (k : m α) : m α := do
+  let t0 ← (IO.monoMsNow : IO Nat)
+  if let some f ← (IO.getEnv "LH_RS_TIMES" : IO _) then
+    (do
+      let h ← IO.FS.Handle.mk f .append
+      h.putStrLn s!"start {what}"
+      h.flush : IO Unit)
+  let r ← k
+  let t1 ← (IO.monoMsNow : IO Nat)
+  if let some f ← (IO.getEnv "LH_RS_TIMES" : IO _) then
+    (do
+      let h ← IO.FS.Handle.mk f .append
+      h.putStrLn s!"{what}\t{t1 - t0}"
+      h.flush : IO Unit)
+  return r
+
 /-- `Vatb es B [] w st` (element `B` of a list) with `es.AllTy (.int t)`: split on whether `B` is
 in bounds (`Vatb.typed`); in bounds the read succeeds with `es.nth B.toNat = some w` and `w` an
 integer of type `t`, out of bounds it is stuck. The bit-level walk is never unrolled. -/
@@ -210,22 +228,23 @@ def stripTyped (g : MVarId) : MetaM MVarId := g.withContext do
 is closed; otherwise a judgment with several live cases is split and each case treated the same
 way, at most `depth` times. Returns the goals left. -/
 partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
-  try evalTactic (← `(tactic| rs_inv)) catch _ => pure ()
+  timed "rs_inv" (try evalTactic (← `(tactic| rs_inv)) catch _ => pure ())
   let gs ← getGoals
   let mut out := []
   let mut gs2 := []
   for g in gs do
-    let ig ← try indexTyped g catch _ => pure [g]
+    let ig ← timed "indexTyped" (try indexTyped g catch _ => pure [g])
     if ig == [g] then gs2 := gs2 ++ [g]; continue
     for g' in ig do
       setGoals [g']
-      try rsTypes catch _ => pure ()
+      timed "rsTypes" (try rsTypes catch _ => pure ())
       gs2 := gs2 ++ (← getGoals)
   let gs := gs2
   for g in gs do
-    let g ← try stripTyped g catch _ => pure g
+    let g ← timed "stripTyped" (try stripTyped g catch _ => pure g)
     setGoals [g]
-    if ← tryArith then
+    let closed ← timed "tryArith" tryArith
+    if closed then
       if (← IO.getEnv "LH_RS_TRACE").isSome then IO.eprintln "arith closed"
       continue
     if depth = 0 then out := out ++ [g]; continue
@@ -235,7 +254,7 @@ partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
       unless ← g.withContext (splittable h.type) do continue
       let saved ← saveState
       try
-        let subs ← g.cases h.fvarId
+        let subs ← timed s!"cases {(← instantiateMVars h.type).getAppFn.constName?.getD `_}" (g.cases h.fvarId)
         if subs.size < 2 then saved.restore; continue
         if (← IO.getEnv "LH_RS_TRACE").isSome then
           IO.eprintln s!"split d{depth} {(← instantiateMVars h.type).getAppFn.constName!} -> {subs.size}"
@@ -286,7 +305,7 @@ def runLeaf (r : String) : TacticM (List MVarId) := do
     | "assert" => `(tactic| refine Wp.assert (fun _ _ _ _ => ?_))
     | "call_rel" => `(tactic| refine Wp.call_rel (fun _ _ _ _ => ?_))
     | _ => throwError "lh_rs_wp: no Wp rule {r}"
-  try evalTactic tac
+  try timed s!"refine {r}" (evalTactic tac)
   catch e => throwError "lh_rs_wp: rule Wp.{r} does not apply: {e.toMessageData}"
   rsSplit
 
@@ -297,14 +316,19 @@ partial def runPlan (p : Plan) : TacticM (List MVarId) := do
   match p with
   | .leaf r => runLeaf r
   | .seq a b =>
-    evalTactic (← `(tactic| refine Wp.seq _ ?_ (fun _ h => h)))
+    timed "refine seq" (evalTactic (← `(tactic| refine Wp.seq _ ?_ (fun _ h => h))))
     let gs ← runPlan a
     let mut out := []
     for g in gs do
       setGoals [g]
       let saved ← saveState
       try
-        evalTactic (← `(tactic| refine good_ok ?_))
+        -- only on a normal outcome: unifying any other with `o_ok` can unfold without end
+        let tgt := (← g.getType).cleanupAnnotations
+        unless tgt.isAppOfArity ``Good 2 do throwError "not a Good goal"
+        let o ← instantiateMVars (tgt.getArg! 1)
+        unless o.isAppOfArity ``Outcome.o_ok 1 do throwError "not a normal outcome"
+        timed "good_ok" (evalTactic (← `(tactic| refine good_ok ?_)))
         evalTactic (← `(tactic| try dsimp only))
       catch _ =>
         saved.restore
@@ -386,8 +410,6 @@ macro "rs_lookup" : tactic => `(tactic| repeat (first
 /-- What a postcondition asks, once the outcome is known: arithmetic, or computation. -/
 macro "rs_post" : tactic => `(tactic| first
   | rs_arith
-  | decide
-  | (simp_all; done)
   | omega)
 
 /-- The outcome `o` of the whole body is acceptable: `Good (retQ spec as) o`, under the
@@ -407,23 +429,49 @@ macro "rs_close_ret" : tactic => `(tactic| first
           List.range.loop, List.zip, List.zipWith, List.filterMap]
         rs_post)))
 
+/-- `rs_close_ret`, step by step (each step timed under `LH_RS_TIMES`). -/
+def closeRet : TacticM Unit := do
+  let s0 ← saveState
+  try
+    evalTactic (← `(tactic| exact Or.inl rfl))
+    return
+  catch _ => s0.restore
+  timed "cr refine" (evalTactic (← `(tactic| refine Or.inr ⟨?_, fun _ e => nomatch e⟩)))
+  timed "cr onOk" (evalTactic (← `(tactic| try simp only [onOk])))
+  evalTactic (← `(tactic| intro c hr))
+  timed "cr rs_inv" (evalTactic (← `(tactic| rs_inv)))
+  for g in ← getGoals do
+    setGoals [g]
+    let s1 ← saveState
+    try
+      evalTactic (← `(tactic| exact Or.inl rfl))
+      continue
+    catch _ => s1.restore
+    evalTactic (← `(tactic| right))
+    timed "cr exists" (evalTactic (← `(tactic| refine ⟨_, _, rfl, ?_⟩)))
+    timed "cr whnfR" (evalTactic (← `(tactic| whnfR_goal)))
+    timed "cr simp" (evalTactic (← `(tactic| simp only [mutFinals, callerLocal, callerLocal.nth,
+      List.length, List.range, List.range.loop, List.zip, List.zipWith, List.filterMap])))
+    timed "cr rs_post" (evalTactic (← `(tactic| rs_post)))
+    unless (← getGoals).isEmpty do throwError "rs_close_ret: post not closed"
+
 /-- Prove `FnHolds ext F g spec`, with no contracts for callees, by the plan `p` for `g`'s body.
 Throws with the goals left when the plan does not close. -/
 def runFn (p : Plan) : TacticM Unit := do
-  evalTactic (← `(tactic| apply fnProvable_holds (Γ := fun _ => none)))
-  evalTactic (← `(tactic| refine ⟨fun _ _ h => (by cases h), ?_, ?_, ?_, ?_⟩))
+  timed "pre: apply fnProvable_holds (Γ" (evalTactic (← `(tactic| apply fnProvable_holds (Γ := fun _ => none))))
+  timed "pre: refine ⟨fun _ _ h => (by " (evalTactic (← `(tactic| refine ⟨fun _ _ h => (by cases h), ?_, ?_, ?_, ?_⟩)))
   let gs ← getGoals
   let [_, _, gl, gb] := gs | throwError "lh_rs_wp: unexpected FnProvable shape ({gs.length} goals)"
   setGoals [gl]
-  evalTactic (← `(tactic| rs_lookup))
+  timed "pre: rs_lookup" (evalTactic (← `(tactic| rs_lookup)))
   unless (← getGoals).isEmpty do throwError "lh_rs_wp: the function is not a body in the table"
   setGoals [gb]
-  evalTactic (← `(tactic| intro args tr hpre htr Fr K hm))
-  evalTactic (← `(tactic| whnfR_at hpre))
-  evalTactic (← `(tactic| obtain ⟨hty, hpre⟩ := hpre))
-  evalTactic (← `(tactic| whnfR_at hpre))
-  evalTactic (← `(tactic| try split at hpre))
-  evalTactic (← `(tactic| all_goals try exact hpre.elim))
+  timed "pre: intro args tr hpre htr Fr" (evalTactic (← `(tactic| intro args tr hpre htr Fr K hm)))
+  timed "pre: whnfR_at hpre" (evalTactic (← `(tactic| whnfR_at hpre)))
+  timed "pre: obtain ⟨hty, hpre⟩ := hpr" (evalTactic (← `(tactic| obtain ⟨hty, hpre⟩ := hpre)))
+  timed "pre: whnfR_at hpre" (evalTactic (← `(tactic| whnfR_at hpre)))
+  timed "pre: try split at hpre" (evalTactic (← `(tactic| try split at hpre)))
+  timed "pre: all_goals try exact hpre." (evalTactic (← `(tactic| all_goals try exact hpre.elim)))
   rsTypes
   let entries ← getGoals
   let mut left := []
@@ -431,14 +479,14 @@ def runFn (p : Plan) : TacticM Unit := do
     setGoals [g]
     evalTactic (← `(tactic| simp only [argsOf, List.length, List.range, List.range.loop, List.zip,
       List.zipWith, List.map, vlist, Arg.value, num] at hm))
-    evalTactic (← `(tactic| rs_inv))
-    evalTactic (← `(tactic| refine ⟨rfl, fun Fs N' Tr hE => ?_⟩))
+    timed "pre: rs_inv" (evalTactic (← `(tactic| rs_inv)))
+    timed "pre: refine ⟨rfl, fun Fs N' Tr" (evalTactic (← `(tactic| refine ⟨rfl, fun Fs N' Tr hE => ?_⟩)))
     evalTactic (← `(tactic| simp only [entryState, List.length, List.range, List.range.loop,
       List.zip, List.zipWith, List.map, vlist, Arg.lender, num] at hE))
-    evalTactic (← `(tactic| cases hE))
+    timed "pre: cases hE" (evalTactic (← `(tactic| cases hE)))
     for r in ← runPlan p do
       setGoals [r]
-      try evalTactic (← `(tactic| rs_close_ret))
+      try timed "rs_close_ret" closeRet
       catch _ => left := left ++ [r]
   unless left.isEmpty do
     let shown ← left.mapM fun g => do return m!"{g}"
