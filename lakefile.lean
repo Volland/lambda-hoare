@@ -32,7 +32,9 @@ lean_lib Tests where
   needs := #[`@/elpiSources]
   srcDir := "tests"
   roots := #[`Axioms, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
-    `Differential.Random, `Exec.Mirror, `Exec.Run, `Exec.Reflect, `Exec.Havoc, `Exec.Reify, `Exec.Fuel]
+    `Differential.Random, `Exec.Mirror, `Exec.Run, `Exec.Reflect, `Exec.Havoc, `Exec.Reify, `Exec.Fuel,
+    `Refute, `RefuteDomain, `RefuteFailures, `RefuteScope, `RefuteScope.ArrayMaxASplice,
+    `RefuteTextbook.Part1, `RefuteTextbook.Part2, `RefuteTextbook.Part3, `RefuteTextbook.Part4]
 
 /-- Spike helpers (M0). Not a default target; `spikes/` is removed at M1 archive except the
 reflection code M1 moves. -/

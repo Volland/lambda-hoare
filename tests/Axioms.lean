@@ -6,6 +6,7 @@ import S3.Refute
 import S4.Unfold
 import S3.WpRfl
 import Exec.Reify
+import RefuteScope
 
 /-!
 Every λHoare theorem is listed here with `#print axioms` under `#guard_msgs`: only `propext`,
@@ -49,3 +50,67 @@ open Lean in
     for c in env.header.moduleData[idx.toNat]!.constants do
       if c matches .axiomInfo _ then throwError "axiom {c.name} declared in {m}"
   logInfo m!"no axiom in {", ".intercalate (mods.map toString)}"
+
+/-! ## M2: refutations
+
+The four example refutations, the 23 Textbook-83 negatives and the spliced `arrayMaxA` task, all
+by `lh_refute`. No `sorryAx`, no `Lean.ofReduceBool`. -/
+
+-- @tg: verifies:: [[openspec:lh-refute#Refutation through the verified interpreter#Refutation theorems are axiom-clean]]
+/-- info: 'LambdaHoare.Test.Refute.svBug_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Refute.svBug_not_ok
+/-- info: 'LambdaHoare.Test.Refute.divProg_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Refute.divProg_not_ok
+/-- info: 'LambdaHoare.Test.Refute.noValProg_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Refute.noValProg_not_ok
+/-- info: 'LambdaHoare.Test.Refute.arrayMaxBuggy_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Refute.arrayMaxBuggy_not_ok
+-- @tg: verifies:: [[openspec:lh-refute#Benchmark refutations#Benchmark refutations are axiom-clean]]
+/-- info: 'LambdaHoare.Test.Textbook.absValB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.absValB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.arrayMaxA_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.arrayMaxA_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.averageB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.averageB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.binarySearchB_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.binarySearchB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.bubbleSortA_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.bubbleSortA_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.bucketizeB_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.bucketizeB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.divModA_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.divModA_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.divSafeB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.divSafeB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.gaussSumB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.gaussSumB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.insertionSortA_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.insertionSortA_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.isqrtB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.isqrtB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.kadaneB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.kadaneB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.matElemB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.matElemB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.max3B_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.max3B_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.meanPositiveA_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.meanPositiveA_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.naiveMatchB_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.naiveMatchB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.nestedCountB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.nestedCountB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.parityLoopB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.parityLoopB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.powFastA_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.powFastA_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.reverseInPlaceA_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.reverseInPlaceA_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.selectionSortA_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.selectionSortA_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.swapIdxB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.swapIdxB_not_ok
+/-- info: 'LambdaHoare.Test.Textbook.transposeB_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Textbook.transposeB_not_ok
+/-- info: 'LHL.Task.arrayMaxA_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LHL.Task.arrayMaxA_not_ok

@@ -28,7 +28,7 @@ Track A. Milestone **M2**. Depends on `m0-spikes` and `m1-execution-layer`. Reli
 
 - tg.md sections: `changes#M2 — Refutations`, `glossary#Refutation`, and a new `tg.md/architecture/refutations.md` (frontmatter `openspec: [lh-refute]`). Decisions to record from design.md: *Refutation terms with an explicit entry state*, *Postcondition witness by decided negation*, and an amendment to [[decisions#Refutation search with harvested constants]].
 - Requirements added: [[openspec:lh-refute#Search domain with harvested constants]], [[openspec:lh-refute#Minimal-first candidate order and fuel deepening]], [[openspec:lh-refute#Precondition filtering]], [[openspec:lh-refute#Refutation through the verified interpreter]], [[openspec:lh-refute#Postcondition witness]], [[openspec:lh-refute#Refutations stay in every arm's scope]], [[openspec:lh-refute#Honest failure reports]], [[openspec:lh-refute#Kernel replay is the reference]], [[openspec:lh-refute#Benchmark refutations]].
-- Files: `elpi/lh_search.elpi`, `LambdaHoare/Refute.lean`, `tests/Refute.lean`, `tests/RefuteTextbook.lean`, `tests/Axioms.lean`, `bench/refute_tasks.py`, `bench/results/M2.json`.
+- Files: `elpi/lh_search.elpi`, `LambdaHoare/Refute.lean`, `elpi/lh_assn.elpi`, `tests/Refute.lean`, `tests/RefuteDomain.lean`, `tests/RefuteFailures.lean`, `tests/RefuteScope.lean`, `tests/RefuteTextbook/*.lean`, `tests/Axioms.lean`, `bench/refute_tasks.py`, `bench/results/M2.json`.
 
 ## Out of scope
 

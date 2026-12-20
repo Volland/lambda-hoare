@@ -2,6 +2,16 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M2 — Refutations (`m2-refutations`), 2026-12-20
+
+- `lh_refute` / `lh_refute?` (`LambdaHoare/Refute.lean`): closes `¬ LHL.Holds S P` with `LHL.Interp.not_holds_of_runRefutes`, an explicit `upd`-chain entry state, `hmain := rfl`, an `IsEntryState` proof with one case per array, and the run replayed by `decide +kernel`. Options `(fuel := N)`, `(timeout := S)`, `(trace := true)`, and `using tac` for tier-3 witnesses; `set_option lh_refute.timing true` logs the search time.
+- Search in ELPI (`elpi/lh_search.elpi`, `elpi/lh_assn.elpi`): domain `-3..3` plus harvested program and spec constants ±1 and BitVec boundaries per width; array lengths `0..4`; candidates by total absolute value with level jumps; explicit havoc oracles; fuel 100 → 1,000 → 10,000; precondition filtered in ELPI by reflection, else by a Lean `decide`; a bounded guess (`BDec`) recognises bad exits of undecidable posts during the search only.
+- 28 theorems, all axiom-clean (`propext`, `Classical.choice`, `Quot.sound` at most): `svBug` (oracle `[99]`), `divProg`, `noValProg`, `arrayMaxBuggy` (`n = 1`, `a = [-1]`), the 23 Textbook-83 negatives (`tests/RefuteTextbook/*.lean`) and `arrayMaxA` spliced into a copy of LHL's WP task template under the template's own imports. Witness tiers on the 23: tier 0 (fault) 8, tier 1 13, tier 2 1 (`naiveMatchB`), tier 3 1 (`kadaneB`, a short `using` tactic). 19.6 s for all 23 (`bench/results/M2.json`, max 4.7 s for `matElemB`).
+- Tests: golden terms and traces (`tests/Refute.lean`, `tests/RefuteDomain.lean`), failure messages incl. a simulated mirror disagreement through a test-only wrong `assert` clause (`tests/RefuteFailures.lean`; the run is also a regression case in `tests/Differential.lean`), a transitive constant audit of every refutation against the arm scope (`tests/RefuteScope.lean`). `scripts/check-results.py` checks `M2.json`; `scripts/list-lhl-names.py` skips the task-template namespace `LHL.Task`.
+- SVD-100 measurement (`python3 -I bench/refute_tasks.py --family svd`): 4/20 refuted, all by a fault (`recAfterrec2callsA`, `recAfterrecA`, `recFibo2calls10B`, `recIdI20O20A`). The other 16 are "not refuted", with their failure reports kept: 8 timed out at 10 s, 7 exhausted the domain, and one Lean process ran past 600 s, because a single run is bounded by its fuel and not by the clock. These are measurements, not M2 targets.
+- Decisions: "Refutation terms with an explicit entry state", "Postcondition witness by decided negation", "Refutation search details", "Refutation terms elaborated from source, checked in Lean" (ELPI's `lean.elab` logs errors without failing, so terms are checked in Lean; the design's `lean.infer` check and havoc hook are amended); `tg.md/architecture/refutations.md`.
+- A refutation is about the program under LHL's semantics (LHL @1cd8c69). A task the search does not refute is "not refuted", never "correct".
+
 ## P1 — Paper revision after editor review (`p1-paper`), 2026-12-16
 
 - Draft (20 pages, results pending) published on Zenodo as a preprint: DOI 10.5281/zenodo.25303799. Later versions with results are to be uploaded as new versions of the same record.

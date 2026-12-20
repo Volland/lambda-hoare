@@ -39,8 +39,12 @@ OpenSpec change `openspec/changes/archive/2026-12-16-m1-execution-layer/`, Track
 `lh_refute`: bounded search over harvested inputs and havoc values, closed through LHL's `not_holds_of_runRefutes` into a kernel-checked `¬ Holds`.
 
 - cites:: [[decisions#Refutation search with harvested constants]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Refutation terms with an explicit entry state]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Postcondition witness by decided negation]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Refutation search details]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Refutation terms elaborated from source, checked in Lean]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m2-refutations/`, Track A. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-20-m2-refutations/`, Track A, capability `lh-refute`. Status: archived, 2026-12-20. 28 refutation theorems (4 examples, 23/23 Textbook-83 negatives, the spliced `arrayMaxA`), axiom-clean and inside every arm's scope; SVD-100 negatives measured: 4/20 refuted; the rest "not refuted". See [[refutations]].
 
 ## M3 — Proof layer: WP and Hoare
 

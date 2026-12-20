@@ -60,3 +60,5 @@ Not to be confused with a [[glossary#Certificate]] contract, which the proof lay
 A kernel-checked proof of `¬ LHL.Holds spec prog`, built from one run of the program that faults or breaks the postcondition, through LHL's `not_holds_of_runRefutes`.
 
 A failed search for a refutation is not evidence of correctness: "not refuted" never means "correct".
+
+`lh_refute` (M2) finds and builds them; see [[refutations]].

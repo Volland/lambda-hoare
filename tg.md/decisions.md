@@ -695,3 +695,65 @@ Deep call chains make reification slow. It is meant for short runs (M6's atomic 
 Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
 
 The spike modules verify scenarios of the archived `lh-workspace` capability, and `tests/Axioms.lean` checks the axioms of their theorems. Deleting them would leave those requirements unverified. They cost about 10 s of `lake test`.
+
+## Refutation terms with an explicit entry state
+
+`lh_refute` closes `¬ LHL.Holds S P` with `LHL.Interp.not_holds_of_runRefutes`, given an explicit entry state built from `upd` chains and an `IsEntryState` proof with one case per declared array.
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
+- motivated_by:: [[decisions#Refutation search with harvested constants]]
+- motivated_by:: [[constraints#Benchmark refutations see only Core and Interp.Sound]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M2 (`LambdaHoare/Refute.lean`).
+
+`mkEntry` and `not_holds_of_runMain` (`LHL.Interp.Entry`) are outside every arm's import scope, so the term uses only `Init`, `LHL.Core`, `LHL.Interp.Sound` and the program's module. `tests/RefuteScope.lean` audits the constants of all 27 refutations transitively, and the term for `arrayMaxA` checks inside a copy of LHL's WP task template under the template's own imports. `hmain` is `rfl`, `hpre` a fixed `first | trivial | decide | simp … | omega` chain, and the run is replayed by `decide +kernel`, which keeps `Lean.ofReduceBool` out.
+
+<consequence kind="good">
+
+A printed refutation (`lh_refute?`) pastes into any arm's `_not_ok` template unchanged.
+
+</consequence>
+
+## Postcondition witness by decided negation
+
+`bad` is tried in tiers: the decided negation of the post (1), a test of the values the post reads (2), a proof given by `lh_refute using tac` (3). A fault uses `bad := fun _ => false` (tier 0).
+
+- motivated_by:: [[decisions#Refutation search with harvested constants]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M2 (`LambdaHoare/Refute.lean`).
+
+Tier 1 passes the `Decidable` instance it elaborated (after `dsimp` with the spec module's definitions) to both `decide` and `of_decide_eq_true`. Tier 2's `bad` compares the exit's locals, globals, arrays and return value read by the post with their concrete values, and `hbad` is closed by `simp`/`omega`/`decide`. On Textbook-83 the 23 negatives use tier 0 eight times, tier 1 thirteen times, tier 2 once (`naiveMatchB`) and tier 3 once (`kadaneB`, whose `IsMaxSlice` quantifies over unbounded `Nat`s).
+
+For a post with no `Decidable` instance, the search uses a bounded guess (`LambdaHoare.Refute.BDec`: `Nat` quantifiers over `0..7`, `Int` over `-32..32`) to recognise a bad exit. The guess only steers the search and never appears in a proof term: tier 2 or 3 proves the witness, and the kernel checks it.
+
+<option id="witness-elpi" outcome="rejected">
+
+Evaluate the post in ELPI and trust the verdict: an ELPI verdict is not a proof, and the witness must be a Lean term.
+
+</option>
+
+## Refutation search details
+
+Amends [[decisions#Refutation search with harvested constants]]. Ties are broken by fewer and shorter arrays. Free array sizes are bounded by `0..4` and fixed sizes are kept. Fuel is `run`'s `n`, and spec constants are harvested after unfolding the spec module's definitions.
+
+- motivated_by:: [[decisions#Refutation search with harvested constants]] {note: "amends ties, sizes, fuel and spec constants"}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M2 (`elpi/lh_search.elpi`).
+
+Candidates are enumerated level by level, one level per total absolute value of global inputs, array cells and havoc choices. A level that yields nothing jumps to the smallest larger total any value could reach, so `svBug` goes from 3 to 99 in one step. Each candidate runs at fuel 100, 1,000 and 10,000, each capped by `(fuel := N)`, and the emitted `n` is the first level whose run ends. Havoc oracles are enumerated before the run as explicit lists, at most one entry per havoc command when no havoc is under a loop or in a callee, else at most 4; M1's oracle-mode `run` replays them, so the search needs no hook into `lh.havoc.choose`. A run that leaves oracle entries unused is a duplicate of a shorter oracle and is skipped. Ordering by total absolute value makes the first counterexample a minimal one: `svBug` gives `[99]` and `arrayMaxBuggy` gives `n = 1`, `a = [-1]`, as in Meta's hand-written refutations.
+
+## Refutation terms elaborated from source, checked in Lean
+
+ELPI reports the counterexample (entry, oracle, fuel, outcome) and parts of the proof as Lean source. Lean parses and elaborates each candidate term against the goal, and a rejected tier falls through to the next.
+
+- motivated_by:: [[decisions#Reified derivations are checked by elaboration]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M2 (`LambdaHoare/Refute.lean`). Amends the M2 design, which had ELPI check the term with `lean.infer`.
+
+In lean-elpi 0.4.6, `lean.elab` inside ELPI logs an elaboration error to Lean's message log and still succeeds. A term checked in ELPI could therefore be wrong without ELPI seeing it. `elabSrc` elaborates in Lean with `withoutErrToSorry`, restores the state and the message log on failure, and rejects terms with `sorry` or metavariables. The same holds for the Lean deciders of `pre` and `post`, which are elaborated in Lean before ELPI uses them. Kernel replay comes before any witness. If `decide +kernel` does not prove the run's `runRefutes`, the tactic stops with a mirror-disagreement error naming the program, oracle and fuel, and does not try another candidate.
+
+<consequence kind="bad">
+
+Each witness tier costs one elaboration; tier 2 is reached only after tier 1 fails.
+
+</consequence>

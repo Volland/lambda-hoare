@@ -43,7 +43,9 @@ def collect():
     for d in ("LambdaHoare", "tests"):
         for f in sorted((ROOT / d).rglob("*.lean")):
             names.update(IDENT.findall(f.read_text()))
-    return sorted(names)
+    # `LHL.Task` is the namespace of LHL's task templates (tasks/, not the LHL library); the
+    # spliced template copy in tests/RefuteScope/ declares its own theorem there.
+    return sorted(n for n in names if not (n == "LHL.Task" or n.startswith("LHL.Task.")))
 
 
 def main(argv) -> int:

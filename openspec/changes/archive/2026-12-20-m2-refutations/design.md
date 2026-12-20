@@ -87,6 +87,8 @@ LHL.Interp.not_holds_of_runRefutes (n := 100) (hs := [99])
 
 ELPI builds the term with `{{ }}` and antiquotations (`lp:{{Hs}}`), and checks it with `lean.infer` against the goal before Lean elaborates the `by decide` leaf.
 
+> **Amended when applied (2026-12-20).** In lean-elpi 0.4.6, `lean.elab` inside ELPI logs an elaboration error and still succeeds, so a check in ELPI proves nothing. ELPI reports the counterexample and the parts of the term as Lean source; Lean elaborates each witness tier against the goal (`withoutErrToSorry`, message log restored) and the run is replayed by `decide +kernel`. The havoc hook above is replaced by explicit oracle lists replayed by M1's oracle-mode `run`. See [[decisions#Refutation terms elaborated from source, checked in Lean]] and [[decisions#Refutation search details]] in `tg.md/decisions.md`.
+
 ## Agent-facing design
 
 An LLM writes nothing for most refutations. It writes a tactic only in tier 3, for the `hbad` goal of an undecidable postcondition, and the error gives it exactly that goal. Every failure has one format:
@@ -101,13 +103,13 @@ lh_refute: no counterexample found
 This does not mean the program is correct.
 ```
 
-The other heads are `precondition is not decidable`, `postcondition witness needs a proof (tier 3)` (with the counterexample and the open goal), `mirror disagreement`, and `timeout`. `lh_refute?` prints the term as Lean text for task templates (M5 reuses it). `tests/RefuteTextbook.lean` is split into files of at most six tasks each, so each file checks alone in seconds.
+The other heads are `precondition is not decidable`, `postcondition witness needs a proof (tier 3)` (with the counterexample and the open goal), `mirror disagreement`, and `timeout`. `lh_refute?` prints the term as Lean text for task templates (M5 reuses it). `tests/RefuteTextbook/*.lean` splits the tasks into files of at most six tasks each, so each file checks alone in seconds.
 
 ## Risks / Trade-offs
 
 - **Kernel `decide` on long runs is slow** (deep loops, arrays of 16+) → S3's numbers size the fuel schedule. The minimal-first order keeps arrays short. A per-theorem `maxHeartbeats` raise is allowed with a comment.
 - **Candidate explosion** with many inputs or havocs → the total-absolute-value budget bounds each layer, the 10-second limit stops the search, and the report says how far it got.
-- **Some of the 23 need tier 3** (`kadaneB`-like specs) → each such task keeps a short `using` tactic in `tests/RefuteTextbook.lean`, counted separately in `M2.json` as `witness_tier: 3`. The paper reports them as partially manual.
+- **Some of the 23 need tier 3** (`kadaneB`-like specs) → each such task keeps a short `using` tactic in `tests/RefuteTextbook/*.lean`, counted separately in `M2.json` as `witness_tier: 3`. The paper reports them as partially manual.
 - **Harvesting misses a needed constant** (behind an opaque definition) → the trace lists harvested constants so the miss is visible. Widening the domain is a decision amendment, not a silent tweak.
 - **ELPI mirror bug yields a false find** → the kernel replay rejects it, and the "mirror disagreement" error adds a regression test to M1's suite.
 

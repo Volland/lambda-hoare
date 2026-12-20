@@ -1,0 +1,174 @@
+% λHoare: specification assertions seen from ELPI (M2, lh_refute). Untrusted: nothing here is
+% part of a proof; the kernel re-checks every refutation.
+%
+% * `lh.assn.reflect` reads an unfolded precondition (a Lean `Prop` over the entry state σ) into
+%   a small first-order language of decidable connectives over `σ.gv`, `σ.lv`, the length of
+%   `σ.arr` and literals, which `lh.assn.holds` evaluates on an ELPI state. A precondition that
+%   does not fit is not reflected; the search then asks Lean (`lh.search.pre`).
+% * `lh.occ.t` walks a Lean term and yields its integer literals: the spec constants of the
+%   search domain.
+% Definitions of the spec's own module (the list `Defs`, from the tactic) are unfolded with
+% `lean.whnf` on their applications; nothing else is unfolded, so `≤` and `+` stay as written.
+/* @tg: implements:: [[openspec:lh-refute#Precondition filtering]] */
+
+kind lh.ap type.
+type ap.tt lh.ap.
+type ap.ff lh.ap.
+type ap.and lh.ap -> lh.ap -> lh.ap.
+type ap.or lh.ap -> lh.ap -> lh.ap.
+type ap.imp lh.ap -> lh.ap -> lh.ap.
+type ap.iff lh.ap -> lh.ap -> lh.ap.
+type ap.not lh.ap -> lh.ap.
+type ap.cmp lh.icop -> lh.at -> lh.at -> lh.ap.
+
+kind lh.at type.
+type at.lit int -> lh.at.
+type at.gv string -> lh.at.
+type at.lv string -> lh.at.
+type at.len string -> lh.at.
+type at.add lh.at -> lh.at -> lh.at.
+type at.sub lh.at -> lh.at -> lh.at.
+type at.natsub lh.at -> lh.at -> lh.at.
+type at.mul lh.at -> lh.at -> lh.at.
+type at.div lh.at -> lh.at -> lh.at.
+type at.mod lh.at -> lh.at -> lh.at.
+type at.neg lh.at -> lh.at.
+type at.tonat lh.at -> lh.at.
+
+% -- heads --------------------------------------------------------------------------------------
+pred lh.assn.head i:term, o:string, o:list term.
+lh.assn.head (app (const C _) Args) N Args :- !, lean.name->string C N.
+lh.assn.head (const C _) N [] :- !, lean.name->string C N.
+lh.assn.head (mdata _ T) N Args :- lh.assn.head T N Args.
+
+% A definition of the spec's module, applied: unfold it (one `lean.whnf`).
+pred lh.assn.unfold i:list string, i:term, o:term.
+lh.assn.unfold Defs T T1 :- lh.assn.head T N _, std.mem! Defs N, lean.whnf T T1, not (T1 = T).
+
+pred lh.assn.numty i:term.
+lh.assn.numty (const C _) :- lean.name->string C N, (N = "Int" ; N = "Nat").
+pred lh.assn.natty i:term.
+lh.assn.natty (const C _) :- lean.name->string C "Nat".
+
+% -- propositions -------------------------------------------------------------------------------
+pred lh.assn.reflect i:list string, i:term, i:term, o:lh.ap.
+lh.assn.reflect D S (forall _ A (_\ B)) (ap.imp PA PB) :- !,
+  lh.assn.reflect D S A PA, lh.assn.reflect D S B PB.
+lh.assn.reflect D S T P :- lh.assn.head T N Args, lh.assn.prop D S N Args P, !.
+lh.assn.reflect D S T P :- lh.assn.unfold D T T1, !, lh.assn.reflect D S T1 P.
+
+pred lh.assn.prop i:list string, i:term, i:string, i:list term, o:lh.ap.
+lh.assn.prop _ _ "True" [] ap.tt.
+lh.assn.prop _ _ "False" [] ap.ff.
+lh.assn.prop D S "And" [A, B] (ap.and PA PB) :- lh.assn.reflect D S A PA, lh.assn.reflect D S B PB.
+lh.assn.prop D S "Or" [A, B] (ap.or PA PB) :- lh.assn.reflect D S A PA, lh.assn.reflect D S B PB.
+lh.assn.prop D S "Iff" [A, B] (ap.iff PA PB) :- lh.assn.reflect D S A PA, lh.assn.reflect D S B PB.
+lh.assn.prop D S "Not" [A] (ap.not PA) :- lh.assn.reflect D S A PA.
+lh.assn.prop D S "Eq" [Ty, A, B] (ap.cmp ic.eq TA TB) :- lh.assn.numty Ty, lh.assn.cmp2 D S Ty A B TA TB.
+lh.assn.prop D S "Ne" [Ty, A, B] (ap.cmp ic.ne TA TB) :- lh.assn.numty Ty, lh.assn.cmp2 D S Ty A B TA TB.
+lh.assn.prop D S "LE.le" [Ty, _, A, B] (ap.cmp ic.le TA TB) :- lh.assn.numty Ty, lh.assn.cmp2 D S Ty A B TA TB.
+lh.assn.prop D S "LT.lt" [Ty, _, A, B] (ap.cmp ic.lt TA TB) :- lh.assn.numty Ty, lh.assn.cmp2 D S Ty A B TA TB.
+lh.assn.prop D S "GE.ge" [Ty, _, A, B] (ap.cmp ic.ge TA TB) :- lh.assn.numty Ty, lh.assn.cmp2 D S Ty A B TA TB.
+lh.assn.prop D S "GT.gt" [Ty, _, A, B] (ap.cmp ic.gt TA TB) :- lh.assn.numty Ty, lh.assn.cmp2 D S Ty A B TA TB.
+
+pred lh.assn.cmp2 i:list string, i:term, i:term, i:term, i:term, o:lh.at, o:lh.at.
+lh.assn.cmp2 D S _ A B TA TB :- lh.assn.term D S A TA, lh.assn.term D S B TB.
+
+% -- integer and natural terms ------------------------------------------------------------------
+pred lh.assn.term i:list string, i:term, i:term, o:lh.at.
+lh.assn.term D S T A :- lh.assn.head T N Args, lh.assn.tm D S N Args A, !.
+lh.assn.term D S T A :- lh.assn.unfold D T T1, !, lh.assn.term D S T1 A.
+
+pred lh.assn.tm i:list string, i:term, i:string, i:list term, o:lh.at.
+lh.assn.tm _ _ "OfNat.ofNat" [_, lit (nat K), _] (at.lit K).
+lh.assn.tm D S "Neg.neg" [_, _, X] (at.neg A) :- lh.assn.term D S X A.
+lh.assn.tm D S "HAdd.hAdd" [_, _, _, _, X, Y] (at.add A B) :- lh.assn.term D S X A, lh.assn.term D S Y B.
+lh.assn.tm D S "HSub.hSub" [Ty, _, _, _, X, Y] (at.natsub A B) :- lh.assn.natty Ty, !,
+  lh.assn.term D S X A, lh.assn.term D S Y B.
+lh.assn.tm D S "HSub.hSub" [_, _, _, _, X, Y] (at.sub A B) :- lh.assn.term D S X A, lh.assn.term D S Y B.
+lh.assn.tm D S "HMul.hMul" [_, _, _, _, X, Y] (at.mul A B) :- lh.assn.term D S X A, lh.assn.term D S Y B.
+lh.assn.tm D S "HDiv.hDiv" [_, _, _, _, X, Y] (at.div A B) :- lh.assn.term D S X A, lh.assn.term D S Y B.
+lh.assn.tm D S "HMod.hMod" [_, _, _, _, X, Y] (at.mod A B) :- lh.assn.term D S X A, lh.assn.term D S Y B.
+lh.assn.tm D S "Int.toNat" [X] (at.tonat A) :- lh.assn.term D S X A.
+lh.assn.tm D S "Nat.cast" [_, _, X] A :- lh.assn.term D S X A.
+lh.assn.tm D S "NatCast.natCast" [_, _, X] A :- lh.assn.term D S X A.
+lh.assn.tm D S "Int.ofNat" [X] A :- lh.assn.term D S X A.
+lh.assn.tm _ S "List.length" [_, L] (at.len X) :- lh.assn.head L "LHL.State.arr" [S, N], lh.assn.name N X.
+lh.assn.tm _ S "LHL.State.gv" [S, N] (at.gv X) :- lh.assn.name N X.
+lh.assn.tm _ S "LHL.State.lv" [S, N] (at.lv X) :- lh.assn.name N X.
+
+% A variable name: `GVar.mk "x"` (or `Var.mk`, `GAVar.mk`), possibly behind a coercion.
+pred lh.assn.name i:term, o:string.
+lh.assn.name (app _ [lit (str X)]) X :- !.
+lh.assn.name T X :- lean.whnf T (app _ [lit (str X)]).
+
+% -- evaluation on an ELPI state -----------------------------------------------------------------
+% Lean's `/` and `%` on Int are Euclidean, and `x / 0 = 0`, `x % 0 = x` (Nat and Int alike).
+pred lh.assn.holds i:lh.ap, i:lh.state, o:bool.
+lh.assn.holds ap.tt _ tt.
+lh.assn.holds ap.ff _ ff.
+lh.assn.holds (ap.and A B) S R :- lh.assn.holds A S RA, lh.assn.and RA B S R.
+lh.assn.holds (ap.or A B) S R :- lh.assn.holds A S RA, lh.assn.or RA B S R.
+lh.assn.holds (ap.imp A B) S R :- lh.assn.holds A S RA, lh.assn.imp RA B S R.
+lh.assn.holds (ap.iff A B) S R :- lh.assn.holds A S RA, lh.assn.holds B S RB, (RA = RB, !, R = tt ; R = ff).
+lh.assn.holds (ap.not A) S R :- lh.assn.holds A S RA, lh.assn.neg RA R.
+lh.assn.holds (ap.cmp Op A B) S R :- lh.assn.val A S VA, lh.assn.val B S VB, lh.icop.apply Op VA VB R.
+pred lh.assn.and i:bool, i:lh.ap, i:lh.state, o:bool.
+lh.assn.and ff _ _ ff.
+lh.assn.and tt B S R :- lh.assn.holds B S R.
+pred lh.assn.or i:bool, i:lh.ap, i:lh.state, o:bool.
+lh.assn.or tt _ _ tt.
+lh.assn.or ff B S R :- lh.assn.holds B S R.
+pred lh.assn.imp i:bool, i:lh.ap, i:lh.state, o:bool.
+lh.assn.imp ff _ _ tt.
+lh.assn.imp tt B S R :- lh.assn.holds B S R.
+pred lh.assn.neg i:bool, o:bool.
+lh.assn.neg tt ff.
+lh.assn.neg ff tt.
+
+pred lh.assn.val i:lh.at, i:lh.state, o:int.
+lh.assn.val (at.lit K) _ K.
+lh.assn.val (at.gv X) S V :- lh.st.glob S X V.
+lh.assn.val (at.lv X) S V :- lh.st.loc S X V.
+lh.assn.val (at.len X) S V :- lh.st.arr S X L, std.length L V.
+lh.assn.val (at.add A B) S V :- lh.assn.val A S VA, lh.assn.val B S VB, V is VA + VB.
+lh.assn.val (at.sub A B) S V :- lh.assn.val A S VA, lh.assn.val B S VB, V is VA - VB.
+lh.assn.val (at.natsub A B) S V :- lh.assn.val A S VA, lh.assn.val B S VB, V0 is VA - VB, V is max V0 0.
+lh.assn.val (at.mul A B) S V :- lh.assn.val A S VA, lh.assn.val B S VB, V is VA * VB.
+lh.assn.val (at.div A B) S V :- lh.assn.val A S VA, lh.assn.val B S VB, lh.assn.div VA VB V.
+lh.assn.val (at.mod A B) S V :- lh.assn.val A S VA, lh.assn.val B S VB, lh.assn.mod VA VB V.
+lh.assn.val (at.neg A) S V :- lh.assn.val A S VA, V is 0 - VA.
+lh.assn.val (at.tonat A) S V :- lh.assn.val A S VA, V is max VA 0.
+pred lh.assn.div i:int, i:int, o:int.
+lh.assn.div _ 0 0 :- !.
+lh.assn.div A B Q :- lh.ediv A B Q _.
+pred lh.assn.mod i:int, i:int, o:int.
+lh.assn.mod A 0 A :- !.
+lh.assn.mod A B R :- lh.ediv A B _ R.
+
+% -- integer literals of a Lean term (spec constants) -------------------------------------------
+% One solution per literal occurrence; `-k` as written (`Neg.neg (OfNat.ofNat k)`) also yields
+% `-k`. Applications of `Defs` are unfolded once more. Binders are opened with fresh fvars, so
+% `lean.whnf` can still unfold under them.
+pred lh.occ.t i:list string, i:term, o:int.
+lh.occ.t _ T K :- lh.assn.head T "OfNat.ofNat" [_, lit (nat K), _], !.
+lh.occ.t _ T V :- lh.assn.head T "Neg.neg" [_, _, X], lh.assn.head X "OfNat.ofNat" [_, lit (nat K), _], !,
+  (V = K ; V is 0 - K).
+lh.occ.t D T V :- lh.assn.unfold D T T1, !, lh.occ.t D T1 V.
+lh.occ.t D (app H Args) V :- !, (lh.occ.t D H V ; std.mem Args A, lh.occ.t D A V).
+lh.occ.t D (fun _ Ty F) V :- !, lean.fresh-fvar "x" X, lh.occ.t D (F X) V.
+lh.occ.t D (forall _ Ty F) V :- !, lean.fresh-fvar "x" X, (lh.occ.t D Ty V ; lh.occ.t D (F X) V).
+lh.occ.t D (let _ _ B F) V :- !, (lh.occ.t D B V ; lh.occ.t D (F B) V).
+lh.occ.t D (mdata _ T) V :- !, lh.occ.t D T V.
+lh.occ.t D (proj _ _ T) V :- !, lh.occ.t D T V.
+
+% The string literals of a Lean term (names the postcondition reads), unfolding `Defs`.
+pred lh.occ.str i:list string, i:term, o:string.
+lh.occ.str _ (lit (str S)) S :- !.
+lh.occ.str D T V :- lh.assn.unfold D T T1, !, lh.occ.str D T1 V.
+lh.occ.str D (app H Args) V :- !, (lh.occ.str D H V ; std.mem Args A, lh.occ.str D A V).
+lh.occ.str D (fun _ _ F) V :- !, lean.fresh-fvar "x" X, lh.occ.str D (F X) V.
+lh.occ.str D (forall _ Ty F) V :- !, lean.fresh-fvar "x" X, (lh.occ.str D Ty V ; lh.occ.str D (F X) V).
+lh.occ.str D (let _ _ B F) V :- !, (lh.occ.str D B V ; lh.occ.str D (F B) V).
+lh.occ.str D (mdata _ T) V :- !, lh.occ.str D T V.
+lh.occ.str D (proj _ _ T) V :- !, lh.occ.str D T V.
