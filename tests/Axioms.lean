@@ -15,6 +15,7 @@ import Vcgen
 import Opsem
 import Cert
 import Export
+import ConcRefute
 
 -- @tg: implements:: [[openspec:lh-proof-layer#Axiom-clean proof-layer theorems]] {confidence: partial}
 /-!
@@ -219,3 +220,16 @@ open Lean in
 #guard_msgs in #print axioms LambdaHoare.Tests.Export.clamp_ok
 /-- info: 'LambdaHoare.Tests.Export.arraySum_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Tests.Export.arraySum_ok
+
+-- M6: concurrent refutations, `¬ LHL.Conc.CHolds` from a `Reach` chain the kernel replays.
+-- @tg: verifies:: [[openspec:lh-conc#Concurrent refutation#Concurrent refutations are axiom-clean]]
+/-- info: 'LambdaHoare.Test.Conc.racy' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Conc.racy
+/-- info: 'LambdaHoare.Test.Conc.pqsOverlap_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Conc.pqsOverlap_not_ok
+/-- info: 'LambdaHoare.Test.Conc.gcNoShade_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Conc.gcNoShade_not_ok
+/-- info: 'LambdaHoare.Test.Conc.gcSW_not_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.Conc.gcSW_not_ok
+/-- info: 'LambdaHoare.Conc.reach_of_step' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Conc.reach_of_step

@@ -24,6 +24,9 @@ listed, sorted, and the exit status is 1.
   python3 -I scripts/check-mirror.py --opsem    check the opsem rule library instead (M4): every
       BigStep constructor (Core.lean) is inverted exactly once in LambdaHoare/Opsem/Rules.lean,
       under a header `-- BigStep.<ctor> — Core.lean:L<n>` (`--rules F` reads F instead)
+  python3 -I scripts/check-mirror.py --conc     check only the interleaving mirror (M6): every
+      constructor of LHL.Conc.CStep (concurrency/LHLConc/Semantics.lean) has exactly one clause
+      header `% CStep.<ctor> — Semantics.lean:L<n>`; the default check includes it
 
 Standard library only (Python 3.11).
 """
@@ -256,6 +259,36 @@ def opsem_main(lhl, rules: pathlib.Path) -> int:
     return 1 if problems else 0
 
 
+def conc_sources(lhl: pathlib.Path):
+    lines = (lhl / "concurrency" / "LHLConc" / "Semantics.lean").read_text().splitlines()
+    s, e = block(lines, r"inductive CStep ")
+    exp = {}
+    for i in range(s + 1, e):
+        m = re.match(r"  \| (\w+)", lines[i])
+        if m:
+            exp[f"CStep.{m.group(1)}"] = ("Semantics.lean", i + 1)
+    return exp
+
+
+def conc_problems(lhl, clauses):
+    expected = conc_sources(lhl)
+    found = {k: v for k, v in scan(HEADER, clauses).items() if k.startswith("CStep.")}
+    problems = audit(expected, found, "clause")
+    for key in sorted(set(found) - set(expected)):
+        if f"extra: {key}" not in " ".join(problems):
+            problems.append(f"extra: {key} at {found[key][0][0].name}:{found[key][0][1]}")
+    ok = sum(1 for k in expected if len(found.get(k, [])) == 1)
+    return f"CStep {ok}/{len(expected)}", problems
+
+
+def conc_main(lhl, clauses) -> int:
+    summary, problems = conc_problems(lhl, clauses)
+    print(summary)
+    for p in sorted(problems):
+        print(p)
+    return 1 if problems else 0
+
+
 def main(argv) -> int:
     lhl = ROOT / ".lake" / "packages" / "LHL"
     if "--root" in argv:
@@ -268,6 +301,8 @@ def main(argv) -> int:
         return proof_main(lhl, clauses)
     if "--vcgen" in argv:
         return vcgen_main(lhl, clauses)
+    if "--conc" in argv:
+        return conc_main(lhl, clauses)
     if "--opsem" in argv:
         rules = pathlib.Path(argv[argv.index("--rules") + 1]) if "--rules" in argv else \
             ROOT / "LambdaHoare" / "Opsem" / "Rules.lean"
@@ -279,6 +314,8 @@ def main(argv) -> int:
     found_decls = scan(TYPE_DECL, ast)
     found = scan(HEADER, clauses)
     problems = audit(decls, found_decls, "decl") + audit(expected, found, "clause")
+    conc_summary, conc_probs = conc_problems(lhl, clauses)
+    problems += conc_probs
     def count(prefix):
         keys = [k for k in expected if k.startswith(prefix)]
         ok = [k for k in keys if len(found.get(k, [])) == 1]
@@ -288,7 +325,7 @@ def main(argv) -> int:
     ok_ops = sum(1 for k in ops if len(found.get(k, [])) == 1)
     print(f"BigStep {count('BigStep.')}, evalExpr {count('evalExpr.')}, evalBExpr {count('evalBExpr.')}, "
           f"evalArgs {count('evalArgs.')}, run propagation {count('run.')}, "
-          f"operators {ok_ops}/{len(ops)}, syntax declarations {ok_decls}/{len(decls)}")
+          f"operators {ok_ops}/{len(ops)}, syntax declarations {ok_decls}/{len(decls)}, {conc_summary}")
     for p in sorted(problems):
         print(p)
     return 1 if problems else 0

@@ -11,7 +11,7 @@ LHLConc (`concurrency/LHLConc`, Lake library `LHLConc`, not a default target of 
 
 ## Goals / Non-Goals
 
-**Goals:** find concurrency bugs as kernel-checked `¬ CHolds`; build `RG.ProgramProvable` terms for `parallelQuickSort` and `gcCoarse` from certificates, graded by `lhl-check` in the `conc-rg` arm; measure how much of Meta's RG proofs the certificate replaces.
+**Goals:** find concurrency bugs as kernel-checked `¬ CHolds`; say what a search that finds nothing covers. The rely-guarantee half (certificates, `lh_rg`, the `conc-rg` targets) moved to the change `m6b-conc-rg` (human decision, 2026-12-17), with D-M6-3 and D-M6-4.
 
 **Non-Goals:** positive conc-opsem proofs; `gcFine` (stretch); liveness; a concurrent interpreter in Lean.
 
@@ -30,20 +30,6 @@ A found execution is emitted as the `Reach` derivation itself, the shape `Refute
 
 - Rejected: a fuel interpreter for `CStep` in Lean with a soundness proof, closed by `decide` — new proved code that LHL lacks, and still one schedule to name. Rejected: `decide` on `Reach` — not decidable (havoc, unbounded).
 - motivated_by [[constraints#LHL is the only trusted semantics]] (the kernel checks the derivation against `Semantics.lean`); supersedes nothing.
-
-### D-M6-3 RG certificates as a λHoare Lean structure (new)
-
-`LambdaHoare.Conc.RGCert` holds what `RG.ProgramProvable` existentially quantifies (`Gh`, `table : RGTable Gh`, `rely`, `guar : Act Gh`, `pre : State → GAssn Gh`) and per-node annotations in pre-order: thread specs for each `par` (`R₁ G₁ P₁ Q₁`, `R₂ G₂ P₂ Q₂` of `Triple.par`), loop invariants for `whileDo`, optional branch preconditions for `ite`, optional cuts for `seq`, and a list of hint lemmas (names of declarations in the certificate file) that residual tactics may use. It is written in Lean, elaborated by Lean, read by ELPI through reflection.
-
-- Rejected: reuse `LHL.Vcgen.Annots` — it has no rely, guarantee, ghost or thread specs. Rejected: ELPI fact files — same reasons as for sequential certificates.
-- motivated_by [[decisions#Certificates are LHL Annots in Lean files]] (same principle: certificates are data, in Lean); motivated_by [[glossary#Certificate]].
-
-### D-M6-4 Atomic bodies proved by the WP proof layer (new)
-
-`Triple.atomic`/`Triple.await` need `AtomicPost`; `lh_rg` obtains it with `AtomicPost.of_wp` from a `WpD` derivation that M3's `lh_wp` builds for the sequential body (e.g. GC's `reachCode` nests), invariants from the certificate's atomic entries.
-
-- Rejected: unfolding `AtomicPost` to `LHL.Safe` and reasoning on `BigStep` — `LHL.Safe` and `LHL.BigStep` are forbidden in `arms/conc-rg.json`.
-- motivated_by [[decisions#Two layers in ELPI over the LHL kernel]]; motivated_by [[constraints#Results stay comparable with Meta's]].
 
 ### Constraint amendment to record
 

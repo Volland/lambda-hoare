@@ -2,6 +2,41 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M6 — Concurrency (`m6-concurrency`), 2026-12-20
+
+The concurrent programs here are LHLConc's. LHL's `concurrency/LHLConc/Syntax.lean` and `Semantics.lean` are trusted beside `Core.lean` for `LHL.Conc.*` statements, by the owner's decision.
+
+- **Step mirror** (`elpi/lh_conc.elpi`): one clause per `LHL.Conc.CStep` constructor, 44 of 44 (`scripts/check-mirror.py --conc`). `atomic` and `await` bodies run through M1's `lh.bigstep`. `#lh_conc_run` (`LambdaHoare/Conc/Run.lean`) prints one execution step by step, following a schedule of thread paths.
+- **Differential against the sequential reference** (`tests/ConcDifferential.lean`): `Cmd.toC` of LHL's examples agrees with `LHL.Interp.run` (33/33), and so do the M1 random programs (195/195). Runs the reference does not finish are skipped and counted.
+  - One disagreement was found and fixed: `a[n] := 0` faulted `readOutOfBounds` where the reference gives `writeOutOfBounds`. A regression test was added.
+- **Search** (`elpi/lh_conc_search.elpi`): depth-first over interleavings.
+  - Local steps are taken at once, and only shared steps may switch threads.
+  - Preemption bounds are tried from 0 up to 3.
+  - A thread without `assert` runs `segment` shared steps (default 1) for free; running on costs a preemption.
+  - Threads that hold an `assert` are tried first.
+  - A visited map is keyed on live locals.
+  - Lean enumerates entry states smallest first, and decides `pre` before any search. Each search stops at the deadline.
+- **Refutation** (`lh_conc_refute`, `LambdaHoare/Conc/Refute.lean`) closes `¬ LHL.Conc.CHolds` with `not_cholds_of_fault_mkCEntry` or `not_cholds_of_post_mkCEntry` on an explicit `Reach` chain the kernel checks.
+  - A step that runs an atomic body goes through `reach_of_step` (`LambdaHoare/Conc/Witness.lean`).
+  - `lh_conc_refute from (…)` replays a given execution. It refuses one whose entry state fails `pre` or that ends inside `post`.
+- **Refuted** (`bench/results/M6.json`):
+
+  | Theorem | Program | How | Steps | Search + check |
+  |---|---|---|---|---|
+  | `racy` | RacyCounter | search | 10 | 0.0 s + 0.0 s |
+  | `pqsOverlap_not_ok` | quicksort, right thread sorts `[0, n - 1]` | search | 241 | 10.5 s + 0.3 s |
+  | `gcNoShade_not_ok` | GC, mutator never shades | witness given | 141 | 0.1 s + 2.3 s |
+  | `gcSW_not_ok` | GC, Stenning and Woodger's split | witness given | 349 | 1.1 s + 1.4 s |
+
+  Axiom audit: `[propext, Quot.sound]`, and also `Classical.choice` for `pqsOverlap_not_ok`.
+- **Not refuted, within bounds.** `parallelQuickSort`: 58 entry states, 10,891 configurations, 8.5 s. `gcCoarse`: timeout at 30 s, preemption bound 3. "Not refuted within these bounds" never means correct.
+- **Amendments** (owner's decisions, 2026-12-17):
+  - The rely-guarantee half moved unchanged to `m6b-conc-rg`.
+  - The drafted quicksort mutant (right thread sorts `[p, n - 1]`) is not buggy. It was replaced by `[0, n - 1]`.
+  - The search does not reach the GC witnesses within its bounds: about 19 ms per configuration, and `gcNoShade`'s witness needs an entry state of size 7. Both GC mutants are therefore refuted from given witnesses. The unaided scenarios moved unchanged to `m6c-conc-search`.
+- Docs: `docs/lh/conc-opsem.md`, `tg.md/architecture/concurrency.md`, and decisions *Preemption-bounded interleaving search*, *Concurrency witnesses replayed as Reach derivations* and *M6 split and scenarios amended*.
+- Ported from the first M6 run (`69ff234` on main, with `elpi/lh_conc.elpi` and `check-mirror.py --conc` from its M5 commit) onto this line, by the owner's decision of 2026-12-20, which adopts the split into M6, M6b and M6c. This line's M2 search differs, so the concurrency programs load `elpi/lh_conc_dom.elpi` (the entry-state domain predicates of the first M2 run's `lh_search.elpi`, 228 lines) instead of `elpi/lh_search.elpi`, and the Lean helpers they shared with that `lh_refute` are in `LambdaHoare/Conc/Common.lean`. `list-lhl-names.py` now imports `LHLConc.Refute` and names `Semantics.lean`/`Syntax.lean` headers under `LHL.Conc` (591/591); the drift test of `test-check-mirror.py` copies `concurrency/` too. `bench/results/M6.json` is the first run's measurement (2026-12-17); the theorems it times are rebuilt and checked here.
+
 ## M5 — Benchmarks (`m5-benchmarks`), 2026-12-20
 
 - `lh_export` (`LambdaHoare/Export.lean`) wraps `lh_wp`, `lh_hoare` or `lh_vcgen`. It records the script the tactic ran and prints it as an LHL task region. The region writes out every intermediate assertion (`LHL.Hoare.seq_bw (R := …)`), inlines definitions outside the template's import closure as `def lhx_k`, and turns a `using` tactic into a region macro. It refuses constants outside the arm's closure and forbidden constants, naming the rule that introduced them. The region is re-elaborated under the template's header in a fresh `lean` process, and its axioms are checked. Errors point to `docs/lh/export.md`.

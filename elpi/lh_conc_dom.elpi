@@ -1,0 +1,228 @@
+% λHoare M6: the entry-state domain the concurrency search enumerates (`elpi/lh_conc_search.elpi`).
+% Untrusted: it only proposes entry states; every refutation is checked by the kernel.
+%
+% These predicates are the domain part of the first M2 run's `elpi/lh_search.elpi` (main, 9fbc077):
+% program and spec constants, the value domain, array sizes and the candidate entries, with their
+% helpers. This line's M2 search (`elpi/lh_search.elpi`) builds its domain differently, so the
+% concurrency programs load this file in its place, and the two are never accumulated together.
+
+pred lh.sort i:(A -> A -> prop), i:list A, o:list A.
+lh.sort _ [] [] :- !.
+lh.sort _ [X] [X] :- !.
+lh.sort Le L S :- lh.halve L A B, lh.sort Le A SA, lh.sort Le B SB, lh.merge Le SA SB S.
+pred lh.halve i:list A, o:list A, o:list A.
+lh.halve [] [] [].
+lh.halve [X] [X] [].
+lh.halve [X, Y | L] [X | A] [Y | B] :- lh.halve L A B.
+pred lh.merge i:(A -> A -> prop), i:list A, i:list A, o:list A.
+lh.merge _ [] L L :- !.
+lh.merge _ L [] L :- !.
+lh.merge Le [X | Xs] [Y | Ys] [X | Zs] :- Le X Y, !, lh.merge Le Xs [Y | Ys] Zs.
+lh.merge Le Xs [Y | Ys] [Y | Zs] :- lh.merge Le Xs Ys Zs.
+
+% Lexicographic order on keys; a prefix comes first.
+pred lh.lex.le i:list int, i:list int.
+lh.lex.le [] _ :- !.
+lh.lex.le [X | _] [Y | _] :- X < Y, !.
+lh.lex.le [X | Xs] [X | Ys] :- lh.lex.le Xs Ys.
+
+% Remove duplicates, keeping first occurrences.
+pred lh.dedup i:list A, o:list A.
+lh.dedup L R :- lh.dedup.acc L [] R.
+pred lh.dedup.acc i:list A, i:list A, o:list A.
+lh.dedup.acc [] _ [].
+lh.dedup.acc [X | L] Seen R :- std.mem! Seen X, !, lh.dedup.acc L Seen R.
+lh.dedup.acc [X | L] Seen [X | R] :- lh.dedup.acc L [X | Seen] R.
+
+pred lh.snd i:pair A B, o:B.
+lh.snd (pr _ B) B.
+pred lh.proc.body i:pair string lh.proc, o:lh.cmd.
+lh.proc.body (pr _ (proc.mk _ _ B)) B.
+
+pred lh.sum i:list int, o:int.
+lh.sum L S :- std.fold L 0 (x\ a\ b\ b is a + x) S.
+
+% ---- the domain ----------------------------------------------------------------------------
+% Value order of the amendment to D6: by absolute value, the positive value first
+% (0 < 1 < -1 < 2 < -2 …).
+pred lh.search.vle i:int, i:int.
+lh.search.vle A B :- AA is abs A, AB is abs B, AA < AB, !.
+lh.search.vle A B :- AA is abs A, AB is abs B, AA = AB, A >= B.
+
+% (first M2 run: lh-refute, "Search domain with harvested constants")
+% lh.search.domain ProgConsts SpecConsts Widths Dom: -3..3, every constant c and c ± 1, and for
+% each BitVec width w: 0, 1, -1, 2^(w-1)-1, -2^(w-1), 2^w-1; deduplicated, in value order.
+pred lh.search.domain i:list int, i:list int, i:list int, o:list int.
+lh.search.domain PC SC Ws Dom :-
+  std.iota 7 I7, std.map I7 (x\ y\ y is x - 3) Base,
+  std.append PC SC Cs,
+  std.map Cs (c\ l\ sigma A\ sigma B\ A is c - 1, B is c + 1, l = [c, A, B]) Ns, std.flatten Ns NC,
+  std.map Ws lh.search.bv.bounds Bs, std.flatten Bs BC,
+  std.flatten [Base, NC, BC] All, lh.dedup All D0, lh.sort lh.search.vle D0 Dom.
+pred lh.search.bv.bounds i:int, o:list int.
+lh.search.bv.bounds W [0, 1, -1, Max, Min, UMax] :-
+  W1 is W - 1, lh.pow2 W1 H, lh.pow2 W F, Max is H - 1, Min is 0 - H, UMax is F - 1.
+
+% Constants of the program: every integer literal (Expr.lit, and the value of Expr.bvLit).
+pred lh.search.prog.consts i:lh.prog, o:list int, o:list int.
+lh.search.prog.consts (prog.mk _ Ds Ps _) Cs Ws :-
+  std.map Ds lh.snd Es, lh.pc.es Es C1 W1,
+  std.map Ps lh.proc.body Bs, lh.pc.cs Bs C2 W2,
+  std.append C1 C2 Cs, std.append W1 W2 Ws.
+pred lh.pc.cs i:list lh.cmd, o:list int, o:list int.
+lh.pc.cs [] [] [].
+lh.pc.cs [B | Bs] C W :- lh.pc.c B C1 W1, lh.pc.cs Bs C2 W2, std.append C1 C2 C, std.append W1 W2 W.
+pred lh.pc.es i:list lh.expr, o:list int, o:list int.
+lh.pc.es [] [] [].
+lh.pc.es [E | Es] C W :- lh.pc.e E C1 W1, lh.pc.es Es C2 W2, std.append C1 C2 C, std.append W1 W2 W.
+pred lh.pc.e i:lh.expr, o:list int, o:list int.
+lh.pc.e (e.lit K) [K] [] :- !.
+lh.pc.e (e.lvar _) [] [] :- !.
+lh.pc.e (e.gvar _) [] [] :- !.
+lh.pc.e (e.aread _ I) C W :- !, lh.pc.e I C W.
+lh.pc.e (e.ibin _ A B) C W :- !, lh.pc.es [A, B] C W.
+lh.pc.e (e.iun _ A) C W :- !, lh.pc.e A C W.
+lh.pc.e (e.bvlit Wd K) [K] [Wd] :- !.
+lh.pc.e (e.bvcast Wd A) C [Wd | W] :- !, lh.pc.e A C W.
+lh.pc.e (e.bvscast Wd A) C [Wd | W] :- !, lh.pc.e A C W.
+lh.pc.e (e.bvun Wd _ A) C [Wd | W] :- !, lh.pc.e A C W.
+lh.pc.e (e.bvbin Wd _ A B) C [Wd | W] :- !, lh.pc.es [A, B] C W.
+pred lh.pc.b i:lh.bexpr, o:list int, o:list int.
+lh.pc.b b.tt [] [] :- !.
+lh.pc.b b.ff [] [] :- !.
+lh.pc.b (b.icmp _ A B) C W :- !, lh.pc.es [A, B] C W.
+lh.pc.b (b.bvcmp Wd _ A B) C [Wd | W] :- !, lh.pc.es [A, B] C W.
+lh.pc.b (b.not A) C W :- !, lh.pc.b A C W.
+lh.pc.b (b.and A B) C W :- !, lh.pc.b2 A B C W.
+lh.pc.b (b.or A B) C W :- !, lh.pc.b2 A B C W.
+pred lh.pc.b2 i:lh.bexpr, i:lh.bexpr, o:list int, o:list int.
+lh.pc.b2 A B C W :- lh.pc.b A C1 W1, lh.pc.b B C2 W2, std.append C1 C2 C, std.append W1 W2 W.
+pred lh.pc.c i:lh.cmd, o:list int, o:list int.
+lh.pc.c c.skip [] [] :- !.
+lh.pc.c (c.lassign _ E) C W :- !, lh.pc.e E C W.
+lh.pc.c (c.gassign _ E) C W :- !, lh.pc.e E C W.
+lh.pc.c (c.store _ I E) C W :- !, lh.pc.es [I, E] C W.
+lh.pc.c (c.havocl _) [] [] :- !.
+lh.pc.c (c.havocg _) [] [] :- !.
+lh.pc.c (c.assert B) C W :- !, lh.pc.b B C W.
+lh.pc.c (c.assume B) C W :- !, lh.pc.b B C W.
+lh.pc.c c.ret [] [] :- !.
+lh.pc.c (c.retv E) C W :- !, lh.pc.e E C W.
+lh.pc.c (c.call _ Es) C W :- !, lh.pc.es Es C W.
+lh.pc.c (c.lcall _ _ Es) C W :- !, lh.pc.es Es C W.
+lh.pc.c (c.seq A B) C W :- !, lh.pc.c2 A B C W.
+lh.pc.c (c.ite G A B) C W :- !, lh.pc.b G C0 W0, lh.pc.c2 A B C1 W1,
+  std.append C0 C1 C, std.append W0 W1 W.
+lh.pc.c (c.while G B) C W :- !, lh.pc.b G C0 W0, lh.pc.c B C1 W1,
+  std.append C0 C1 C, std.append W0 W1 W.
+pred lh.pc.c2 i:lh.cmd, i:lh.cmd, o:list int, o:list int.
+lh.pc.c2 A B C W :- lh.pc.c A C1 W1, lh.pc.c B C2 W2, std.append C1 C2 C, std.append W1 W2 W.
+
+% Constants of the spec: the Int and Nat literals of `pre` and `post`, following the spec's own
+% definitions (constants under Prefix), each unfolded once with lean.whnf. Literals behind other
+% definitions are not harvested (amendment point 4).
+kind lh.hv type.
+type hv list string -> list int -> lh.hv.
+pred lh.search.spec.consts i:string, i:term, o:list int.
+lh.search.spec.consts Prefix T Cs :- lean.whnf T T1, lh.hv.t Prefix T1 (hv [] []) (hv _ Cs0), std.rev Cs0 Cs.
+pred lh.hv.numty i:term.
+lh.hv.numty (const C _) :- lean.name->string C N, (N = "Int" ; N = "Nat"), !.
+pred lh.hv.t i:string, i:term, i:lh.hv, o:lh.hv.
+lh.hv.t _ (app (const C _) [Ty, lit (nat K), _]) (hv V A) (hv V [K | A]) :-
+  lean.name->string C "OfNat.ofNat", lh.hv.numty Ty, !.
+lh.hv.t _ (app (const C _) [Ty, _, app (const O _) [_, lit (nat K), _]]) (hv V A) (hv V [N | A]) :-
+  lean.name->string C "Neg.neg", lean.name->string O "OfNat.ofNat", lh.hv.numty Ty, !, N is 0 - K.
+lh.hv.t P (app H Args) S0 S :- !, lh.hv.t P H S0 S1, lh.hv.ts P Args S1 S.
+lh.hv.t P (fun _ _ F) S0 S :- !, pi x\ lh.hv.t P (F x) S0 S.
+lh.hv.t P (forall _ T F) S0 S :- !, lh.hv.t P T S0 S1, pi x\ lh.hv.t P (F x) S1 S.
+lh.hv.t P (let _ _ V F) S0 S :- !, lh.hv.t P V S0 S1, pi x\ lh.hv.t P (F x) S1 S.
+lh.hv.t P (proj _ _ T) S0 S :- !, lh.hv.t P T S0 S.
+lh.hv.t P (mdata _ T) S0 S :- !, lh.hv.t P T S0 S.
+lh.hv.t P (const C L) (hv V A) S :-
+  lean.name->string C N, lh.hv.inns P N, not (std.mem! V N), !,
+  lean.whnf (const C L) T1, lh.hv.unfolded P (const C L) T1 (hv [N | V] A) S.
+lh.hv.t _ _ S S.
+pred lh.hv.unfolded i:string, i:term, i:term, i:lh.hv, o:lh.hv.
+lh.hv.unfolded _ T T S S :- !.
+lh.hv.unfolded P _ T1 S0 S :- lh.hv.t P T1 S0 S.
+pred lh.hv.ts i:string, i:list term, i:lh.hv, o:lh.hv.
+lh.hv.ts _ [] S S.
+lh.hv.ts P [T | Ts] S0 S :- lh.hv.t P T S0 S1, lh.hv.ts P Ts S1 S.
+% N is in namespace P (P = "" follows nothing).
+pred lh.hv.inns i:string, i:string.
+lh.hv.inns P N :- not (P = ""), PD is P ^ ".", L is size PD, NL is size N, NL > L,
+  Pre is substring N 0 L, Pre = PD.
+
+% ---- preconditions reflected into decidable connectives ---------------------------------------
+% A precondition `fun σ => S.pre σ` is applied to the opaque marker entryMark and read into
+% connectives over σ.gv / σ.lv / (σ.arr a).length and literals; unknown heads are unfolded
+% with lean.whnf. Anything else fails, and the driver decides `pre` in Lean instead.
+pred lh.search.reads.global i:lh.expr.
+lh.search.reads.global (e.gvar _) :- !.
+lh.search.reads.global (e.aread _ I) :- !, lh.search.reads.global I.
+lh.search.reads.global (e.ibin _ A B) :- (lh.search.reads.global A, ! ; lh.search.reads.global B), !.
+lh.search.reads.global (e.iun _ A) :- !, lh.search.reads.global A.
+lh.search.reads.global (e.bvcast _ A) :- !, lh.search.reads.global A.
+lh.search.reads.global (e.bvscast _ A) :- !, lh.search.reads.global A.
+lh.search.reads.global (e.bvun _ _ A) :- !, lh.search.reads.global A.
+lh.search.reads.global (e.bvbin _ _ A B) :- (lh.search.reads.global A, ! ; lh.search.reads.global B).
+
+% Largest total absolute value any candidate can have, or -1 when unbounded.
+kind lh.cand type.
+type cand int -> list int -> list (pair string int) -> list (pair string (list int)) -> lh.cand.
+pred lh.search.cand.le i:lh.cand, i:lh.cand.
+lh.search.cand.le (cand _ K1 _ _) (cand _ K2 _ _) :- lh.lex.le K1 K2.
+
+% Values with absolute value at most B, in domain order, and the budget left.
+pred lh.search.pick i:list int, i:int, o:int, o:int.
+lh.search.pick Dom B V B1 :- std.mem Dom V, A is abs V, A =< B, B1 is B - A.
+pred lh.search.fill i:list int, i:int, i:int, o:list int, o:int.
+lh.search.fill _ 0 B [] B :- !.
+lh.search.fill Dom N B [V | Vs] B2 :- lh.search.pick Dom B V B1, N1 is N - 1, lh.search.fill Dom N1 B1 Vs B2.
+pred lh.search.idx i:list int, i:int, o:int.
+lh.search.idx Dom V I :- lh.search.idx.acc Dom V 0 I.
+pred lh.search.idx.acc i:list int, i:int, i:int, o:int.
+lh.search.idx.acc [V | _] V I I :- !.
+lh.search.idx.acc [_ | L] V I0 I :- I1 is I0 + 1, lh.search.idx.acc L V I1 I.
+
+% A candidate of total K (H = 0: exactly K; with havocs: at most K, the rest left to havocs).
+pred lh.search.cand i:list string, i:list (pair string lh.expr), i:list int, i:int, i:int, o:lh.cand.
+lh.search.cand Is Ds Dom H K (cand C Key Gs As) :-
+  std.length Is NG, lh.search.fill Dom NG K GVs R1,
+  std.zip Is GVs Gs,
+  lh.search.sizes Ds (st Gs [] []) Szs,
+  lh.search.arrays Dom Szs R1 As R2,
+  lh.search.exact H R2,
+  C is K - R2,
+  std.map Szs lh.snd Lens, lh.sum Lens LT,
+  std.map GVs (lh.search.idx Dom) GI,
+  std.map As lh.snd AVs, std.flatten AVs AV, std.map AV (lh.search.idx Dom) AI,
+  std.flatten [[LT], GI, AI] Key.
+pred lh.search.sizes i:list (pair string lh.expr), i:lh.state, o:list (pair string int).
+lh.search.sizes Ds S0 Szs :- lh.first.bindings Ds Ds1, std.map Ds1 (lh.search.size S0) Szs.
+pred lh.search.size i:lh.state, i:pair string lh.expr, o:pair string int.
+lh.search.size S0 (pr X E) (pr X N) :- lh.eval E S0 R, lh.size.of R N, lh.search.free.ok E N.
+% A free length (read from a global) stays in 0..4 (amendment point 2).
+pred lh.search.free.ok i:lh.expr, i:int.
+lh.search.free.ok E N :- lh.search.reads.global E, !, N =< 4.
+lh.search.free.ok _ _.
+% Without havocs a candidate's own values make the whole total.
+pred lh.search.exact i:int, i:int.
+lh.search.exact 0 R :- !, R = 0.
+lh.search.exact _ _.
+pred lh.search.arrays i:list int, i:list (pair string int), i:int, o:list (pair string (list int)), o:int.
+lh.search.arrays _ [] B [] B.
+lh.search.arrays Dom [pr X N | Szs] B [pr X Vs | As] B2 :-
+  lh.search.fill Dom N B Vs B1, lh.search.arrays Dom Szs B1 As B2.
+
+% (first M2 run: lh-refute, "Minimal-first candidate order and fuel deepening")
+% The candidates of level K, sorted by their keys.
+pred lh.search.entries i:lh.prog, i:list int, i:int, i:int, o:list lh.cand.
+lh.search.entries (prog.mk Is Ds _ _) Dom H K Es :-
+  lh.dedup Is Is1,
+  std.findall (lh.search.cand Is1 Ds Dom H K _) Sols,
+  std.map Sols lh.search.cand.of Cs,
+  lh.sort lh.search.cand.le Cs Es.
+
+pred lh.search.cand.of i:prop, o:lh.cand.
+lh.search.cand.of (lh.search.cand _ _ _ _ _ C) C.

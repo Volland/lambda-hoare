@@ -39,6 +39,10 @@ def header_name(key: str, file: str) -> str:
     # VCGen headers (M4): `% vcj.whileDo — Vcgen/Vcgen.lean:L568` names `LHL.Vcgen.vcj`
     if file.startswith("Vcgen/"):
         return "LHL.Vcgen." + key.split(".")[0]
+    # interleaving headers (M6): `% CStep.seq — Semantics.lean:L264` names `LHL.Conc.CStep.seq`
+    # (LHLConc's Syntax.lean and Semantics.lean open `namespace LHL.Conc`)
+    if file in ("Semantics.lean", "Syntax.lean"):
+        return "LHL.Conc." + key
     if file.startswith("Interp/"):
         return "LHL.Interp." + key.split(".")[0]
     for fn in CASE_FNS:
@@ -72,7 +76,10 @@ def main(argv) -> int:
     if "--list" in argv:
         print("\n".join(names))
     lst = ", ".join(f"`{n}" for n in names)
+    # LHLConc (LHL's concurrency/ library, through LHLConc.Refute) declares its constants under `LHL` too (`LHL.Conc.*`,
+    # `LHL.CCmd.*`), named by the M6 interleaving clauses.
     src = f'''import LHL
+import LHLConc.Refute
 open Lean in
 #eval show CoreM Unit from do
   let env ← getEnv

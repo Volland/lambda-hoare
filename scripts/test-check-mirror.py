@@ -48,6 +48,8 @@ def main() -> int:
         # @tg: verifies:: [[openspec:lh-exec#Mirror coverage check#Line drift is caught]]
         lhl = tmp / "LHL"
         shutil.copytree(LHL / "LHL", lhl / "LHL")
+        # the default check also reads LHLConc's CStep (M6), unchanged here
+        shutil.copytree(LHL / "concurrency", lhl / "concurrency")
         core = lhl / "LHL" / "Core.lean"
         lines = core.read_text().splitlines()
         lines.insert(0, "-- a line added upstream")

@@ -1,0 +1,808 @@
+% λHoare M6: bounded search over interleavings of LHLConc programs, and the Reach term of a find.
+% Needs lh_ast, lh_reflect, lh_eval, lh_bigstep, lh_search and lh_conc accumulated first.
+% Untrusted: every find is replayed by the kernel as an explicit `Reach` derivation
+% (decisions#Concurrency witnesses replayed as Reach derivations).
+/* @tg: implements:: [[openspec:lh-conc#Bounded interleaving search]] */
+
+% ---- reflection of CCmd and CProgram (Syntax.lean) --------------------------------------------
+pred lh.reflect.ccmd i:term, o:lh.ccmd.
+lh.reflect.ccmd T C :- lh.reflect.head T H Args, lh.reflect.ccmd.h H Args C, !.
+lh.reflect.ccmd T _ :- lh.reflect.fail T.
+pred lh.reflect.ccmd.h i:string, i:list term, o:lh.ccmd.
+% A BCmd constructor reads as the Cmd constructor of the same name (BCmd.toCmd — Syntax.lean).
+lh.reflect.ccmd.h "LHL.Conc.CCmd.basic" [B] (cc.basic C) :-
+  lh.reflect.head B H Args, L is size H - 14, Pre is substring H 0 14, Pre = "LHL.Conc.BCmd.",
+  H1 is "LHL.Cmd." ^ substring H 14 L, lh.reflect.cmd.h H1 Args C.
+lh.reflect.ccmd.h "LHL.Conc.CCmd.seq" [A, B] (cc.seq A1 B1) :- lh.reflect.ccmd A A1, lh.reflect.ccmd B B1.
+lh.reflect.ccmd.h "LHL.Conc.CCmd.ite" [Bx, A, B] (cc.ite Bx1 A1 B1) :-
+  lh.reflect.bexpr Bx Bx1, lh.reflect.ccmd A A1, lh.reflect.ccmd B B1.
+lh.reflect.ccmd.h "LHL.Conc.CCmd.whileDo" [Bx, A] (cc.while Bx1 A1) :- lh.reflect.bexpr Bx Bx1, lh.reflect.ccmd A A1.
+lh.reflect.ccmd.h "LHL.Conc.CCmd.par" [A, B] (cc.par A1 B1) :- lh.reflect.ccmd A A1, lh.reflect.ccmd B B1.
+lh.reflect.ccmd.h "LHL.Conc.CCmd.atomic" [C] (cc.atomic C1) :- lh.reflect.cmd C C1.
+lh.reflect.ccmd.h "LHL.Conc.CCmd.await" [Bx, C] (cc.await Bx1 C1) :- lh.reflect.bexpr Bx Bx1, lh.reflect.cmd C C1.
+
+pred lh.reflect.cprog i:term, o:lh.cprog.
+lh.reflect.cprog T (cprog.mk Is Ds Ps Ls M) :-
+  lh.reflect.head T "LHL.Conc.CProgram.mk" [TI, TD, TP, TL, TM], !,
+  lh.reflect.list (lh.reflect.name "LHL.GVar") TI Is,
+  lh.reflect.list (lh.reflect.pair (lh.reflect.name "LHL.GAVar") lh.reflect.expr) TD Ds,
+  lh.reflect.list (lh.reflect.pair (lh.reflect.name "LHL.PName") lh.reflect.proc) TP Ps,
+  lh.reflect.list (lh.reflect.name "LHL.Var") TL Ls,
+  lh.reflect.ccmd TM M.
+
+% A sequential stand-in for the constant harvest of M2's domain (lh.search.prog.consts reads a
+% Program): par as seq, atomic and await as their bodies.
+pred lh.conc.seqof i:lh.ccmd, o:lh.cmd.
+lh.conc.seqof (cc.basic C) C.
+lh.conc.seqof (cc.seq A B) (c.seq A1 B1) :- lh.conc.seqof A A1, lh.conc.seqof B B1.
+lh.conc.seqof (cc.ite Bx A B) (c.ite Bx A1 B1) :- lh.conc.seqof A A1, lh.conc.seqof B B1.
+lh.conc.seqof (cc.while Bx A) (c.while Bx A1) :- lh.conc.seqof A A1.
+lh.conc.seqof (cc.par A B) (c.seq A1 B1) :- lh.conc.seqof A A1, lh.conc.seqof B B1.
+lh.conc.seqof (cc.atomic C) C.
+lh.conc.seqof (cc.await Bx C) (c.seq (c.assume Bx) C).
+pred lh.conc.asprog i:lh.cprog, o:lh.prog.
+lh.conc.asprog (cprog.mk Is Ds Ps _ M) (prog.mk Is Ds [pr "lh_conc_main" (proc.mk [] [] C) | Ps] "lh_conc_main") :-
+  lh.conc.seqof M C.
+
+% ---- live locals, for the visited key ------------------------------------------------------------
+% Two configurations that differ only in locals no thread reads again behave alike, so the visited
+% key zeroes dead locals (the mutator's havoc choices, `reachCode`'s counters).  Live sets are
+% over-approximated, `while tt` never exits, a procedure call or return keeps every local; an
+% error here only loses coverage, never soundness: every witness is replayed by the kernel.
+pred lh.conc.rd.e i:lh.expr, i:list string, o:list string.
+lh.conc.rd.e (e.lvar X) L [X | L] :- !.
+lh.conc.rd.e (e.aread _ I) L L1 :- !, lh.conc.rd.e I L L1.
+lh.conc.rd.e (e.ibin _ A B) L L2 :- !, lh.conc.rd.e A L L1, lh.conc.rd.e B L1 L2.
+lh.conc.rd.e (e.iun _ A) L L1 :- !, lh.conc.rd.e A L L1.
+lh.conc.rd.e (e.bvcast _ A) L L1 :- !, lh.conc.rd.e A L L1.
+lh.conc.rd.e (e.bvscast _ A) L L1 :- !, lh.conc.rd.e A L L1.
+lh.conc.rd.e (e.bvun _ _ A) L L1 :- !, lh.conc.rd.e A L L1.
+lh.conc.rd.e (e.bvbin _ _ A B) L L2 :- !, lh.conc.rd.e A L L1, lh.conc.rd.e B L1 L2.
+lh.conc.rd.e _ L L.
+pred lh.conc.rd.b i:lh.bexpr, i:list string, o:list string.
+lh.conc.rd.b (b.icmp _ A B) L L2 :- !, lh.conc.rd.e A L L1, lh.conc.rd.e B L1 L2.
+lh.conc.rd.b (b.bvcmp _ _ A B) L L2 :- !, lh.conc.rd.e A L L1, lh.conc.rd.e B L1 L2.
+lh.conc.rd.b (b.not A) L L1 :- !, lh.conc.rd.b A L L1.
+lh.conc.rd.b (b.and A B) L L2 :- !, lh.conc.rd.b A L L1, lh.conc.rd.b B L1 L2.
+lh.conc.rd.b (b.or A B) L L2 :- !, lh.conc.rd.b A L L1, lh.conc.rd.b B L1 L2.
+lh.conc.rd.b _ L L.
+pred lh.conc.rd.es i:list lh.expr, i:list string, o:list string.
+lh.conc.rd.es [] L L.
+lh.conc.rd.es [E | Es] L L2 :- lh.conc.rd.e E L L1, lh.conc.rd.es Es L1 L2.
+
+pred lh.conc.all.locals o:list string.
+pred lh.conc.del i:string, i:list string, o:list string.
+lh.conc.del X L R :- std.filter L (y\ not (y = X)) R.
+pred lh.conc.norm i:list string, o:list string.
+lh.conc.norm L R :- lh.dedup L R0, lh.conc.isort R0 [] R.
+pred lh.conc.isort i:list string, i:list string, o:list string.
+lh.conc.isort [] A A.
+lh.conc.isort [X | Xs] A R :- lh.conc.ins X A A1, lh.conc.isort Xs A1 R.
+pred lh.conc.ins i:string, i:list string, o:list string.
+lh.conc.ins X [] [X].
+lh.conc.ins X [Y | Ys] [X, Y | Ys] :- X =< Y, !.
+lh.conc.ins X [Y | Ys] [Y | R] :- lh.conc.ins X Ys R.
+pred lh.conc.seteq i:list string, i:list string.
+lh.conc.seteq A B :- lh.conc.norm A N, lh.conc.norm B N.
+
+% live-in of a command, given the live-out set
+pred lh.conc.lv.c i:lh.cmd, i:list string, o:list string.
+lh.conc.lv.c c.skip L L :- !.
+lh.conc.lv.c (c.lassign X E) L L2 :- !, lh.conc.del X L L1, lh.conc.rd.e E L1 L2.
+lh.conc.lv.c (c.havocl X) L L1 :- !, lh.conc.del X L L1.
+lh.conc.lv.c (c.gassign _ E) L L1 :- !, lh.conc.rd.e E L L1.
+lh.conc.lv.c (c.store _ I E) L L2 :- !, lh.conc.rd.e I L L1, lh.conc.rd.e E L1 L2.
+lh.conc.lv.c (c.havocg _) L L :- !.
+lh.conc.lv.c (c.assert B) L L1 :- !, lh.conc.rd.b B L L1.
+lh.conc.lv.c (c.assume B) L L1 :- !, lh.conc.rd.b B L L1.
+lh.conc.lv.c (c.seq A B) L L2 :- !, lh.conc.lv.c B L L1, lh.conc.lv.c A L1 L2.
+lh.conc.lv.c (c.ite Bx A B) L L3 :- !,
+  lh.conc.lv.c A L LA, lh.conc.lv.c B L LB, std.append LA LB L1, lh.conc.rd.b Bx L1 L2, lh.conc.norm L2 L3.
+lh.conc.lv.c (c.while b.tt C) _ L1 :- !, lh.conc.lv.fix (x\ y\ lh.conc.lv.c C x y) [] L1.
+lh.conc.lv.c (c.while Bx C) L L2 :- !, lh.conc.rd.b Bx L L0, lh.conc.rd.c C L0 L1, lh.conc.norm L1 L2.
+lh.conc.lv.c _ _ L :- lh.conc.all.locals L.   % calls and returns
+% Every local a command reads anywhere (a loop other than `while tt` keeps them all live).
+pred lh.conc.rd.c i:lh.cmd, i:list string, o:list string.
+lh.conc.rd.c (c.lassign _ E) L L1 :- !, lh.conc.rd.e E L L1.
+lh.conc.rd.c (c.gassign _ E) L L1 :- !, lh.conc.rd.e E L L1.
+lh.conc.rd.c (c.store _ I E) L L2 :- !, lh.conc.rd.e I L L1, lh.conc.rd.e E L1 L2.
+lh.conc.rd.c (c.assert B) L L1 :- !, lh.conc.rd.b B L L1.
+lh.conc.rd.c (c.assume B) L L1 :- !, lh.conc.rd.b B L L1.
+lh.conc.rd.c (c.retv E) L L1 :- !, lh.conc.rd.e E L L1.
+lh.conc.rd.c (c.call _ Es) L L1 :- !, lh.conc.rd.es Es L L1.
+lh.conc.rd.c (c.lcall _ _ Es) L L1 :- !, lh.conc.rd.es Es L L1.
+lh.conc.rd.c (c.seq A B) L L2 :- !, lh.conc.rd.c A L L1, lh.conc.rd.c B L1 L2.
+lh.conc.rd.c (c.ite Bx A B) L L3 :- !, lh.conc.rd.b Bx L L1, lh.conc.rd.c A L1 L2, lh.conc.rd.c B L2 L3.
+lh.conc.rd.c (c.while Bx A) L L2 :- !, lh.conc.rd.b Bx L L1, lh.conc.rd.c A L1 L2.
+lh.conc.rd.c _ L L.
+pred lh.conc.rd.cc i:lh.ccmd, i:list string, o:list string.
+lh.conc.rd.cc (cc.basic C) L L1 :- !, lh.conc.rd.c C L L1.
+lh.conc.rd.cc (cc.seq A B) L L2 :- !, lh.conc.rd.cc A L L1, lh.conc.rd.cc B L1 L2.
+lh.conc.rd.cc (cc.ite Bx A B) L L3 :- !, lh.conc.rd.b Bx L L1, lh.conc.rd.cc A L1 L2, lh.conc.rd.cc B L2 L3.
+lh.conc.rd.cc (cc.while Bx A) L L2 :- !, lh.conc.rd.b Bx L L1, lh.conc.rd.cc A L1 L2.
+lh.conc.rd.cc (cc.par A B) L L2 :- !, lh.conc.rd.cc A L L1, lh.conc.rd.cc B L1 L2.
+lh.conc.rd.cc (cc.atomic C) L L1 :- !, lh.conc.rd.c C L L1.
+lh.conc.rd.cc (cc.await Bx C) L L2 :- !, lh.conc.rd.b Bx L L1, lh.conc.rd.c C L1 L2.
+lh.conc.rd.cc _ L L.
+pred lh.conc.lv.fix i:(list string -> list string -> prop), i:list string, o:list string.
+lh.conc.lv.fix F X R :- F X Y0, std.append X Y0 Y1, lh.conc.norm Y1 Y,
+  ( lh.conc.seteq X Y, !, R = Y ; lh.conc.lv.fix F Y R ).
+
+pred lh.conc.lv.cc i:lh.ccmd, i:list string, o:list string.
+lh.conc.lv.cc (cc.basic C) L L1 :- !, lh.conc.lv.c C L L1.
+lh.conc.lv.cc (cc.seq A B) L L2 :- !, lh.conc.lv.cc B L L1, lh.conc.lv.cc A L1 L2.
+lh.conc.lv.cc (cc.ite Bx A B) L L3 :- !,
+  lh.conc.lv.cc A L LA, lh.conc.lv.cc B L LB, std.append LA LB L1, lh.conc.rd.b Bx L1 L2, lh.conc.norm L2 L3.
+lh.conc.lv.cc (cc.while b.tt C) _ L1 :- !, lh.conc.lv.fix (x\ y\ lh.conc.lv.cc C x y) [] L1.
+lh.conc.lv.cc (cc.while Bx C) L L2 :- !, lh.conc.rd.b Bx L L0, lh.conc.rd.cc C L0 L1, lh.conc.norm L1 L2.
+lh.conc.lv.cc (cc.atomic C) L L1 :- !, lh.conc.lv.c C L L1.
+lh.conc.lv.cc (cc.await Bx C) L L2 :- !, lh.conc.lv.c C L L1, lh.conc.rd.b Bx L1 L2.
+% a nested par: each thread starts from a copy of the parent's locals; the left thread's become
+% the parent's again
+lh.conc.lv.cc (cc.par A B) L L3 :- !, lh.conc.lv.cc A L LA, lh.conc.lv.cc B [] LB, std.append LA LB L3.
+lh.conc.lv.cc _ _ L :- lh.conc.all.locals L.
+
+% The canonical runtime term: dead locals of every `par` node set to 0; also the live-in set.
+pred lh.conc.canon.rt i:lh.rt, i:list string, o:lh.rt, o:list string.
+lh.conc.canon.rt (rt.src C) L (rt.src C) L1 :- !, lh.conc.lv.cc C L L1.
+lh.conc.canon.rt (rt.seq R C) L (rt.seq R1 C) L2 :- !, lh.conc.lv.cc C L L1, lh.conc.canon.rt R L1 R1 L2.
+lh.conc.canon.rt (rt.par L1 R1 L2 R2) L (rt.par K1 C1 K2 C2) [] :- !,
+  lh.conc.canon.rt R1 L C1 V1, lh.conc.canon.rt R2 [] C2 V2,
+  lh.conc.zero L1 V1 K1, lh.conc.zero L2 V2 K2.
+% Inside a procedure frame the thread's locals are the callee's, which the liveness analysis of
+% the program's own code does not cover: every local is kept ("*"), as are the caller's saved ones.
+lh.conc.canon.rt (rt.frame D Lf R) _ (rt.frame D Lf R) ["*"] :- !.
+lh.conc.canon.rt R _ R L :- lh.conc.all.locals L.
+pred lh.conc.zero i:list (pair string int), i:list string, o:list (pair string int).
+lh.conc.zero Ls V Ls :- std.mem! V "*", !.
+lh.conc.zero Ls V Ks :- std.map Ls (p\ q\ sigma X W\ p = pr X W, (std.mem! V X, !, q = p ; q = pr X 0)) Ks.
+
+pred lh.conc.key i:lh.rt, i:lh.state, o:string.
+lh.conc.key R (st G A L) K :-
+  lh.conc.all.locals All, lh.conc.canon.rt R All R1 V, lh.conc.zero L V L1,
+  term_to_string (pr R1 (st G A L1)) K.
+
+% ---- all steps of a configuration, without findall ------------------------------------------------
+% lean-elpi's findall costs grow with the bindings a query has made, so the search enumerates
+% steps structurally: only `par` (which thread) and `havoc` (which value) branch; every other step
+% is the one solution of lh.cstep. Each element is a (result, derivation) pair, in the order
+% lh.cstep would give them.
+pred lh.conc.succs i:list (pair string lh.proc), i:lh.rt, i:lh.state, o:list (pair lh.sres lh.cderiv).
+lh.conc.succs F (rt.par L1 R1 L2 R2) (st G A L) Ks :- !,
+  (lh.rt.done R1, lh.rt.done R2, !, D0 = [pr (sr.next (rt.src (cc.basic c.skip)) (st G A L1)) cd.parDone] ; D0 = []),
+  lh.conc.succs F R1 (st G A L1) K1, lh.conc.succs F R2 (st G A L2) K2,
+  std.map K1 (lh.conc.succ.left L L2 R2) KL, std.map K2 (lh.conc.succ.right L L1 R1) KR,
+  std.flatten [D0, KL, KR] Ks.
+lh.conc.succs F (rt.seq R C) S Ks :- not (R = rt.src (cc.basic c.skip)), not (R = rt.ret _), !,
+  lh.conc.succs F R S K1,
+  std.map K1 (lh.conc.succ.seq C) Ks.
+lh.conc.succs F (rt.frame Dst L R) S Ks :- not (R = rt.src (cc.basic c.skip)), not (R = rt.ret _), !,
+  lh.conc.succs F R S K1,
+  std.map K1 (lh.conc.succ.frame Dst L) Ks.
+lh.conc.succs _ (rt.src (cc.basic (c.havocl X))) S Ks :- lh.conc.havoc.list Vs, !,
+  std.map Vs (lh.conc.succ.havocl X S) Ks.
+lh.conc.succs _ (rt.src (cc.basic (c.havocg X))) S Ks :- lh.conc.havoc.list Vs, !,
+  std.map Vs (lh.conc.succ.havocg X S) Ks.
+lh.conc.succs F R S Ks :- lh.conc.branchy R, !, std.findall (lh.cstep F R S _ _) Sols, std.map Sols lh.conc.sol Ks.
+lh.conc.succs F R S [pr Res D] :- lh.cstep F R S Res D, !.
+lh.conc.succs _ _ _ [].
+pred lh.conc.succ.left i:list (pair string int), i:list (pair string int), i:lh.rt, i:pair lh.sres lh.cderiv, o:pair lh.sres lh.cderiv.
+lh.conc.succ.left L L2 R2 (pr Re D) (pr Re1 (cd.parLeft D)) :- lh.sres.inpar Re L (r\ l\ rt.par l r L2 R2) Re1.
+pred lh.conc.succ.right i:list (pair string int), i:list (pair string int), i:lh.rt, i:pair lh.sres lh.cderiv, o:pair lh.sres lh.cderiv.
+lh.conc.succ.right L L1 R1 (pr Re D) (pr Re1 (cd.parRight D)) :- lh.sres.inpar Re L (r\ l\ rt.par L1 R1 l r) Re1.
+pred lh.conc.succ.seq i:lh.ccmd, i:pair lh.sres lh.cderiv, o:pair lh.sres lh.cderiv.
+lh.conc.succ.seq C (pr Re D) (pr Re1 (cd.seqStep D)) :- lh.sres.map Re (r\ rt.seq r C) Re1.
+pred lh.conc.succ.frame i:option string, i:list (pair string int), i:pair lh.sres lh.cderiv, o:pair lh.sres lh.cderiv.
+lh.conc.succ.frame Dst L (pr Re D) (pr Re1 (cd.frameStep D)) :- lh.sres.map Re (r\ rt.frame Dst L r) Re1.
+% CStep.havocL / CStep.havocG, one per value (the clauses of lh_conc.elpi, without backtracking).
+pred lh.conc.havoc.list o:list int.
+pred lh.conc.succ.havocl i:string, i:lh.state, i:int, o:pair lh.sres lh.cderiv.
+lh.conc.succ.havocl X S V (pr (sr.next (rt.src (cc.basic c.skip)) S1) (cd.havocL V)) :- lh.st.setloc S X V S1.
+pred lh.conc.succ.havocg i:string, i:lh.state, i:int, o:pair lh.sres lh.cderiv.
+lh.conc.succ.havocg X S V (pr (sr.next (rt.src (cc.basic c.skip)) S1) (cd.havocG V)) :- lh.st.setglob S X V S1.
+% A leaf step with more than one outcome: havoc, or an atomic body with a havoc inside.
+pred lh.conc.branchy i:lh.rt.
+lh.conc.branchy (rt.src (cc.basic (c.havocl _))).
+lh.conc.branchy (rt.src (cc.basic (c.havocg _))).
+lh.conc.branchy (rt.src (cc.atomic C)) :- lh.conc.havocs.c C.
+lh.conc.branchy (rt.src (cc.await _ C)) :- lh.conc.havocs.c C.
+pred lh.conc.havocs.c i:lh.cmd.
+lh.conc.havocs.c (c.havocl _).
+lh.conc.havocs.c (c.havocg _).
+lh.conc.havocs.c (c.seq A B) :- (lh.conc.havocs.c A ; lh.conc.havocs.c B), !.
+lh.conc.havocs.c (c.ite _ A B) :- (lh.conc.havocs.c A ; lh.conc.havocs.c B), !.
+lh.conc.havocs.c (c.while _ A) :- lh.conc.havocs.c A.
+lh.conc.havocs.c (c.call _ _).
+lh.conc.havocs.c (c.lcall _ _ _).
+
+% ---- what the program writes -------------------------------------------------------------------
+pred lh.conc.writes.cc i:lh.ccmd, o:list string.
+lh.conc.writes.cc (cc.basic C) W :- lh.conc.writes.c C W.
+lh.conc.writes.cc (cc.seq A B) W :- lh.conc.writes.cc A WA, lh.conc.writes.cc B WB, std.append WA WB W.
+lh.conc.writes.cc (cc.ite _ A B) W :- lh.conc.writes.cc A WA, lh.conc.writes.cc B WB, std.append WA WB W.
+lh.conc.writes.cc (cc.while _ A) W :- lh.conc.writes.cc A W.
+lh.conc.writes.cc (cc.par A B) W :- lh.conc.writes.cc A WA, lh.conc.writes.cc B WB, std.append WA WB W.
+lh.conc.writes.cc (cc.atomic C) W :- lh.conc.writes.c C W.
+lh.conc.writes.cc (cc.await _ C) W :- lh.conc.writes.c C W.
+pred lh.conc.writes.c i:lh.cmd, o:list string.
+lh.conc.writes.c (c.gassign X _) [X] :- !.
+lh.conc.writes.c (c.havocg X) [X] :- !.
+lh.conc.writes.c (c.store A _ _) [A] :- !.
+lh.conc.writes.c (c.seq A B) W :- !, lh.conc.writes.c A WA, lh.conc.writes.c B WB, std.append WA WB W.
+lh.conc.writes.c (c.ite _ A B) W :- !, lh.conc.writes.c A WA, lh.conc.writes.c B WB, std.append WA WB W.
+lh.conc.writes.c (c.while _ A) W :- !, lh.conc.writes.c A W.
+lh.conc.writes.c _ [].
+% Everything any thread or procedure writes (procedures: every body, whoever calls it).
+pred lh.conc.writes i:lh.cprog, o:list string.
+lh.conc.writes (cprog.mk _ _ Ps _ M) W :-
+  lh.conc.writes.cc M W0,
+  std.map Ps lh.conc.writes.p Ws,
+  std.flatten [W0 | Ws] W1, lh.dedup W1 W.
+pred lh.conc.writes.p i:pair string lh.proc, o:list string.
+lh.conc.writes.p (pr _ (proc.mk _ _ B)) W :- lh.conc.writes.c B W.
+
+% ---- locality of a step (D-M6-1) --------------------------------------------------------------
+% A step that reads and writes no shared state (globals, arrays) commutes with every other
+% thread's step: the search takes it at once, without branching or counting a preemption.
+% Globals and arrays some thread writes (asserted by lh.conc.go from the program text); reading a
+% global nobody writes (an input such as `M`) is local.
+pred lh.conc.written o:string.
+pred lh.conc.shared.e i:lh.expr.
+lh.conc.shared.e (e.gvar X) :- lh.conc.written X, !.
+lh.conc.shared.e (e.aread A _) :- lh.conc.written A, !.
+lh.conc.shared.e (e.aread _ I) :- lh.conc.shared.e I.
+lh.conc.shared.e (e.ibin _ A B) :- (lh.conc.shared.e A ; lh.conc.shared.e B), !.
+lh.conc.shared.e (e.iun _ A) :- lh.conc.shared.e A.
+lh.conc.shared.e (e.bvcast _ A) :- lh.conc.shared.e A.
+lh.conc.shared.e (e.bvscast _ A) :- lh.conc.shared.e A.
+lh.conc.shared.e (e.bvun _ _ A) :- lh.conc.shared.e A.
+lh.conc.shared.e (e.bvbin _ _ A B) :- (lh.conc.shared.e A ; lh.conc.shared.e B), !.
+pred lh.conc.shared.b i:lh.bexpr.
+lh.conc.shared.b (b.icmp _ A B) :- (lh.conc.shared.e A ; lh.conc.shared.e B), !.
+lh.conc.shared.b (b.bvcmp _ _ A B) :- (lh.conc.shared.e A ; lh.conc.shared.e B), !.
+lh.conc.shared.b (b.not A) :- lh.conc.shared.b A.
+lh.conc.shared.b (b.and A B) :- (lh.conc.shared.b A ; lh.conc.shared.b B), !.
+lh.conc.shared.b (b.or A B) :- (lh.conc.shared.b A ; lh.conc.shared.b B), !.
+
+% The redex a derivation stepped, followed through the runtime term.
+pred lh.conc.redex i:lh.cderiv, i:lh.rt, o:lh.rt.
+lh.conc.redex (cd.seqStep D) (rt.seq R _) X :- !, lh.conc.redex D R X.
+lh.conc.redex (cd.frameStep D) (rt.frame _ _ R) X :- !, lh.conc.redex D R X.
+lh.conc.redex (cd.parLeft D) (rt.par _ R _ _) X :- !, lh.conc.redex D R X.
+lh.conc.redex (cd.parRight D) (rt.par _ _ _ R) X :- !, lh.conc.redex D R X.
+lh.conc.redex _ R R.
+pred lh.conc.leaf i:lh.cderiv, o:lh.cderiv.
+lh.conc.leaf (cd.seqStep D) L :- !, lh.conc.leaf D L.
+lh.conc.leaf (cd.frameStep D) L :- !, lh.conc.leaf D L.
+lh.conc.leaf (cd.parLeft D) L :- !, lh.conc.leaf D L.
+lh.conc.leaf (cd.parRight D) L :- !, lh.conc.leaf D L.
+lh.conc.leaf D D.
+
+pred lh.conc.local i:lh.cderiv, i:lh.rt.
+lh.conc.local D R :- lh.conc.leaf D L, lh.conc.redex D R X, lh.conc.local.leaf L X.
+pred lh.conc.local.leaf i:lh.cderiv, i:lh.rt.
+lh.conc.local.leaf (cd.lassign_ok _) (rt.src (cc.basic (c.lassign _ E))) :- not (lh.conc.shared.e E).
+lh.conc.local.leaf cd.assert_ok (rt.src (cc.basic (c.assert B))) :- not (lh.conc.shared.b B).
+lh.conc.local.leaf cd.assume_ok (rt.src (cc.basic (c.assume B))) :- not (lh.conc.shared.b B).
+lh.conc.local.leaf cd.seq _.
+lh.conc.local.leaf cd.seqDone _.
+lh.conc.local.leaf cd.seqRet _.
+lh.conc.local.leaf cd.par _.
+lh.conc.local.leaf cd.ite_true (rt.src (cc.ite B _ _)) :- not (lh.conc.shared.b B).
+lh.conc.local.leaf cd.ite_false (rt.src (cc.ite B _ _)) :- not (lh.conc.shared.b B).
+lh.conc.local.leaf cd.while_true (rt.src (cc.while B _)) :- not (lh.conc.shared.b B).
+lh.conc.local.leaf cd.while_false (rt.src (cc.while B _)) :- not (lh.conc.shared.b B).
+
+% The thread a step belongs to: its path of par branches (l / r).
+pred lh.conc.path i:lh.cderiv, o:list string.
+lh.conc.path (cd.seqStep D) P :- !, lh.conc.path D P.
+lh.conc.path (cd.frameStep D) P :- !, lh.conc.path D P.
+lh.conc.path (cd.parLeft D) ["l" | P] :- !, lh.conc.path D P.
+lh.conc.path (cd.parRight D) ["r" | P] :- !, lh.conc.path D P.
+lh.conc.path _ [].
+pred lh.conc.prefix i:list string, i:list string.
+lh.conc.prefix [] _.
+lh.conc.prefix [X | A] [X | B] :- lh.conc.prefix A B.
+
+% ---- executions ----------------------------------------------------------------------------------
+kind lh.reach type.
+type re.done lh.state -> lh.reach.                 % Reach.done
+type re.fault lh.cderiv -> lh.fault -> lh.reach.   % Reach.fault
+type re.step lh.cderiv -> lh.reach -> lh.reach.    % Reach.step
+
+% A depth-first search with a visited map (decisions#Preemption-bounded interleaving search).
+% The accumulator threads the visited configurations (key: the runtime term and the state, as a
+% string; value: the most fuel and preemptions left when it was expanded), the final states seen,
+% the executions found (reversed), the number of configurations expanded and a stop flag
+% (0 go on, 1 a fault was found, 2 the expansion budget is spent, 3 the deadline passed).
+kind lh.cacc type.
+type cacc std.map string (pair int int) -> std.map string int -> list lh.reach -> int -> int -> lh.cacc.
+
+pred lh.conc.budget o:int.       % most configurations one search may expand (asserted by go)
+pred lh.conc.maxdone o:int.      % most complete executions kept per search
+pred lh.conc.deadline o:float.   % the wall-clock time (gettimeofday) the search stops at
+
+pred lh.conc.acc0 o:lh.cacc.
+lh.conc.acc0 (cacc V F [] 0 0) :- std.map.make cmp_term V, std.map.make cmp_term F.
+
+% lh.conc.dfs F R S N K Last Pre A0 A: explore R from S with N steps and K preemptions left;
+% Last the thread of the last shared step, Pre the steps so far (last first).
+pred lh.conc.dfs i:list (pair string lh.proc), i:lh.rt, i:lh.state, i:int, i:int, i:list string, i:int, i:list lh.cderiv, i:lh.cacc, o:lh.cacc.
+lh.conc.dfs _ _ _ _ _ _ _ _ (cacc V Fs Xs C St) (cacc V Fs Xs C St) :- St > 0, !.
+lh.conc.dfs _ R S _ _ _ _ Pre A0 A :- lh.rt.done R, !, lh.conc.record.done S Pre A0 A.
+lh.conc.dfs _ _ _ N _ _ _ _ A A :- N =< 0, !.
+% A local step commutes with every other thread's: take it alone, without a visited entry (fuel
+% bounds a loop of local steps).
+lh.conc.dfs F R S N K Last Sg Pre A0 A :-
+  lh.cstep F R S Res D, lh.conc.local D R, !,
+  N1 is N - 1, lh.conc.child F Res D N1 K Last Sg Pre A0 A.
+lh.conc.dfs F R S N K Last Sg Pre (cacc V Fs Xs C St) A :-
+  lh.conc.key R S Key0, std.string.concat "" Last LS,
+  Key is Key0 ^ "|" ^ LS ^ "|" ^ int_to_string Sg,
+  ( std.map.find Key V (pr N0 K0), N0 >= N, K0 >= K, !, A = cacc V Fs Xs C St
+  ; std.map.add Key (pr N K) V V1, C1 is C + 1,
+    lh.conc.budget B, lh.conc.dfs.expand F R S N K Last Sg Pre B (cacc V1 Fs Xs C1 St) A ).
+
+pred lh.conc.dfs.expand i:list (pair string lh.proc), i:lh.rt, i:lh.state, i:int, i:int, i:list string, i:int, i:list lh.cderiv, i:int, i:lh.cacc, o:lh.cacc.
+lh.conc.dfs.expand _ _ _ _ _ _ _ _ B (cacc V Fs Xs C _) (cacc V Fs Xs C 2) :- C > B, !.
+lh.conc.dfs.expand _ _ _ _ _ _ _ _ _ (cacc V Fs Xs C _) (cacc V Fs Xs C 3) :-
+  0 is C mod 32, lh.conc.deadline D, gettimeofday T, T > D, !.
+lh.conc.dfs.expand F R S N K Last Sg Pre _ A0 A :-
+  lh.conc.succs F R S Kids0, lh.conc.order Kids0 Kids,
+  lh.conc.enabled Kids Last En0,
+  lh.conc.alone Kids Al,
+  % A thread whose segment is spent must yield: switching away from it is no preemption.
+  (En0 = tt, Al = ff, lh.conc.seg.spent Last Sg, !, En = ff ; En = En0),
+  N1 is N - 1,
+  lh.conc.kids F Kids En Al N1 K Last Sg Pre A0 A.
+% Steps of threads that hold an `assert` first: a failure is found sooner, and the order changes
+% only which execution is met first, not which are explored.
+pred lh.conc.order i:list (pair lh.sres lh.cderiv), o:list (pair lh.sres lh.cderiv).
+lh.conc.order Ks Ks :- not (lh.conc.free _), !.
+lh.conc.order Ks Os :- lh.conc.split Ks Fs Rs, std.append Fs Rs Os.
+pred lh.conc.split i:list (pair lh.sres lh.cderiv), o:list (pair lh.sres lh.cderiv), o:list (pair lh.sres lh.cderiv).
+lh.conc.split [] [] [].
+lh.conc.split [K | Ks] [K | Fs] Rs :- lh.conc.free.kid K, !, lh.conc.split Ks Fs Rs.
+lh.conc.split [K | Ks] Fs [K | Rs] :- lh.conc.split Ks Fs Rs.
+pred lh.conc.free.kid i:pair lh.sres lh.cderiv.
+lh.conc.free.kid (pr _ D) :- lh.conc.path D P, lh.conc.free Q, lh.conc.prefix Q P, !.
+% Every step among Kids belongs to one top-level thread (the others are done or blocked): the
+% segment bound does not apply, since there is no thread to switch to.
+pred lh.conc.alone i:list (pair lh.sres lh.cderiv), o:bool.
+lh.conc.alone [] tt.
+lh.conc.alone [pr _ D | Ks] B :- lh.conc.path D P, lh.conc.alone.as Ks P B.
+pred lh.conc.alone.as i:list (pair lh.sres lh.cderiv), i:list string, o:bool.
+lh.conc.alone.as [] _ tt.
+lh.conc.alone.as [pr _ D | Ks] P B :- lh.conc.path D Q,
+  (lh.conc.same.thread P Q, !, lh.conc.alone.as Ks P B ; B = ff).
+pred lh.conc.same.thread i:list string, i:list string.
+lh.conc.same.thread [] _.
+lh.conc.same.thread _ [].
+lh.conc.same.thread [X | _] [X | _].
+% Thread Last (or a thread it forked) has a step among Kids.
+pred lh.conc.enabled i:list (pair lh.sres lh.cderiv), i:list string, o:bool.
+lh.conc.enabled [] _ ff.
+lh.conc.enabled [pr _ D | _] Last tt :- lh.conc.path D P, lh.conc.prefix Last P, !.
+lh.conc.enabled [_ | Ks] Last B :- lh.conc.enabled Ks Last B.
+pred lh.conc.sol i:prop, o:pair lh.sres lh.cderiv.
+lh.conc.sol (lh.cstep _ _ _ Res D) (pr Res D).
+
+pred lh.conc.kids i:list (pair string lh.proc), i:list (pair lh.sres lh.cderiv), i:bool, i:bool, i:int, i:int, i:list string, i:int, i:list lh.cderiv, i:lh.cacc, o:lh.cacc.
+lh.conc.kids _ [] _ _ _ _ _ _ _ A A.
+lh.conc.kids F [pr Res D | Ks] En Al N K Last Sg Pre A0 A :-
+  lh.conc.path D P, lh.conc.cost En Last P C, lh.conc.seg D Last P Sg Sg0,
+  % Running past the segment is allowed, at the cost of a preemption; a new segment starts.
+  ( (Al = tt ; lh.conc.seg.ok P Sg0), !, C1 = C, Sg1 = Sg0 ; C1 is C + 1, Sg1 = 1 ),
+  K1 is K - C1,
+  ( K1 >= 0, !, lh.conc.seg.key P Sg1 Sg2, lh.conc.child F Res D N K1 P Sg2 Pre A0 A1
+  ; A1 = A0 ),
+  lh.conc.kids F Ks En Al N K Last Sg Pre A1 A.
+
+% Segment bound: a thread with no `assert` (so no failure of its own to reach) runs
+% `lh.conc.segment` shared steps between switches for free; running on costs a preemption and
+% starts a new segment, and yielding at the end of a segment costs none. 0 turns the bound off.
+% Every execution stays reachable at some preemption bound; the bound only reorders the search.
+pred lh.conc.segment o:int.
+pred lh.conc.free o:list string.   % paths of threads that may fail an assertion
+% Havoc steps are scheduling points (the search branches on their values) but touch no shared
+% state, so they do not count towards the segment.
+pred lh.conc.seg i:lh.cderiv, i:list string, i:list string, i:int, o:int.
+lh.conc.seg D Last P Sg Sg1 :- (lh.conc.prefix Last P ; lh.conc.prefix P Last), !,
+  (lh.conc.run.has.havoc D, !, Sg1 = Sg ; Sg1 is Sg + 1).
+lh.conc.seg D _ _ _ Sg1 :- (lh.conc.run.has.havoc D, !, Sg1 = 0 ; Sg1 = 1).
+pred lh.conc.seg.ok i:list string, i:int.
+lh.conc.seg.ok _ _ :- lh.conc.segment 0, !.
+lh.conc.seg.ok P _ :- lh.conc.free Q, lh.conc.prefix Q P, !.
+lh.conc.seg.ok [] _ :- !.
+lh.conc.seg.ok _ Sg :- lh.conc.segment M, Sg =< M.
+pred lh.conc.seg.spent i:list string, i:int.
+lh.conc.seg.spent Last Sg :- lh.conc.segment M, M > 0, not (Last = []),
+  not (lh.conc.free Q, lh.conc.prefix Q Last), Sg >= M.
+% A thread the bound does not apply to keeps no count (so the visited map still sees its cycles).
+pred lh.conc.seg.key i:list string, i:int, o:int.
+lh.conc.seg.key P _ 0 :- (lh.conc.segment 0 ; P = [] ; lh.conc.free Q, lh.conc.prefix Q P), !.
+lh.conc.seg.key _ Sg Sg.
+% Threads of the top-level `par` whose code has an `assert`.
+pred lh.conc.frees i:lh.ccmd, o:list prop.
+lh.conc.frees (cc.par A B) Fs :- !,
+  (lh.conc.asserts.cc A, !, F1 = [lh.conc.free ["l"]] ; F1 = []),
+  (lh.conc.asserts.cc B, !, F2 = [lh.conc.free ["r"]] ; F2 = []), std.append F1 F2 Fs.
+lh.conc.frees _ [].
+pred lh.conc.asserts.cc i:lh.ccmd.
+lh.conc.asserts.cc (cc.basic C) :- lh.conc.asserts.c C.
+lh.conc.asserts.cc (cc.seq A B) :- (lh.conc.asserts.cc A ; lh.conc.asserts.cc B), !.
+lh.conc.asserts.cc (cc.ite _ A B) :- (lh.conc.asserts.cc A ; lh.conc.asserts.cc B), !.
+lh.conc.asserts.cc (cc.while _ A) :- lh.conc.asserts.cc A.
+lh.conc.asserts.cc (cc.par A B) :- (lh.conc.asserts.cc A ; lh.conc.asserts.cc B), !.
+lh.conc.asserts.cc (cc.atomic C) :- lh.conc.asserts.c C.
+lh.conc.asserts.cc (cc.await _ C) :- lh.conc.asserts.c C.
+pred lh.conc.asserts.c i:lh.cmd.
+lh.conc.asserts.c (c.assert _).
+lh.conc.asserts.c (c.seq A B) :- (lh.conc.asserts.c A ; lh.conc.asserts.c B), !.
+lh.conc.asserts.c (c.ite _ A B) :- (lh.conc.asserts.c A ; lh.conc.asserts.c B), !.
+lh.conc.asserts.c (c.while _ A) :- lh.conc.asserts.c A.
+
+% A switch away from a thread that could still step is a preemption.
+pred lh.conc.cost i:bool, i:list string, i:list string, o:int.
+lh.conc.cost _ [] _ 0 :- !.
+lh.conc.cost _ Last P 0 :- lh.conc.prefix Last P, !.
+lh.conc.cost _ Last P 0 :- lh.conc.prefix P Last, !.
+lh.conc.cost tt _ _ 1 :- !.
+lh.conc.cost ff _ _ 0.
+
+pred lh.conc.child i:list (pair string lh.proc), i:lh.sres, i:lh.cderiv, i:int, i:int, i:list string, i:int, i:list lh.cderiv, i:lh.cacc, o:lh.cacc.
+lh.conc.child _ (sr.fault Kf) D _ _ _ _ Pre A0 A :- !, lh.conc.record.fault D Kf Pre A0 A.
+lh.conc.child F (sr.next R S) D N K P Sg Pre A0 A :- lh.conc.dfs F R S N K P Sg [D | Pre] A0 A.
+
+pred lh.conc.wrap i:list lh.cderiv, i:lh.reach, o:lh.reach.
+lh.conc.wrap [] X X.
+lh.conc.wrap [D | Ds] X Y :- lh.conc.wrap Ds (re.step D X) Y.
+
+pred lh.conc.record.fault i:lh.cderiv, i:lh.fault, i:list lh.cderiv, i:lh.cacc, o:lh.cacc.
+lh.conc.record.fault D Kf Pre (cacc V Fs Xs C _) (cacc V Fs [X | Xs] C 1) :-
+  lh.conc.wrap Pre (re.fault D Kf) X.
+pred lh.conc.record.done i:lh.state, i:list lh.cderiv, i:lh.cacc, o:lh.cacc.
+lh.conc.record.done S Pre (cacc V Fs Xs C St) A :-
+  term_to_string S Key,
+  ( std.map.find Key Fs _, !, A = cacc V Fs Xs C St
+  ; std.length Xs L, lh.conc.maxdone Max, L >= Max, !, A = cacc V Fs Xs C St
+  ; std.map.add Key 1 Fs Fs1, lh.conc.wrap Pre (re.done S) X, A = cacc V Fs1 [X | Xs] C St ).
+
+pred lh.conc.length i:lh.reach, o:int.
+lh.conc.length (re.done _) 0.
+lh.conc.length (re.fault _ _) 1.
+lh.conc.length (re.step _ X) N :- lh.conc.length X N0, N is N0 + 1.
+pred lh.conc.final i:lh.reach, o:lh.state.
+lh.conc.final (re.done S) S.
+lh.conc.final (re.step _ X) S :- lh.conc.final X S.
+
+% ---- reification: the Reach term as Lean source ----------------------------------------------------
+pred lh.conc.app i:string, i:list string, o:string.
+lh.conc.app C [] S :- S is "LHL.Conc.CStep." ^ C.
+lh.conc.app C As S :- As = [_|_], std.string.concat " " As A, S is "(LHL.Conc.CStep." ^ C ^ " " ^ A ^ ")".
+pred lh.conc.v i:string, i:int, o:string.
+lh.conc.v N V S :- S is "(" ^ N ^ " := " ^ {lh.conc.int V} ^ ")".
+pred lh.conc.int i:int, o:string.
+lh.conc.int V S :- V < 0, !, S is "(" ^ int_to_string V ^ ")".
+lh.conc.int V S :- S is int_to_string V.
+
+pred lh.reify.cstep i:lh.cderiv, o:string.
+lh.reify.cstep (cd.lassign_ok V) S :- lh.conc.app "lassign_ok" [{lh.conc.v "v" V}, "rfl"] S.
+lh.reify.cstep cd.lassign_err S :- lh.conc.app "lassign_err" ["rfl"] S.
+lh.reify.cstep (cd.gassign_ok V) S :- lh.conc.app "gassign_ok" [{lh.conc.v "v" V}, "rfl"] S.
+lh.reify.cstep cd.gassign_err S :- lh.conc.app "gassign_err" ["rfl"] S.
+lh.reify.cstep (cd.store_ok I V) S :-
+  lh.conc.app "store_ok" [{lh.conc.v "i" I}, {lh.conc.v "v" V}, "rfl", "rfl", "(by decide)", "(by decide)"] S.
+lh.reify.cstep (cd.store_oob I V) S :-
+  lh.conc.app "store_oob" [{lh.conc.v "i" I}, {lh.conc.v "v" V}, "rfl", "rfl", "(by decide)"] S.
+lh.reify.cstep cd.store_err_idx S :- lh.conc.app "store_err_idx" ["rfl"] S.
+lh.reify.cstep (cd.store_err_val I) S :- lh.conc.app "store_err_val" [{lh.conc.v "i" I}, "rfl", "rfl"] S.
+lh.reify.cstep (cd.havocL V) S :- lh.conc.app "havocL" [{lh.conc.int V}] S.
+lh.reify.cstep (cd.havocG V) S :- lh.conc.app "havocG" [{lh.conc.int V}] S.
+lh.reify.cstep cd.assert_ok S :- lh.conc.app "assert_ok" ["rfl"] S.
+lh.reify.cstep cd.assert_false S :- lh.conc.app "assert_false" ["rfl"] S.
+lh.reify.cstep cd.assert_err S :- lh.conc.app "assert_err" ["rfl"] S.
+lh.reify.cstep cd.assume_ok S :- lh.conc.app "assume_ok" ["rfl"] S.
+lh.reify.cstep cd.assume_err S :- lh.conc.app "assume_err" ["rfl"] S.
+lh.reify.cstep cd.ret S :- lh.conc.app "ret" [] S.
+lh.reify.cstep (cd.retv_ok V) S :- lh.conc.app "retv_ok" [{lh.conc.v "v" V}, "rfl"] S.
+lh.reify.cstep cd.retv_err S :- lh.conc.app "retv_err" ["rfl"] S.
+lh.reify.cstep (cd.call _) S :- lh.conc.app "call" ["rfl", "rfl"] S.
+lh.reify.cstep cd.call_err_args S :- lh.conc.app "call_err_args" ["rfl"] S.
+lh.reify.cstep cd.call_undef S :- lh.conc.app "call_undef" ["rfl", "rfl"] S.
+lh.reify.cstep (cd.lcall _) S :- lh.conc.app "lcall" ["rfl", "rfl"] S.
+lh.reify.cstep cd.lcall_err_args S :- lh.conc.app "lcall_err_args" ["rfl"] S.
+lh.reify.cstep cd.lcall_undef S :- lh.conc.app "lcall_undef" ["rfl", "rfl"] S.
+lh.reify.cstep cd.seq S :- lh.conc.app "seq" [] S.
+lh.reify.cstep cd.ite_true S :- lh.conc.app "ite_true" ["rfl"] S.
+lh.reify.cstep cd.ite_false S :- lh.conc.app "ite_false" ["rfl"] S.
+lh.reify.cstep cd.ite_err S :- lh.conc.app "ite_err" ["rfl"] S.
+lh.reify.cstep cd.while_true S :- lh.conc.app "while_true" ["rfl"] S.
+lh.reify.cstep cd.while_false S :- lh.conc.app "while_false" ["rfl"] S.
+lh.reify.cstep cd.while_err S :- lh.conc.app "while_err" ["rfl"] S.
+lh.reify.cstep cd.par S :- lh.conc.app "par" [] S.
+lh.reify.cstep (cd.atomic D) S :- lh.reify.bigstep D B, lh.conc.app "atomic" [B] S.
+lh.reify.cstep (cd.await D) S :- lh.reify.bigstep D B, lh.conc.app "await" ["rfl", B] S.
+lh.reify.cstep cd.await_err S :- lh.conc.app "await_err" ["rfl"] S.
+lh.reify.cstep (cd.seqStep D) S :- lh.reify.cstep D A, lh.conc.app "seqStep" [A] S.
+lh.reify.cstep cd.seqDone S :- lh.conc.app "seqDone" [] S.
+lh.reify.cstep cd.seqRet S :- lh.conc.app "seqRet" [] S.
+lh.reify.cstep (cd.frameStep D) S :- lh.reify.cstep D A, lh.conc.app "frameStep" [A] S.
+lh.reify.cstep cd.frameDone S :- lh.conc.app "frameDone" [] S.
+lh.reify.cstep cd.frameRet S :- lh.conc.app "frameRet" [] S.
+lh.reify.cstep (cd.parLeft D) S :- lh.reify.cstep D A, lh.conc.app "parLeft" [A] S.
+lh.reify.cstep (cd.parRight D) S :- lh.reify.cstep D A, lh.conc.app "parRight" [A] S.
+lh.reify.cstep cd.parDone S :- lh.conc.app "parDone" ["rfl", "rfl"] S.
+
+% The Reach chain as tactic lines (`refine LHL.Conc.Reach.step <step> ?_`, …): one line per step
+% keeps elaboration incremental on long witnesses.
+pred lh.reify.reach i:lh.reach, o:list string.
+% `Reach.done`'s premise is checked after its conclusion is unified with the goal.
+lh.reify.reach (re.done _) ["refine LHL.Conc.Reach.done ?_", "rfl"].
+% A step whose leaf runs a BigStep body (atomic, await) is given goal by goal: `parLeft`/`parRight`
+% learn their state only from their goal, and the body's `rfl` premises are checked by evaluating
+% in that state, so each wrapper is refined against a goal whose state is already known.
+lh.reify.reach (re.fault D _) [L1, L2, "exact rfl"] :- lh.conc.has.body D, !, lh.reify.chain D C,
+  L1 = "apply LambdaHoare.Conc.reach_of_step", L2 is "· " ^ C.
+lh.reify.reach (re.fault D _) [L] :- lh.reify.cstep D S, L is "exact LHL.Conc.Reach.fault " ^ S.
+lh.reify.reach (re.step D X) [L1, L2 | Ls] :- lh.conc.has.body D, !, lh.reify.chain D C,
+  L1 = "apply LambdaHoare.Conc.reach_of_step", L2 is "· " ^ C,
+  L3 = "show LHL.Conc.Reach _ _ _ _", lh.reify.reach X Ls0, Ls = [L3 | Ls0].
+lh.reify.reach (re.step D X) [L | Ls] :-
+  lh.reify.cstep D S, L is "refine LHL.Conc.Reach.step " ^ S ^ " ?_", lh.reify.reach X Ls.
+pred lh.conc.has.body i:lh.cderiv.
+lh.conc.has.body (cd.atomic _).
+lh.conc.has.body (cd.await _).
+lh.conc.has.body (cd.seqStep D) :- lh.conc.has.body D.
+lh.conc.has.body (cd.frameStep D) :- lh.conc.has.body D.
+lh.conc.has.body (cd.parLeft D) :- lh.conc.has.body D.
+lh.conc.has.body (cd.parRight D) :- lh.conc.has.body D.
+% lh.reify.chain D C: the tactics `refine W ?_; …; exact Leaf` for the wrappers of D, outside in.
+pred lh.reify.chain i:lh.cderiv, o:string.
+lh.reify.chain (cd.seqStep D) C :- !, lh.reify.chain D C0, C is "apply LHL.Conc.CStep.seqStep; " ^ C0.
+lh.reify.chain (cd.frameStep D) C :- !, lh.reify.chain D C0, C is "apply LHL.Conc.CStep.frameStep; " ^ C0.
+lh.reify.chain (cd.parLeft D) C :- !, lh.reify.chain D C0, C is "apply LHL.Conc.CStep.parLeft; " ^ C0.
+lh.reify.chain (cd.parRight D) C :- !, lh.reify.chain D C0, C is "apply LHL.Conc.CStep.parRight; " ^ C0.
+lh.reify.chain D C :- lh.reify.cstep D S, C is "exact " ^ S.
+
+% ---- the search stream -------------------------------------------------------------------------------
+% The search is driven from Lean, one query per step, so that `pre` (decided in Lean) filters entry
+% states before any interleaving is explored, and every entry's search starts on a fresh heap:
+% lh.conc.hdr gives the domain, lh.conc.entry.at the entry states of one level, smallest first, and
+% lh.conc.search1 the results of one entry, preemption bound 0, 1, … MaxK.
+pred lh.conc.setup i:term, i:term, i:string, i:int, i:int, o:lh.prog, o:list (pair string lh.proc),
+  o:lh.ccmd, o:list int, o:list int, o:list string, o:list prop.
+lh.conc.setup P SpecT Prefix NH Seg Prog Ps Main HDom Dom W WC1 :-
+  lh.reflect.cprog P CP, !,
+  lh.conc.asprog CP Prog,
+  lh.search.prog.consts Prog PC0 Ws0, lh.dedup PC0 PC, lh.dedup Ws0 Ws,
+  lh.search.spec.consts Prefix SpecT SC0, lh.dedup SC0 SC,
+  lh.search.domain PC SC Ws Dom,
+  CP = cprog.mk _ _ Ps _ Main,
+  lh.conc.havoc.dom NH Dom HDom,
+  lh.conc.writes CP W,
+  std.map W (x\ c\ c = lh.conc.written x) WC0,
+  CP = cprog.mk _ _ _ Locs _, lh.conc.frees Main Frees,
+  WC = [lh.conc.all.locals Locs, lh.conc.segment Seg | WC0], std.append WC Frees WC1.
+
+pred lh.conc.hdr i:term, i:term, i:string, i:int, o:string.
+lh.conc.hdr P SpecT Prefix NH Out :-
+  lh.conc.setup P SpecT Prefix NH 0 _ _ _ HDom Dom W _, lh.conc.json.hdr Dom HDom W Out.
+
+% One JSON object per entry state of total size Lvl, by backtracking.
+pred lh.conc.entry.at i:term, i:term, i:string, i:int, o:string.
+lh.conc.entry.at P SpecT Prefix Lvl Out :-
+  lh.conc.setup P SpecT Prefix 0 0 Prog _ _ _ Dom _ _,
+  lh.search.entries Prog Dom 0 Lvl Es,
+  std.mem Es (cand _ _ Gs As),
+  Out is "{\"t\":\"entry\",\"g\":" ^ {lh.conc.json.list lh.conc.json.g Gs} ^ ",\"a\":" ^ {lh.conc.json.list lh.conc.json.a As} ^ "}".
+
+% The search from one entry state: per bound a `stat` object, then its executions.
+% Names and values come as separate lists, and a negative value as `(0 - n)`: the query parser
+% reads no negative literal.
+pred lh.conc.search1 i:term, i:term, i:string, i:int, i:int, i:int, i:int, i:int, i:int,
+  i:list string, i:list int, i:list string, i:list (list int), o:string.
+lh.conc.search1 P SpecT Prefix Fuel MaxK NH Budget Seg Secs GN GV0 AN AV0 Out :-
+  gettimeofday T0, Dl is T0 + int_to_real Secs,
+  std.map GV0 lh.conc.eval.int GV, std.map AV0 lh.conc.eval.ints AV,
+  std.map2 GN GV (x\ v\ p\ p = pr x v) Gs, std.map2 AN AV (x\ v\ p\ p = pr x v) As,
+  lh.conc.setup P SpecT Prefix NH Seg _ Ps Main HDom _ _ WC1,
+  (lh.conc.budget Budget, lh.conc.maxdone 64, lh.conc.deadline Dl) => WC1 =>
+    lh.conc.search.entry Ps Main HDom Gs As Fuel MaxK Out.
+
+pred lh.conc.eval.int i:int, o:int.
+lh.conc.eval.int E V :- V is E.
+pred lh.conc.eval.ints i:list int, o:list int.
+lh.conc.eval.ints Es Vs :- std.map Es lh.conc.eval.int Vs.
+
+pred lh.conc.search.entry i:list (pair string lh.proc), i:lh.ccmd, i:list int,
+  i:list (pair string int), i:list (pair string (list int)), i:int, i:int, o:string.
+lh.conc.search.entry Ps Main HDom Gs As Fuel MaxK Out :-
+  lh.conc.entry Gs As S0,
+  NK is MaxK + 1, std.iota NK Ks, std.mem Ks K,
+  lh.conc.acc0 A0,
+  (pi V\ lh.conc.havoc V :- std.mem HDom V) => lh.conc.havoc.list HDom =>
+  (pi V\ lh.havoc.candidate V :- std.mem HDom V) =>
+  (lh.conc.atomic.fuel 10000) =>
+    lh.conc.dfs Ps (rt.src Main) S0 Fuel K [] 0 [] A0 (cacc _ _ Xs C St),
+  std.rev Xs Xs1,
+  ( Out = {lh.conc.json.stat Gs As K C St}
+  ; std.mem Xs1 X, lh.conc.json.run Gs As K X Out ).
+
+% Havoc values: the first NH values of the domain, non-negative values first (0, 1, 2, …, then
+% -1, -2, …): havoc mostly picks indices and node numbers.
+pred lh.conc.havoc.dom i:int, i:list int, o:list int.
+lh.conc.havoc.dom NH Dom H :-
+  std.filter Dom (x\ x >= 0) Pos, std.filter Dom (x\ x < 0) Neg, std.append Pos Neg D1,
+  std.length D1 L, L > NH, !, std.take NH D1 H.
+lh.conc.havoc.dom _ Dom Dom.
+
+pred lh.conc.json.stat i:list (pair string int), i:list (pair string (list int)), i:int, i:int, i:int, o:string.
+lh.conc.json.stat Gs As K C St S :-
+  S is "{\"t\":\"stat\",\"g\":" ^ {lh.conc.json.list lh.conc.json.g Gs} ^ ",\"a\":" ^ {lh.conc.json.list lh.conc.json.a As}
+    ^ ",\"k\":" ^ int_to_string K ^ ",\"n\":" ^ int_to_string C ^ ",\"st\":" ^ int_to_string St ^ "}".
+
+% Entry state: globals, arrays, all-zero locals (mkCEntry over the chosen values).
+pred lh.conc.entry i:list (pair string int), i:list (pair string (list int)), o:lh.state.
+lh.conc.entry Gs As (st Gs As []).
+
+% ---- JSON ------------------------------------------------------------------------------------------
+pred lh.conc.json.ints i:list int, o:string.
+lh.conc.json.ints L S :- std.map L lh.conc.int.json L1, std.string.concat "," L1 S0, S is "[" ^ S0 ^ "]".
+pred lh.conc.int.json i:int, o:string.
+lh.conc.int.json V S :- S is int_to_string V.
+pred lh.conc.json.str i:string, o:string.
+lh.conc.json.str X S :- S is "\"" ^ X ^ "\"".
+pred lh.conc.json.g i:pair string int, o:string.
+lh.conc.json.g (pr X V) S :- S is "[" ^ {lh.conc.json.str X} ^ "," ^ int_to_string V ^ "]".
+pred lh.conc.json.a i:pair string (list int), o:string.
+lh.conc.json.a (pr X V) S :- S is "[" ^ {lh.conc.json.str X} ^ "," ^ {lh.conc.json.ints V} ^ "]".
+pred lh.conc.json.list i:(A -> string -> prop), i:list A, o:string.
+lh.conc.json.list F L S :- std.map L F L1, std.string.concat "," L1 S0, S is "[" ^ S0 ^ "]".
+pred lh.conc.json.lines i:list string, o:string.
+lh.conc.json.lines L S :- std.map L lh.conc.json.esc L1, std.string.concat "," L1 S0, S is "[" ^ S0 ^ "]".
+pred lh.conc.json.esc i:string, o:string.
+lh.conc.json.esc X S :- S is "\"" ^ X ^ "\"".
+
+pred lh.conc.json.hdr i:list int, i:list int, i:list string, o:string.
+lh.conc.json.hdr Dom H W S :-
+  std.map W lh.conc.json.str WS, std.string.concat "," WS W1,
+  S is "{\"t\":\"hdr\",\"dom\":" ^ {lh.conc.json.ints Dom} ^ ",\"havoc\":" ^ {lh.conc.json.ints H}
+    ^ ",\"shared\":[" ^ W1 ^ "]}".
+
+pred lh.conc.json.run i:list (pair string int), i:list (pair string (list int)), i:int, i:lh.reach, o:string.
+lh.conc.json.run Gs As K X S :-
+  lh.conc.kind X Kind, lh.conc.length X N, lh.reify.reach X Ls,
+  lh.conc.final.json X FS,
+  S is "{\"t\":\"run\",\"g\":" ^ {lh.conc.json.list lh.conc.json.g Gs} ^ ",\"a\":" ^ {lh.conc.json.list lh.conc.json.a As}
+    ^ ",\"k\":" ^ int_to_string K ^ ",\"o\":\"" ^ Kind ^ "\",\"n\":" ^ int_to_string N
+    ^ ",\"fin\":" ^ FS ^ ",\"lines\":" ^ {lh.conc.json.lines Ls} ^ "}".
+pred lh.conc.kind i:lh.reach, o:string.
+lh.conc.kind (re.done _) "ok".
+lh.conc.kind (re.fault _ K) S :- lh.show.fault K S0, S is "fault:" ^ S0.
+lh.conc.kind (re.step _ X) S :- lh.conc.kind X S.
+pred lh.conc.final.json i:lh.reach, o:string.
+lh.conc.final.json X S :- lh.conc.final X (st G A L), !,
+  S is "{\"g\":" ^ {lh.conc.json.list lh.conc.json.g G} ^ ",\"a\":" ^ {lh.conc.json.list lh.conc.json.a A}
+    ^ ",\"l\":" ^ {lh.conc.json.list lh.conc.json.g L} ^ "}".
+lh.conc.final.json _ "null".
+
+% ---- one scheduled run, for #lh_conc_run --------------------------------------------------------
+% lh.conc.run P Globals Arrays Havoc Schedule Fuel Out: run `main` of P from the entry state with
+% the given globals and arrays (all locals 0).  When more than one thread can step, the next
+% schedule entry (a thread path such as "l", "r" or "rl") picks the first step of that thread;
+% with the schedule used up, the leftmost thread steps.  Havoc steps take the oracle's values in
+% order.  Out lists one line per step, then the outcome and the final state.
+/* @tg: implements:: [[openspec:lh-conc#Interleaving step mirror]] */
+pred lh.conc.run i:term, i:term, i:term, i:term, i:term, i:int, o:string.
+lh.conc.run P GT AT HT ST Fuel Out :-
+  lh.reflect.cprog P CP, !, CP = cprog.mk _ _ Ps _ Main,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string lh.reflect.int) GT Gs,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string (lh.reflect.list lh.reflect.int)) AT As,
+  lh.reflect.list lh.reflect.int HT H, lh.reflect.list lh.reflect.string ST Sch,
+  (lh.conc.atomic.fuel 10000 => lh.conc.run.loop Ps (rt.src Main) (st Gs As []) H Sch Fuel 1 Lines),
+  std.string.concat "\n" Lines Out.
+pred lh.conc.run.loop i:list (pair string lh.proc), i:lh.rt, i:lh.state, i:list int, i:list string, i:int, i:int, o:list string.
+lh.conc.run.loop _ R S H _ _ _ [L1, L2] :- lh.rt.done R, !,
+  L1 is "done" ^ {lh.conc.run.unused H}, lh.conc.run.state S L2.
+lh.conc.run.loop _ R S _ _ 0 _ ["out of fuel", L2, L3] :- !,
+  lh.conc.run.state S L2, lh.conc.run.rt R L3.
+lh.conc.run.loop F R S H Sch N I [Line | Ls] :-
+  lh.conc.run.havoc H V H1,
+  std.findall ((lh.conc.havoc V) => lh.cstep F R S _ _) Sols,
+  std.map Sols lh.conc.run.sol Kids,
+  lh.conc.run.pick Kids Sch (pr Res D) Sch1,
+  lh.conc.path D P, std.string.concat "" P PS,
+  lh.conc.run.name D Nm,
+  ( D = cd.parDone, !, lh.conc.run.rt R Extra, Line0 is Nm ^ "   " ^ Extra ; Line0 = Nm ),
+  ( (D = cd.havocL _ ; D = cd.havocG _ ; lh.conc.run.has.havoc D), !, H2 = H1 ; H2 = H ),
+  Line is int_to_string I ^ ". [" ^ PS ^ "] " ^ Line0,
+  N1 is N - 1, I1 is I + 1,
+  ( Res = sr.fault K, !, lh.show.fault K KS, FL is "fault " ^ KS, lh.conc.run.state.s S SL, Ls = [FL, SL]
+  ; Res = sr.next R1 S1, lh.conc.run.loop F R1 S1 H2 Sch1 N1 I1 Ls ).
+pred lh.conc.run.has.havoc i:lh.cderiv.
+lh.conc.run.has.havoc (cd.seqStep D) :- lh.conc.run.has.havoc D.
+lh.conc.run.has.havoc (cd.frameStep D) :- lh.conc.run.has.havoc D.
+lh.conc.run.has.havoc (cd.parLeft D) :- lh.conc.run.has.havoc D.
+lh.conc.run.has.havoc (cd.parRight D) :- lh.conc.run.has.havoc D.
+lh.conc.run.has.havoc (cd.havocL _).
+lh.conc.run.has.havoc (cd.havocG _).
+pred lh.conc.run.havoc i:list int, o:int, o:list int.
+lh.conc.run.havoc [V | H] V H :- !.
+lh.conc.run.havoc [] 0 [].
+pred lh.conc.run.sol i:prop, o:pair lh.sres lh.cderiv.
+lh.conc.run.sol (_ => lh.cstep _ _ _ Res D) (pr Res D).
+pred lh.conc.run.pick i:list (pair lh.sres lh.cderiv), i:list string, o:pair lh.sres lh.cderiv, o:list string.
+lh.conc.run.pick [K] Sch K Sch :- !.
+lh.conc.run.pick Ks [T | Sch] K Sch1 :-
+  lh.conc.chars T 0 Cs0, std.filter Cs0 (c\ (c = "l" ; c = "r")) Cs,
+  std.filter Cs0 (c\ not (c = "l" ; c = "r")) Ds, std.string.concat "" Ds DS,
+  (DS = "", !, Cnt = 1 ; Cnt is string_to_int DS),
+  std.mem Ks K, K = pr _ D, lh.conc.path D P, lh.conc.prefix Cs P, !,
+  std.string.concat "" Cs CS,
+  (Cnt > 1, !, C1 is Cnt - 1, T1 is CS ^ int_to_string C1, Sch1 = [T1 | Sch] ; Sch1 = Sch).
+lh.conc.run.pick [K | _] Sch K Sch.
+pred lh.conc.run.name i:lh.cderiv, o:string.
+lh.conc.run.name D S :- lh.reify.cstep D S0, lh.conc.run.short S0 S.
+pred lh.conc.run.short i:string, o:string.
+lh.conc.run.short S0 S :- lh.conc.drop.all "LHL.Conc.CStep." S0 S.
+% S with every occurrence of P removed.
+pred lh.conc.drop.all i:string, i:string, o:string.
+lh.conc.drop.all P S R :- LP is size P, LS is size S, lh.conc.drop.at P LP S LS 0 0 [] Parts, std.string.concat "" Parts R.
+pred lh.conc.drop.at i:string, i:int, i:string, i:int, i:int, i:int, i:list string, o:list string.
+lh.conc.drop.at _ _ S LS From I Acc R :- I >= LS, !, N is LS - From, T is substring S From N, std.rev [T | Acc] R.
+lh.conc.drop.at P LP S LS From I Acc R :- I + LP =< LS, P is substring S I LP, !,
+  N is I - From, T is substring S From N, I1 is I + LP, lh.conc.drop.at P LP S LS I1 I1 [T | Acc] R.
+lh.conc.drop.at P LP S LS From I Acc R :- I1 is I + 1, lh.conc.drop.at P LP S LS From I1 Acc R.
+pred lh.conc.run.unused i:list int, o:string.
+lh.conc.run.unused [] "".
+lh.conc.run.unused H S :- H = [_|_], S is " (havoc left unused: " ^ {lh.conc.json.ints H} ^ ")".
+pred lh.conc.run.state i:lh.state, o:string.
+lh.conc.run.state S L :- lh.conc.run.state.s S L.
+pred lh.conc.run.state.s i:lh.state, o:string.
+lh.conc.run.state.s (st Gs As Ls) S :-
+  std.map Gs (p\ s\ sigma X V\ p = pr X V, s is X ^ " = " ^ int_to_string V) G1,
+  std.map As lh.conc.run.arr A1,
+  std.map Ls (p\ s\ sigma Z U\ p = pr Z U, s is Z ^ " = " ^ int_to_string U) L1,
+  std.append G1 A1 GA, std.string.concat ", " GA GS, std.string.concat ", " L1 LS,
+  S is "state: " ^ GS ^ "; locals: " ^ LS.
+pred lh.conc.run.arr i:pair string (list int), o:string.
+lh.conc.run.arr (pr Y W) S :- lh.conc.json.ints W WS, S is Y ^ " = " ^ WS.
+% The thread locals a `par` node keeps.
+pred lh.conc.run.rt i:lh.rt, o:string.
+lh.conc.run.rt (rt.par L1 _ L2 _) S :- !,
+  std.map L1 (p\ s\ sigma X V\ p = pr X V, s is X ^ " = " ^ int_to_string V) A,
+  std.map L2 (p\ s\ sigma Y W\ p = pr Y W, s is Y ^ " = " ^ int_to_string W) B,
+  std.string.concat ", " A AS, std.string.concat ", " B BS,
+  S is "(par locals: left " ^ AS ^ "; right " ^ BS ^ ")".
+lh.conc.run.rt (rt.seq R _) S :- !, lh.conc.run.rt R S.
+lh.conc.run.rt _ "".
+pred lh.conc.chars i:string, i:int, o:list string.
+lh.conc.chars S I [] :- N is size S, I >= N, !.
+lh.conc.chars S I [C | Cs] :- C is substring S I 1, I1 is I + 1, lh.conc.chars S I1 Cs.
+
+% ---- replay of a given witness ------------------------------------------------------------------
+% lh.conc.replay P GT AT HT ST Fuel Out: run main from the given entry state along the schedule and
+% havoc values (as #lh_conc_run does) and give the execution as a `run` object, as the search would,
+% for lh_conc_refute to replay in the kernel. Fails if the run does not end within Fuel steps.
+/* @tg: implements:: [[openspec:lh-conc#Concurrent refutation]] */
+pred lh.conc.replay i:term, i:term, i:term, i:term, i:term, i:int, o:string.
+lh.conc.replay P GT AT HT ST Fuel Out :-
+  lh.reflect.cprog P CP, !, CP = cprog.mk _ _ Ps _ Main,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string lh.reflect.int) GT Gs,
+  lh.reflect.list (lh.reflect.pair lh.reflect.string (lh.reflect.list lh.reflect.int)) AT As,
+  lh.reflect.list lh.reflect.int HT H, lh.reflect.list lh.reflect.string ST Sch,
+  (lh.conc.atomic.fuel 10000 => lh.conc.replay.loop Ps (rt.src Main) (st Gs As []) H Sch Fuel [] X),
+  lh.conc.json.run Gs As 0 X Out.
+pred lh.conc.replay.loop i:list (pair string lh.proc), i:lh.rt, i:lh.state, i:list int, i:list string,
+  i:int, i:list lh.cderiv, o:lh.reach.
+lh.conc.replay.loop _ R S _ _ _ Pre X :- lh.rt.done R, !, lh.conc.wrap Pre (re.done S) X.
+lh.conc.replay.loop F R S H Sch N Pre X :- N > 0,
+  lh.conc.run.havoc H V H1,
+  std.findall ((lh.conc.havoc V) => lh.cstep F R S _ _) Sols,
+  std.map Sols lh.conc.run.sol Kids,
+  lh.conc.run.pick Kids Sch (pr Res D) Sch1,
+  ( (D = cd.havocL _ ; D = cd.havocG _ ; lh.conc.run.has.havoc D), !, H2 = H1 ; H2 = H ),
+  N1 is N - 1,
+  ( Res = sr.fault K, !, lh.conc.wrap Pre (re.fault D K) X
+  ; Res = sr.next R1 S1, lh.conc.replay.loop F R1 S1 H2 Sch1 N1 [D | Pre] X ).
