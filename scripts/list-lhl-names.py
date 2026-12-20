@@ -41,6 +41,10 @@ def header_name(key: str, file: str) -> str:
         return "LHL.Vcgen." + key.split(".")[0]
     # interleaving headers (M6): `% CStep.seq — Semantics.lean:L264` names `LHL.Conc.CStep.seq`
     # (LHLConc's Syntax.lean and Semantics.lean open `namespace LHL.Conc`)
+    # rely-guarantee headers (M6b): `% Triple.seq — Rules.lean:L118` names `LHL.Conc.RG.Triple.seq`
+    # (LHLConc's RG/Rules.lean, RG/Par.lean and RG/Call.lean open `namespace LHL.Conc.RG`)
+    if file in ("Rules.lean", "Par.lean", "Call.lean"):
+        return "LHL.Conc.RG." + key
     if file in ("Semantics.lean", "Syntax.lean"):
         return "LHL.Conc." + key
     if file.startswith("Interp/"):
@@ -76,10 +80,11 @@ def main(argv) -> int:
     if "--list" in argv:
         print("\n".join(names))
     lst = ", ".join(f"`{n}" for n in names)
-    # LHLConc (LHL's concurrency/ library, through LHLConc.Refute) declares its constants under `LHL` too (`LHL.Conc.*`,
+    # LHLConc (LHL's concurrency/ library, through LHLConc.Refute and LHLConc.RG) declares its constants under `LHL` too (`LHL.Conc.*`,
     # `LHL.CCmd.*`), named by the M6 interleaving clauses.
     src = f'''import LHL
 import LHLConc.Refute
+import LHLConc.RG
 open Lean in
 #eval show CoreM Unit from do
   let env ← getEnv

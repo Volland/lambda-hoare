@@ -108,8 +108,11 @@ OpenSpec change `openspec/changes/archive/2026-12-20-m6-concurrency/`, Track A. 
 Rely-guarantee proof terms for parallel quicksort and the coarse GC from certificates, graded in the conc-rg arm; split from M6 with its requirements unchanged.
 
 - cites:: [[decisions#Certificates are LHL Annots in Lean files]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#RG certificates as a λHoare Lean structure]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Atomic bodies proved by WP derivations]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Locked proved with lock-holding cuts]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m6b-conc-rg/`, Track A. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-20-m6b-conc-rg/`, Track A. Status: archived, 2026-12-20. `parallelQuickSort` and `gcCoarse` are proved by `lh_rg` and pass LHL's grader in conc-rg (`bench/results/M6b.json`). The scenario *Lock with a ghost* was amended to allow lock-holding cuts, by the owner's decision.
 
 ## M6c — Faster interleaving search
 

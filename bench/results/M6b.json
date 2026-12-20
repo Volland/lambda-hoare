@@ -1,0 +1,68 @@
+{
+  "arm": "conc-rg",
+  "benches": {
+    "gcCoarse": {
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "certificate_lines": 2057,
+      "checks": {
+        "axioms": true,
+        "clean": true,
+        "comparator": true,
+        "compiled": true,
+        "kernel": true,
+        "layer": true,
+        "statement": true,
+        "theorem": true
+      },
+      "reason": null,
+      "reference_lines": 2043,
+      "region_lines": 2159,
+      "script_lines": 35,
+      "solved": true,
+      "verdict": "pass",
+      "wall_s": 5.0
+    },
+    "parallelQuickSort": {
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "certificate_lines": 873,
+      "checks": {
+        "axioms": true,
+        "clean": true,
+        "comparator": true,
+        "compiled": true,
+        "kernel": true,
+        "layer": true,
+        "statement": true,
+        "theorem": true
+      },
+      "reason": null,
+      "reference_lines": 859,
+      "region_lines": 971,
+      "script_lines": 29,
+      "solved": true,
+      "verdict": "pass",
+      "wall_s": 5.4
+    }
+  },
+  "milestone": "M6b",
+  "note": "A pass is lhl-check's verdict on a kernel-checked theorem about the program under LHL's semantics; the certificates take their lemma libraries from Meta's reference proofs (decision M5).",
+  "provenance": {
+    "cli_version": null,
+    "lambda_hoare_sha": "09f1149efb8da9a14cd8840a9453e3ff725c1313",
+    "lean_elpi": "unknown",
+    "library_sha": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+    "model": null,
+    "protocol": "1",
+    "python": "3.12.4",
+    "sandbox": "unconfined (native, no-LLM)",
+    "toolchain": "leanprover/lean4:v4.35.0"
+  }
+}

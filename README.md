@@ -129,6 +129,14 @@ nothing, it reports its bounds: entry states, `havoc` values, fuel, preemption b
 configurations explored. "Not refuted within these bounds" never means the program is correct.
 See [`docs/lh/conc-opsem.md`](docs/lh/conc-opsem.md).
 
+`lh_rg (cert := c)` proves `LHL.Conc.RG.ProgramProvable spec prog` from a rely-guarantee
+certificate `c : RGCert`. A certificate gives thread specs, loop invariants, cuts, ghost moves and
+lemmas. ELPI writes the script that applies LHL's rely-guarantee rules backwards, and the kernel
+checks the term. Parallel quicksort and the coarse-grained on-the-fly GC are proved this way, and
+LHL's grader passes both in the conc-rg arm. Their certificates take their lemma libraries from
+Meta's reference proofs and are about as long as them (`bench/results/M6b.json`). Each is a
+theorem about the program under LHL's semantics. See [`docs/lh/conc-rg.md`](docs/lh/conc-rg.md).
+
 ## Where to read
 
 | File | What it holds |

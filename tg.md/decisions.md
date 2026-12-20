@@ -1114,10 +1114,64 @@ M6's rely-guarantee half moved unchanged to `m6b-conc-rg`, a quicksort mutant th
 
 - motivated_by:: [[decisions#Preemption-bounded interleaving search]]
 
-Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the split is the owner's decision, first taken on main on 2026-12-17 and adopted for the `site` line on 2026-12-20). M6 (`openspec/changes/archive/2026-12-20-m6-concurrency/`, `openspec/changes/m6b-conc-rg/`, `openspec/changes/m6c-conc-search/`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the split is the owner's decision, first taken on main on 2026-12-17 and adopted for the `site` line on 2026-12-20). M6 (`openspec/changes/archive/2026-12-20-m6-concurrency/`, `openspec/changes/archive/2026-12-20-m6b-conc-rg/`, `openspec/changes/m6c-conc-search/`).
 
 The split moved RGCert, `lh_rg`, the `conc-rg` targets, D-M6-3, D-M6-4 and the requirements *Rely-guarantee certificate*, *Rely-guarantee proof terms* and *Concurrent benchmark proofs*. Meta's reference RG proofs are 1,118 lines (`parallelQuickSort`) and 2,727 (`gcCoarse`) over about 5,600 lines of lemmas, far more than the refutation half.
 
 The drafted mutant had the right thread sort `[p, n - 1]`. It was not refuted (n ≤ 4, preemption bound 3, segment 0 and 2): the shared pivot cell is only ever rewritten with its own value. As task 1.4 provides, it was replaced by a right thread that sorts `[0, n - 1]`. That mutant is refuted with a lost element. No specification of an LHL program changed.
 
 The GC scenarios were amended on 2026-12-17 by the owner's decision. The search, at about 19 ms per configuration on lean-elpi, does not reach either GC witness: `gcNoShade`'s needs an entry state of size 7 (92,868 candidates at that level), and from that very state 60,000 configurations at preemption bound 1 or 2 did not find it. Both mutants are refuted with `lh_conc_refute from` and a hand-built witness, checked by the kernel like a found one. The unaided scenarios moved unchanged to `m6c-conc-search`.
+
+## RG certificates as a λHoare Lean structure
+
+Rely-guarantee certificates are a λHoare Lean structure, `LambdaHoare.Conc.RGCert`: what `RG.ProgramProvable` quantifies over and per-node annotations in pre-order (D-M6-3).
+
+- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {weight: primary}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M6b (`LambdaHoare/Conc/Cert.lean`, `LambdaHoare/Conc/RG.lean`, `elpi/lh_conc_rg.elpi`).
+
+The fields are the ghost type, contract table, rely, guarantee, precondition and entry ghost, then thread specs per `par`, loop invariants, branch preconditions, `seq` cuts, ghost moves, hint lemmas and `uses`: a lemma for a node's whole triple. A `seq`'s middle assertion is a cut, a loop's invariant, a used lemma's postcondition, or the weakest precondition of an assignment that follows, fixed by unification. The certificates of the two benchmarks take their lemma libraries from Meta's reference proofs. They are as long as the references, 873 against 859 lines and 2057 against 2043. `lh_rg` writes the top of the proof, and LHL's grader passes both.
+
+<option id="rg-annots" outcome="rejected">
+
+`LHL.Vcgen.Annots`: it has no rely, guarantee, ghost or thread specs.
+
+</option>
+
+<option id="rg-elpi-facts" outcome="rejected">
+
+ELPI fact files: certificates would leave Lean, as rejected for sequential certificates.
+
+</option>
+
+## Atomic bodies proved by WP derivations
+
+A compound atomic body gets `AtomicPost` through `AtomicPost.of_wp` from a `WpD` derivation built backwards by the region tactic `lh_rg_wpd` (D-M6-4, amended).
+
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+- motivated_by:: [[constraints#Results stay comparable with Meta's]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M6b (`LambdaHoare/Region/ConcRG.lean`). Amended from *Atomic bodies proved by the WP proof layer*. `lh_wp` proves only whole-program goals (`LHL.WP.ProgramProvable`). An atomic body is a loop-free `Cmd` under an empty contract table, so `lh_rg_wpd` applies the `WpD` constructors with `rfl` evaluations, and the exits go to the closer.
+
+<option id="unfold-safe" outcome="rejected">
+
+Unfolding `AtomicPost` to `LHL.Safe` and reasoning on `BigStep`: both are forbidden in `arms/conc-rg.json`.
+
+</option>
+
+## Locked proved with lock-holding cuts
+
+The M6b scenario *Lock with a ghost* allows the two lock-holding cuts per thread that LHL's own `thread_rg` writes, instead of a certificate with no `seq` assertion.
+
+- motivated_by:: [[decisions#RG certificates as a λHoare Lean structure]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the amendment is the owner's decision, taken on main on 2026-12-17 and confirmed for the `site` line on 2026-12-20). M6b (`tests/ConcRG.lean` `locked_ok`).
+
+Without cuts, the middle assertion `lh_rg` infers before `UNLOCK m` is the weakest precondition of the release. It allows `holder = none`, and the other thread's `LOCK` can then take the lock, so the assertion is not stable under the thread's rely. The cuts state that the thread holds the lock, which is stable.
+
+<option id="ghost-stabilise" outcome="rejected">
+
+Strengthening each inferred assertion with the ghost facts the rely preserves: an open-ended inference that LHL's own proof does not need.
+
+</option>
+

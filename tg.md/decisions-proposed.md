@@ -5,22 +5,6 @@ type: Decision
 
 Decisions proposed by the design of each OpenSpec change. None is accepted yet: each is accepted or rejected when its change is applied, then moved to [[decisions]].
 
-## RG certificates as a λHoare Lean structure
-
-Rely-guarantee certificates (contracts, rely, guarantee, ghost state) are a λHoare Lean structure, `LambdaHoare.Conc.RGCert`.
-
-- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
-
-Status: proposed, from `openspec/changes/m6b-conc-rg/design.md` (moved from `m6-concurrency`).
-
-## Atomic bodies proved by the WP proof layer
-
-The sequential bodies of atomic blocks are proved with `lh_wp`, as LHL's rely-guarantee rules allow through their WP premise.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m6b-conc-rg/design.md` (moved from `m6-concurrency`).
-
 ## Locals and loans are numbered
 
 LLBC locals and loans are numbered, not bound; LF binders are kept for symbolic values in R3 proofs.

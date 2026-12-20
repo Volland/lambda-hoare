@@ -2,6 +2,29 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M6b — Rely-guarantee proofs (`m6b-conc-rg`), 2026-12-20
+
+- **Certificates** (`LambdaHoare/Conc/Cert.lean`): `RGCert` holds the ghost type, table, rely, guarantee, precondition and entry ghost, then per-node annotations in pre-order:
+  - thread specs per `par`, loop invariants, branch preconditions, `seq` cuts, ghost moves;
+  - hint lemmas and `uses` (a lemma for a node's whole triple).
+- **`lh_rg`** (`LambdaHoare/Conc/RG.lean`, `elpi/lh_conc_rg.elpi`): ELPI writes a script that applies the `Triple.*` rules backwards, one clause per rule, `call`/`lcall`/`ret`/`retv` included. Lean runs it and the kernel checks the term.
+  - A `seq`'s middle assertion comes from a cut, the next loop's invariant, a used lemma, or the weakest precondition of a following assignment, fixed by unification.
+  - Compound atomic bodies get `AtomicPost.of_wp` from a `WpD` derivation built by `lh_rg_wpd`.
+  - A goal the closer leaves stops the proof at its node, naming the rule, the node and the certificate field.
+- **Proved**: `parallelQuickSort_rg`, `gcCoarse_rg`, LHL's `Disjoint`, and `Locked` with four cuts. `#print axioms` for each: `[propext, Classical.choice, Quot.sound]`.
+- **Graded** (`lh_rg_export`, `bench/run_lhl_tasks.py conc`, `bench/results/M6b.json`): both benches pass all eight checks of LHL's grader in conc-rg.
+
+  | Bench | Certificate lines | Reference lines | Script lines |
+  |---|---|---|---|
+  | parallelQuickSort | 873 | 859 | 29 |
+  | gcCoarse | 2057 | 2043 | 35 |
+
+  The certificates take their lemma libraries from Meta's reference proofs, and `lh_rg` writes only the top of each proof.
+- **Amended scenario**: *Lock with a ghost* now allows the two lock-holding cuts per thread that LHL's `thread_rg` writes, by the owner's decision. Without them, the inferred assertions are not stable.
+
+A proof is a theorem about the program under LHL's semantics, not about any compiled code.
+- Ported from the first M6b run (`e6161e9`, `34ae554`, `10fec07`, `1c71166` on main) by the owner's decision of 2026-12-20, which also confirms the amended scenario *Lock with a ghost* (decision *Locked proved with lock-holding cuts*). `lh_rg` loads `elpi/lh_conc_dom.elpi` and `LambdaHoare.Conc.Common.searchSteps`, as M6 does. `list-lhl-names.py` imports `LHLConc.RG` and names the `Triple.*` headers under `LHL.Conc.RG` (627/627). `bench/results/M6b.json` was regraded here: both benches pass all eight checks, as on main; `region_lines` is 29 higher for each (971 and 2159), since the exported region now holds the atomic-body lemmas.
+
 ## M6 — Concurrency (`m6-concurrency`), 2026-12-20
 
 The concurrent programs here are LHLConc's. LHL's `concurrency/LHLConc/Syntax.lean` and `Semantics.lean` are trusted beside `Core.lean` for `LHL.Conc.*` statements, by the owner's decision.

@@ -20,7 +20,7 @@
 
 #### Scenario: Lock with a ghost
 - **WHEN** `lh_rg` proves the `Locked` program of `RG/Tests.lean` (`LOCK m ;;; x := x + 1 ;;; UNLOCK m` in two threads) from a certificate holding its ghost `Gh`, invariant `Inv` and guarantee `Gu`
-- **THEN** it succeeds and the certificate contains no assertion for any `seq` node
+- **THEN** it succeeds, and the certificate's only `seq` assertions are the two lock-holding cuts per thread (the thread holds the lock, before and after its increment), as LHL's own `thread_rg` writes
 
 #### Scenario: Unstable intermediate assertion
 - **WHEN** a `seq` node of `gcCoarse`'s collector gets an inferred `M` that is not `Stable` under the collector's rely

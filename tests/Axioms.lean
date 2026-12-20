@@ -16,6 +16,9 @@ import Opsem
 import Cert
 import Export
 import ConcRefute
+import ConcRG
+import conc.parallelQuickSort
+import conc.gcCoarse
 
 -- @tg: implements:: [[openspec:lh-proof-layer#Axiom-clean proof-layer theorems]] {confidence: partial}
 /-!
@@ -233,3 +236,15 @@ open Lean in
 #guard_msgs in #print axioms LambdaHoare.Test.Conc.gcSW_not_ok
 /-- info: 'LambdaHoare.Conc.reach_of_step' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Conc.reach_of_step
+/-- info: 'LambdaHoare.Test.ConcRG.disjoint_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.ConcRG.disjoint_ok
+/-- info: 'LambdaHoare.Test.ConcRG.locked_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.ConcRG.locked_ok
+/-- info: 'LambdaHoare.Test.ConcRG.atomic_body' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Test.ConcRG.atomic_body
+/-- info: 'LambdaHoare.Cert.Conc.parallelQuickSort_rg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Cert.Conc.parallelQuickSort_rg
+/-- info: 'LambdaHoare.Cert.Conc.gcCoarse_rg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Cert.Conc.gcCoarse_rg
+/-- info: 'LambdaHoare.Region.gassign_wp' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Region.gassign_wp

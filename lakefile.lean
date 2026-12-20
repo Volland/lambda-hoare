@@ -31,7 +31,7 @@ input_dir elpiSources where
 lean_lib Tests where
   needs := #[`@/elpiSources]
   srcDir := "tests"
-  roots := #[`Axioms, `Expect, `Specs, `Lemmas, `WP, `Hoare, `Vcgen, `Opsem, `ArmCheck, `Errors, `Cert, `Export, `ConcMirror, `ConcDifferential, `ConcRefute, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
+  roots := #[`Axioms, `Expect, `Specs, `Lemmas, `WP, `Hoare, `Vcgen, `Opsem, `ArmCheck, `Errors, `Cert, `Export, `ConcMirror, `ConcDifferential, `ConcRefute, `ConcRG, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
     `Differential.Random, `Exec.Mirror, `Exec.Run, `Exec.Reflect, `Exec.Havoc, `Exec.Reify, `Exec.Fuel,
     `Refute, `RefuteDomain, `RefuteFailures, `RefuteScope, `RefuteScope.ArrayMaxASplice,
     `RefuteTextbook.Part1, `RefuteTextbook.Part2, `RefuteTextbook.Part3, `RefuteTextbook.Part4]
@@ -41,7 +41,7 @@ lean_lib Certs where
   srcDir := "certs"
   roots := #[`arrayMax, `factProg, `clampProg, `searchProg]
   -- M5: the positive Textbook benches (`bench/extract_certs.py`, and hand-written)
-  globs := #[.one `arrayMax, .one `factProg, .one `clampProg, .one `searchProg, .submodules `textbook]
+  globs := #[.one `arrayMax, .one `factProg, .one `clampProg, .one `searchProg, .submodules `textbook, .submodules `conc]
 
 /-- Spike helpers (M0). Not a default target; `spikes/` is removed at M1 archive except the
 reflection code M1 moves. -/
