@@ -5,54 +5,6 @@ type: Decision
 
 Decisions proposed by the design of each OpenSpec change. None is accepted yet: each is accepted or rejected when its change is applied, then moved to [[decisions]].
 
-## Locals and loans are numbered
-
-LLBC locals and loans are numbered, not bound; LF binders are kept for symbolic values in R3 proofs.
-
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
-
-Status: proposed, from `openspec/changes/r1-llbc-semantics/design.md`.
-
-## Integers are Nat bit patterns
-
-Rust integers are `Nat` bit patterns computed by core `Nat` functions through lean-elpi's `#bridge`, which bridges only `Nat`.
-
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
-
-Status: proposed, from `openspec/changes/r1-llbc-semantics/design.md`.
-
-## Stuck states are an explicit fault
-
-A stuck LLBC state is an explicit fault, so `Safe` can never hold vacuously.
-
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
-
-Status: proposed, from `openspec/changes/r1-llbc-semantics/design.md`.
-
-## Calls without a body read an external trace
-
-Calls to functions without a body read events from an external trace; assumed contracts constrain the trace.
-
-- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
-
-Status: proposed, from `openspec/changes/r1-llbc-semantics/design.md`.
-
-## Statement file joins the Rust trust base
-
-A small hand-written `Statement.lean` (`Safe`, `Contract`, `FnHolds`) joins the exported signature in the Rust trust base, because LF cannot state properties over all outcomes.
-
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
-
-Status: proposed, from `openspec/changes/r1-llbc-semantics/design.md`.
-
-## Conformance builds with overflow checks
-
-Conformance tests build Rust with `overflow-checks = true`, so overflow panics in the reference as it faults in the semantics.
-
-- motivated_by:: [[decisions#Charon front end with an ELPI translator]]
-
-Status: proposed, from `openspec/changes/r1-llbc-semantics/design.md`.
-
 ## Charon JSON through one generic mapping
 
 Charon's JSON becomes ELPI terms through one generic mapping; translator clauses then match on those terms.

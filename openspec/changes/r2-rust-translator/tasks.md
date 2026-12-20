@@ -60,3 +60,9 @@
 - [ ] 7.2 `lake build` and `lake test` in `rust/`; `python3 -I scripts/check-rs-translator.py`; `python3 -I scripts/check-rs-mirror.py`
 - [ ] 7.3 `openspec validate r2-rust-translator --strict`, `tg check`, `tg ontology check`, `tg trace rs-translator --gaps`, `tg trace rs-contracts --gaps`; close every gap
 - [ ] 7.4 `CHANGELOG.md` entry: translator coverage, refusals, `cargo lh` usage, conformance counts
+
+Alignment note (2026-12-18, owner's decision): the specs and design now match R1 as built and S5's recorded attribute route.
+- Scenarios use R1's constructors (`pl_local`, unary numerals, `Fntable`).
+- Images define `<f>.table`, `<f>.id` and `<f>.image`.
+- Crate functions get a `Spec` over `Arg`s, with numbers read through new views in `Statement.lean` (a MODIFIED `Statement file` requirement, cap 150 lines).
+- Attributes come from Charon's output: D-R2.4 is superseded, task 2.5 reads `attr_info`, and `use lh_spec as lh` is gone.

@@ -1,5 +1,6 @@
 import LambdaHoareRust
 import S6.Llbc
+import Semantics
 
 /-! Track B theorems and their axioms (only `propext`, `Classical.choice`, `Quot.sound`). -/
 
@@ -13,3 +14,35 @@ import S6.Llbc
 -- The Rust Lake package builds with Lake alone and sees Track A's namespace.
 /-- info: LambdaHoare.lhlRev : String -/
 #guard_msgs in #check LambdaHoare.lhlRev
+
+-- @tg: verifies:: [[openspec:rs-semantics#Exported Lean semantics#Export is axiom-free]]
+/-- info: 'LambdaHoare.Rust.Llbc.Exec.exec_assign' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Exec.exec_assign
+
+-- R1 certified runs (rust/tests/Certified.lean) and statement-level theorems (Semantics.lean).
+/-- info: 'LambdaHoare.Rust.get_oob_run' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.get_oob_run
+/-- info: 'LambdaHoare.Rust.get_in_run' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.get_in_run
+/-- info: 'LambdaHoare.Rust.goz_some7_run' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.goz_some7_run
+/-- info: 'LambdaHoare.Rust.incr_max_run' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.incr_max_run
+/-- info: 'LambdaHoare.Rust.bump_run' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.bump_run
+/-- info: 'LambdaHoare.Rust.push2_run' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.push2_run
+/-- info: 'LambdaHoare.Rust.push2_panic_run' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.push2_panic_run
+/-- info: 'LambdaHoare.Rust.moved_run' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.moved_run
+/-- info: 'LambdaHoare.Rust.bump_borrow' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.bump_borrow
+/-- info: 'LambdaHoare.Rust.moved_body' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.moved_body
+/-- info: 'LambdaHoare.Rust.not_safe_of_fault' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.not_safe_of_fault
+/-- info: 'LambdaHoare.Rust.moved_not_safe' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.moved_not_safe
+/-- info: 'LambdaHoare.Rust.push2_not_holds_without_contract' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.push2_not_holds_without_contract

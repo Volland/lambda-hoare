@@ -1,0 +1,1711 @@
+#lf
+% λHoare R1: the semantics of safe LLBC (Charon a6031c2) as an LF signature.
+/* @tg: implements:: [[openspec:rs-semantics#LLBC LF signature]] */
+%
+% TRUSTED. `lf_export llbc` turns this file into rust/LambdaHoareRust/Llbc.lean, the Track B
+% semantics of record; every change is reviewed (constraints#Rust semantics is the exported
+% signature). Values follow Aeneas's LLBC (Ho and Protzenko, ICFP 2022): no heap, loans and
+% borrows in place.
+%
+% Conventions (decisions#LF premises are written in search order and lean-elpi 0.4.6's exporter):
+% - `<-` premises are written in the order the search solves them;
+% - syntax families never depend on each other in a cycle, so lists of values are values
+%   (`v_nil`, `v_cons`) and switch cases are statements (`c_vcase`, `c_dcase`, `c_default`);
+% - identifiers (locals, loans, fields, variants, counts) are unary: `z`, `s N`;
+% - an integer of width w is exactly w little-endian bits (decisions#Machine integers are
+%   fixed-width bit strings).
+% Each rule is headed `% <rule> — <Charon constructor> (<file>:<line>)`, paths under
+% charon/src/ast/, or `— helper` for a judgment no constructor names.
+
+% ==== identifiers ================================================================================
+num : type.
+z : num.
+s : num -> num.
+
+nums : type.
+ns_nil : nums.
+ns_cons : num -> nums -> nums.
+
+% ==== bits =======================================================================================
+bit : type.
+k0 : bit.
+k1 : bit.
+
+bits : type.
+bnil : bits.
+bc : bit -> bits -> bits.
+
+% ==== integer types ==============================================================================
+ity : type.
+i8 : ity.
+i16 : ity.
+i32 : ity.
+i64 : ity.
+i128 : ity.
+isize : ity.
+u8 : ity.
+u16 : ity.
+u32 : ity.
+u64 : ity.
+u128 : ity.
+usize : ity.
+
+sgn : type.
+sg_s : sgn.
+sg_u : sgn.
+
+% Three-way comparison.
+cmp3 : type.
+c3_lt : cmp3.
+c3_eq : cmp3.
+c3_gt : cmp3.
+
+% An arithmetic result: the bits modulo 2^w, and whether the exact result left the type's range.
+ares : type.
+ar_ok : bits -> ares.
+ar_ovf : bits -> ares.
+
+% ==== bit tables =================================================================================
+% fa Cin X Y Sum Cout — helper (full adder)
+fa : bit -> bit -> bit -> bit -> bit -> type.
+fa_000 : fa k0 k0 k0 k0 k0.
+fa_001 : fa k0 k0 k1 k1 k0.
+fa_010 : fa k0 k1 k0 k1 k0.
+fa_011 : fa k0 k1 k1 k0 k1.
+fa_100 : fa k1 k0 k0 k1 k0.
+fa_101 : fa k1 k0 k1 k0 k1.
+fa_110 : fa k1 k1 k0 k0 k1.
+fa_111 : fa k1 k1 k1 k1 k1.
+
+% bnot — helper
+bnot : bit -> bit -> type.
+bnot_0 : bnot k0 k1.
+bnot_1 : bnot k1 k0.
+
+% band, bor, bxor — helper
+band : bit -> bit -> bit -> type.
+band_00 : band k0 k0 k0.
+band_01 : band k0 k1 k0.
+band_10 : band k1 k0 k0.
+band_11 : band k1 k1 k1.
+bor : bit -> bit -> bit -> type.
+bor_00 : bor k0 k0 k0.
+bor_01 : bor k0 k1 k1.
+bor_10 : bor k1 k0 k1.
+bor_11 : bor k1 k1 k1.
+bxor : bit -> bit -> bit -> type.
+bxor_00 : bxor k0 k0 k0.
+bxor_01 : bxor k0 k1 k1.
+bxor_10 : bxor k1 k0 k1.
+bxor_11 : bxor k1 k1 k0.
+
+% ==== integer type facts =========================================================================
+% ity_sg T Sg — helper
+ity_sg : ity -> sgn -> type.
+sg_i8 : ity_sg i8 sg_s.
+sg_i16 : ity_sg i16 sg_s.
+sg_i32 : ity_sg i32 sg_s.
+sg_i64 : ity_sg i64 sg_s.
+sg_i128 : ity_sg i128 sg_s.
+sg_isize : ity_sg isize sg_s.
+sg_u8 : ity_sg u8 sg_u.
+sg_u16 : ity_sg u16 sg_u.
+sg_u32 : ity_sg u32 sg_u.
+sg_u64 : ity_sg u64 sg_u.
+sg_u128 : ity_sg u128 sg_u.
+sg_usize : ity_sg usize sg_u.
+
+% w8 … w128: widths as unary numerals — helper
+w8 : num -> type.
+w8_def : w8 (s (s (s (s (s (s (s (s z)))))))).
+% ==== unary arithmetic ===========================================================================
+% nplus — helper
+nplus : num -> num -> num -> type.
+nplus_z : nplus z N N.
+nplus_s : nplus (s M) N (s P) <- nplus M N P.
+
+w16 : num -> type.
+w16_def : w16 N16 <- w8 N8 <- nplus N8 N8 N16.
+w32 : num -> type.
+w32_def : w32 N32 <- w16 N16 <- nplus N16 N16 N32.
+w64 : num -> type.
+w64_def : w64 N64 <- w32 N32 <- nplus N32 N32 N64.
+w128 : num -> type.
+w128_def : w128 N128 <- w64 N64 <- nplus N64 N64 N128.
+
+% ity_w T W: the width of T (isize and usize are 64 bits) — helper
+ity_w : ity -> num -> type.
+w_i8 : ity_w i8 W <- w8 W.
+w_u8 : ity_w u8 W <- w8 W.
+w_i16 : ity_w i16 W <- w16 W.
+w_u16 : ity_w u16 W <- w16 W.
+w_i32 : ity_w i32 W <- w32 W.
+w_u32 : ity_w u32 W <- w32 W.
+w_i64 : ity_w i64 W <- w64 W.
+w_u64 : ity_w u64 W <- w64 W.
+w_i128 : ity_w i128 W <- w128 W.
+w_u128 : ity_w u128 W <- w128 W.
+w_isize : ity_w isize W <- w64 W.
+w_usize : ity_w usize W <- w64 W.
+
+% nlt M N: M < N — helper
+nlt : num -> num -> type.
+nlt_z : nlt z (s N).
+nlt_s : nlt (s M) (s N) <- nlt M N.
+
+% nge M N: M ≥ N — helper
+nge : num -> num -> type.
+nge_z : nge M z.
+nge_s : nge (s M) (s N) <- nge M N.
+
+% ==== bit strings ================================================================================
+% zeros W B: W zero bits — helper
+zeros : num -> bits -> type.
+zeros_z : zeros z bnil.
+zeros_s : zeros (s W) (bc k0 B) <- zeros W B.
+
+% zlike A Z: Z is zero, as long as A — helper
+zlike : bits -> bits -> type.
+zlike_nil : zlike bnil bnil.
+zlike_cons : zlike (bc X A) (bc k0 Z) <- zlike A Z.
+
+% one_like A O: O is one, as long as A (A non-empty) — helper
+one_like : bits -> bits -> type.
+one_like_def : one_like (bc X A) (bc k1 Z) <- zlike A Z.
+
+% iszero A / nonzero A — helper
+iszero : bits -> type.
+iszero_nil : iszero bnil.
+iszero_cons : iszero (bc k0 A) <- iszero A.
+nonzero : bits -> type.
+nonzero_here : nonzero (bc k1 A).
+nonzero_later : nonzero (bc k0 A) <- nonzero A.
+
+% addc Cin A B Sum Cout — helper
+addc : bit -> bits -> bits -> bits -> bit -> type.
+addc_nil : addc C bnil bnil bnil C.
+addc_cons : addc C (bc X A) (bc Y B) (bc S R) Co <- fa C X Y S C1 <- addc C1 A B R Co.
+
+% notb, andb, orb, xorb: bitwise — helper
+notb : bits -> bits -> type.
+notb_nil : notb bnil bnil.
+notb_cons : notb (bc X A) (bc Y B) <- bnot X Y <- notb A B.
+andb : bits -> bits -> bits -> type.
+andb_nil : andb bnil bnil bnil.
+andb_cons : andb (bc X A) (bc Y B) (bc Z R) <- band X Y Z <- andb A B R.
+orb : bits -> bits -> bits -> type.
+orb_nil : orb bnil bnil bnil.
+orb_cons : orb (bc X A) (bc Y B) (bc Z R) <- bor X Y Z <- orb A B R.
+xorb : bits -> bits -> bits -> type.
+xorb_nil : xorb bnil bnil bnil.
+xorb_cons : xorb (bc X A) (bc Y B) (bc Z R) <- bxor X Y Z <- xorb A B R.
+
+% msb A M: the most significant (last) bit — helper
+msb : bits -> bit -> type.
+msb_one : msb (bc X bnil) X.
+msb_more : msb (bc X (bc Y A)) M <- msb (bc Y A) M.
+
+% unsnoc A Init Last — helper
+unsnoc : bits -> bits -> bit -> type.
+unsnoc_one : unsnoc (bc X bnil) bnil X.
+unsnoc_more : unsnoc (bc X (bc Y A)) (bc X I) L <- unsnoc (bc Y A) I L.
+
+% snoc A K R — helper
+snoc : bits -> bit -> bits -> type.
+snoc_nil : snoc bnil K (bc K bnil).
+snoc_cons : snoc (bc X A) K (bc X R) <- snoc A K R.
+
+% shl1 A R Out: shift left by one, Out the bit shifted out — helper
+shl1 : bits -> bits -> bit -> type.
+shl1_def : shl1 A (bc k0 I) L <- unsnoc A I L.
+
+% shr1 E A R: shift right by one, E filling the top — helper
+shr1 : bit -> bits -> bits -> type.
+shr1_def : shr1 E (bc X A) R <- snoc A E R.
+
+% neg2 A R: two's complement negation modulo 2^w — helper
+neg2 : bits -> bits -> type.
+neg2_def : neg2 A R <- notb A NA <- zlike A Z <- addc k1 NA Z R C.
+
+% ismin A: A is 100…0 (the signed minimum) — helper
+ismin : bits -> type.
+ismin_def : ismin A <- unsnoc A I k1 <- iszero I.
+
+cmpb : cmp3 -> bit -> bit -> cmp3 -> type.
+cmpb_lt : cmpb c3_lt X Y c3_lt.
+cmpb_gt : cmpb c3_gt X Y c3_gt.
+cmpb_00 : cmpb c3_eq k0 k0 c3_eq.
+cmpb_01 : cmpb c3_eq k0 k1 c3_lt.
+cmpb_10 : cmpb c3_eq k1 k0 c3_gt.
+cmpb_11 : cmpb c3_eq k1 k1 c3_eq.
+
+% cmpu A B O: unsigned comparison — helper
+cmpu : bits -> bits -> cmp3 -> type.
+cmpu_nil : cmpu bnil bnil c3_eq.
+cmpu_cons : cmpu (bc X A) (bc Y B) O <- cmpu A B O1 <- cmpb O1 X Y O.
+% flipmsb A R: invert the sign bit, so that signed order is unsigned order of the result — helper
+flipmsb : bits -> bits -> type.
+flipmsb_def : flipmsb A R <- unsnoc A I M <- bnot M N <- snoc I N R.
+
+% cmpi Sg A B O: comparison under a signedness — helper
+cmpi : sgn -> bits -> bits -> cmp3 -> type.
+cmpi_u : cmpi sg_u A B O <- cmpu A B O.
+cmpi_s : cmpi sg_s A B O <- flipmsb A FA <- flipmsb B FB <- cmpu FA FB O.
+
+% mkres F R O: a result flagged by F (k1: out of range) — helper
+mkres : bit -> bits -> ares -> type.
+mkres_0 : mkres k0 R (ar_ok R).
+mkres_1 : mkres k1 R (ar_ovf R).
+
+% sovf_add SA SB SR F: signed addition overflowed (operands agree, result differs) — helper
+sovf_add : bit -> bit -> bit -> bit -> type.
+sovf_add_000 : sovf_add k0 k0 k0 k0.
+sovf_add_001 : sovf_add k0 k0 k1 k1.
+sovf_add_01x : sovf_add k0 k1 X k0.
+sovf_add_10x : sovf_add k1 k0 X k0.
+sovf_add_110 : sovf_add k1 k1 k0 k1.
+sovf_add_111 : sovf_add k1 k1 k1 k0.
+
+% sovf_sub SA SB SR F: signed subtraction overflowed (operands differ, result differs from A) — helper
+sovf_sub : bit -> bit -> bit -> bit -> type.
+sovf_sub_00x : sovf_sub k0 k0 X k0.
+sovf_sub_11x : sovf_sub k1 k1 X k0.
+sovf_sub_010 : sovf_sub k0 k1 k0 k0.
+sovf_sub_011 : sovf_sub k0 k1 k1 k1.
+sovf_sub_100 : sovf_sub k1 k0 k0 k1.
+sovf_sub_101 : sovf_sub k1 k0 k1 k0.
+
+% iadd Sg A B R — helper (BinOp::Add)
+iadd : sgn -> bits -> bits -> ares -> type.
+/* @tg: implements:: [[openspec:rs-semantics#Machine integers]] */
+% binop_add_unsigned, binop_add_unsigned_overflow — BinOp::Add (bodies/expressions.rs:137): the carry decides
+binop_add_unsigned : iadd sg_u A B (ar_ok R) <- addc k0 A B R k0.
+binop_add_unsigned_overflow : iadd sg_u A B (ar_ovf R) <- addc k0 A B R k1.
+iadd_s : iadd sg_s A B O <- addc k0 A B R C <- msb A SA <- msb B SB <- msb R SR <- sovf_add SA SB SR F <- mkres F R O.
+
+% isub Sg A B R — helper (BinOp::Sub)
+isub : sgn -> bits -> bits -> ares -> type.
+isub_u : isub sg_u A B O <- notb B NB <- addc k1 A NB R C <- bnot C F <- mkres F R O.
+isub_s : isub sg_s A B O <- notb B NB <- addc k1 A NB R C <- msb A SA <- msb B SB <- msb R SR <- sovf_sub SA SB SR F <- mkres F R O.
+
+% umul_acc Acc X OX B R F: Acc + X·B, X the shifted multiplicand, OX set once X lost a one bit — helper
+umul_acc : bits -> bits -> bit -> bits -> bits -> bit -> type.
+umul_acc_nil : umul_acc Acc X OX bnil Acc k0.
+umul_acc_0 : umul_acc Acc X OX (bc k0 B) R F <- shl1 X X1 Out <- bor OX Out OX1 <- umul_acc Acc X1 OX1 B R F.
+umul_acc_1 : umul_acc Acc X OX (bc k1 B) R F <- addc k0 Acc X Acc1 C <- bor C OX F1 <- shl1 X X1 Out <- bor OX Out OX1 <- umul_acc Acc1 X1 OX1 B R F2 <- bor F1 F2 F.
+
+% umul A B R F: unsigned product modulo 2^w, F set when the exact product does not fit — helper
+umul : bits -> bits -> bits -> bit -> type.
+umul_def : umul A B R F <- zlike A Z <- umul_acc Z A k0 B R F.
+% absb A M S: magnitude and sign bit — helper
+absb : bits -> bits -> bit -> type.
+absb_pos : absb A A k0 <- msb A k0.
+absb_neg : absb A M k1 <- msb A k1 <- neg2 A M.
+
+% nonmin A: A has its top bit set and some other bit set — helper
+nonmin : bits -> type.
+nonmin_def : nonmin A <- unsnoc A I k1 <- nonzero I.
+
+% smag F SX SY M R G: signed result from the unsigned magnitude M with overflow flag F — helper
+% Same signs: the magnitude must stay below 2^(w-1). Different signs: at most 2^(w-1).
+smag : bit -> bit -> bit -> bits -> ares -> type.
+smag_same : smag F SX SX M O <- msb M T <- bor F T G <- mkres G M O.
+smag_diff_pos : smag F SX SY M O <- bxor SX SY k1 <- msb M k0 <- neg2 M R <- mkres F R O.
+smag_diff_min : smag F SX SY M O <- bxor SX SY k1 <- ismin M <- mkres F M O.
+smag_diff_ovf : smag F SX SY M (ar_ovf R) <- bxor SX SY k1 <- msb M k1 <- nonmin M <- neg2 M R.
+
+% imul Sg A B R — helper (BinOp::Mul)
+imul : sgn -> bits -> bits -> ares -> type.
+imul_u : imul sg_u A B O <- umul A B R F <- mkres F R O.
+imul_s : imul sg_s A B O <- absb A MA SA <- absb B MB SB <- umul MA MB M F <- smag F SA SB M O.
+
+% udv_set D Q0 Q: set the low bit of Q0 to D — helper
+udv_set : bit -> bits -> bits -> type.
+udv_set_def : udv_set D (bc X Q) (bc D Q).
+% c3_ge O — helper
+c3_ge : cmp3 -> type.
+c3ge_eq : c3_ge c3_eq.
+c3ge_gt : c3_ge c3_gt.
+
+% udv_step C T B D R: T (with carry C, so 2^w + T when C is set) reduced by B once if it can be — helper
+udv_step : bit -> bits -> bits -> bit -> bits -> type.
+udv_step_carry : udv_step k1 T B k1 R <- notb B NB <- addc k1 T NB R C.
+udv_step_ge : udv_step k0 T B k1 R <- cmpu T B O <- c3_ge O <- notb B NB <- addc k1 T NB R C.
+udv_step_lt : udv_step k0 T B k0 T <- cmpu T B c3_lt.
+udv : bits -> bits -> bits -> bits -> bits -> type.
+udv_nil : udv bnil A B Z Z <- zlike A Z.
+udv_cons : udv (bc K F) (bc X A) B Q R
+  <- snoc A k0 A1
+  <- udv F A1 B Q1 R1
+  <- addc X R1 R1 T C
+  <- udv_step C T B D R
+  <- shl1 Q1 Q0 Lost
+  <- udv_set D Q0 Q.
+% udiv A B Q R: unsigned division of A by non-zero B, restoring, one level per bit of A — helper
+udiv : bits -> bits -> bits -> bits -> type.
+udiv_def : udiv A B Q R <- udv A A B Q R.
+% sfix S M R: R is M negated when S is set — helper
+sfix : bit -> bits -> bits -> type.
+sfix_0 : sfix k0 M M.
+sfix_1 : sfix k1 M R <- neg2 M R.
+% divovf SA SB MQ F: the quotient's magnitude reaches 2^(w-1) with a non-negative sign — helper
+divovf : bit -> bit -> bits -> bit -> type.
+divovf_same : divovf S S MQ F <- msb MQ F.
+divovf_diff : divovf SA SB MQ k0 <- bxor SA SB k1.
+
+% idiv Sg A B Q R O: division of A by non-zero B; O flags the signed minimum by -1 — helper
+% (BinOp::Div and BinOp::Rem; Rust rounds the quotient toward zero, the remainder takes A's sign)
+idiv : sgn -> bits -> bits -> bits -> bits -> bit -> type.
+idiv_u : idiv sg_u A B Q R k0 <- udiv A B Q R.
+idiv_s : idiv sg_s A B Q R F <- absb A MA SA <- absb B MB SB <- udiv MA MB MQ MR <- bxor SA SB SQ <- sfix SQ MQ Q <- sfix SA MR R <- divovf SA SB MQ F.
+% bitn X N — helper
+bitn : bit -> num -> type.
+bitn_0 : bitn k0 z.
+bitn_1 : bitn k1 (s z).
+% bval B P N: N = value of B, as unary, when every bit at position ≥ 7 is zero (P counts positions) — helper
+bval : bits -> num -> num -> type.
+bval_nil : bval bnil P z.
+bval_low : bval (bc X B) P N <- nlt P (s (s (s (s (s (s (s z))))))) <- bval B (s P) N1 <- nplus N1 N1 N2 <- bitn X N3 <- nplus N3 N2 N.
+bval_high : bval (bc k0 B) P z <- nge P (s (s (s (s (s (s (s z))))))) <- iszero B.
+% shamt B W N: shift amount B (any width) as a unary N < W, or fails when B ≥ W — helper
+shamt : bits -> num -> num -> type.
+shamt_def : shamt B W N <- bval B z N <- nlt N W.
+% bigbits B P: some bit at position ≥ 7 is set — helper
+bigbits : bits -> num -> type.
+bigbits_here : bigbits (bc k1 B) P <- nge P (s (s (s (s (s (s (s z))))))).
+bigbits_later : bigbits (bc X B) P <- bigbits B (s P).
+
+% shamt_big B W: B ≥ W (the shift overflows) — helper
+shamt_big : bits -> num -> type.
+shamt_big_low : shamt_big B W <- bval B z N <- nge N W.
+shamt_big_high : shamt_big B W <- bigbits B z.
+% shln N A R, shrn E N A R: shift by a unary amount — helper
+shln : num -> bits -> bits -> type.
+shln_z : shln z A A.
+shln_s : shln (s N) A R <- shl1 A A1 Out <- shln N A1 R.
+shrn : bit -> num -> bits -> bits -> type.
+shrn_z : shrn E z A A.
+shrn_s : shrn E (s N) A R <- shr1 E A A1 <- shrn E N A1 R.
+
+% fill Sg A E: the bit shifted in by a right shift (sign bit when signed) — helper
+fill : sgn -> bits -> bit -> type.
+fill_u : fill sg_u A k0.
+fill_s : fill sg_s A M <- msb A M.
+
+% resize E B W R: B truncated or extended with E to W bits — helper (UnOp::Cast scalar)
+resize : bit -> bits -> num -> bits -> type.
+resize_z : resize E B z bnil.
+resize_bit : resize E (bc X B) (s W) (bc X R) <- resize E B W R.
+resize_ext : resize E bnil (s W) (bc E R) <- resize E bnil W R.
+
+% n2b W N B: the unary N as W bits — helper (discriminants, lengths)
+n2b : num -> num -> bits -> type.
+n2b_z : n2b W z B <- zeros W B.
+n2b_s : n2b W (s N) R <- n2b W N B <- zlike B Z <- addc k1 B Z R C.
+
+% unary disequality — helper
+nne : num -> num -> type.
+nne_zs : nne z (s N).
+nne_sz : nne (s N) z.
+nne_ss : nne (s M) (s N) <- nne M N.
+
+% nsmem L Ls K: K is k1 when L occurs in Ls — helper
+nsmem : num -> nums -> bit -> type.
+nsmem_nil : nsmem L ns_nil k0.
+nsmem_hit : nsmem L (ns_cons L Ls) k1.
+nsmem_miss : nsmem L (ns_cons L2 Ls) K <- nne L L2 <- nsmem L Ls K.
+
+% bne X Y — helper
+bne : bit -> bit -> type.
+bne_01 : bne k0 k1.
+bne_10 : bne k1 k0.
+
+% olike A O: O is all ones, as long as A — helper
+olike : bits -> bits -> type.
+olike_nil : olike bnil bnil.
+olike_cons : olike (bc X A) (bc k1 O) <- olike A O.
+
+% bdec B R: R = B - 1 modulo 2^w — helper
+bdec : bits -> bits -> type.
+bdec_def : bdec B R <- olike B O <- addc k0 B O R C.
+
+% minq B K: K is k1 when B is the signed minimum — helper
+minq : bits -> bit -> type.
+minq_min : minq B k1 <- ismin B.
+minq_pos : minq B k0 <- msb B k0.
+minq_neg : minq B k0 <- nonmin B.
+
+% ity_lg T K: log2 of the width, for masking wrapped shift amounts — helper
+ity_lg : ity -> num -> type.
+lg_i8 : ity_lg i8 (s (s (s z))).
+lg_u8 : ity_lg u8 (s (s (s z))).
+lg_i16 : ity_lg i16 (s (s (s (s z)))).
+lg_u16 : ity_lg u16 (s (s (s (s z)))).
+lg_i32 : ity_lg i32 (s (s (s (s (s z))))).
+lg_u32 : ity_lg u32 (s (s (s (s (s z))))).
+lg_i64 : ity_lg i64 (s (s (s (s (s (s z)))))).
+lg_u64 : ity_lg u64 (s (s (s (s (s (s z)))))).
+lg_isize : ity_lg isize (s (s (s (s (s (s z)))))).
+lg_usize : ity_lg usize (s (s (s (s (s (s z)))))).
+lg_i128 : ity_lg i128 (s (s (s (s (s (s (s z))))))).
+lg_u128 : ity_lg u128 (s (s (s (s (s (s (s z))))))).
+
+% lowk K B R: the K lowest bits of B (B at least K long) — helper
+lowk : num -> bits -> bits -> type.
+lowk_z : lowk z B bnil.
+lowk_s : lowk (s K) (bc X B) (bc X R) <- lowk K B R.
+
+% ityn T N, ityne T U: integer type disequality — helper
+ityn : ity -> num -> type.
+ityn_i8 : ityn i8 z.
+ityn_i16 : ityn i16 (s z).
+ityn_i32 : ityn i32 (s (s z)).
+ityn_i64 : ityn i64 (s (s (s z))).
+ityn_i128 : ityn i128 (s (s (s (s z)))).
+ityn_isize : ityn isize (s (s (s (s (s z))))).
+ityn_u8 : ityn u8 (s (s (s (s (s (s z)))))).
+ityn_u16 : ityn u16 (s (s (s (s (s (s (s z))))))).
+ityn_u32 : ityn u32 (s (s (s (s (s (s (s (s z)))))))).
+ityn_u64 : ityn u64 (s (s (s (s (s (s (s (s (s z))))))))).
+ityn_u128 : ityn u128 (s (s (s (s (s (s (s (s (s (s z)))))))))).
+ityn_usize : ityn usize (s (s (s (s (s (s (s (s (s (s (s z))))))))))).
+ityne : ity -> ity -> type.
+ityne_def : ityne T U <- ityn T M <- ityn U N <- nne M N.
+
+% ==== values (Aeneas LLBC: loans and borrows in place) ===========================================
+% A resolved path: projections from a local or a shared loan's value, root first.
+pstep : type.
+sp_deref : pstep.
+sp_field : num -> num -> pstep.          % variant, field
+sp_index : bits -> pstep.                % the index's usize bits
+
+rpath : type.
+rp_nil : rpath.
+rp_cons : pstep -> rpath -> rpath.
+
+% Lists of values (fields, elements, locals, arguments) are values: v_nil, v_cons.
+val : type.
+v_bot : val.                             % no value: uninitialised, moved out or dead
+v_bool : bit -> val.
+v_int : ity -> bits -> val.
+v_adt : num -> val -> val.               % variant (z for structs and tuples), fields
+v_nil : val.
+v_cons : val -> val -> val.
+v_array : val -> val.                    % elements; also the pointee of a slice
+v_box : val -> val.
+v_mloan : num -> val.                    % lent mutably; the value is in the borrow
+v_sloan : nums -> val -> val.            % lent shared to the listed loans
+v_mborrow : num -> val -> val.           % a `&mut`, carrying the borrowed value
+v_sborrow : num -> rpath -> val.         % a `&`: the loan, and a path inside its value
+
+% kind V K: the outermost constructor, for complement rules — helper
+kd : type.
+kd_bot : kd.
+kd_bool : kd.
+kd_int : kd.
+kd_adt : kd.
+kd_nil : kd.
+kd_cons : kd.
+kd_array : kd.
+kd_box : kd.
+kd_mloan : kd.
+kd_sloan : kd.
+kd_mborrow : kd.
+kd_sborrow : kd.
+
+kind : val -> kd -> type.
+kind_bot : kind v_bot kd_bot.
+kind_bool : kind (v_bool K) kd_bool.
+kind_int : kind (v_int T B) kd_int.
+kind_adt : kind (v_adt N Fs) kd_adt.
+kind_nil : kind v_nil kd_nil.
+kind_cons : kind (v_cons H T) kd_cons.
+kind_array : kind (v_array Es) kd_array.
+kind_box : kind (v_box V) kd_box.
+kind_mloan : kind (v_mloan L) kd_mloan.
+kind_sloan : kind (v_sloan Ls V) kd_sloan.
+kind_mborrow : kind (v_mborrow L V) kd_mborrow.
+kind_sborrow : kind (v_sborrow L P) kd_sborrow.
+
+kdn : kd -> num -> type.
+kdn_bot : kdn kd_bot z.
+kdn_bool : kdn kd_bool (s z).
+kdn_int : kdn kd_int (s (s z)).
+kdn_adt : kdn kd_adt (s (s (s z))).
+kdn_nil : kdn kd_nil (s (s (s (s z)))).
+kdn_cons : kdn kd_cons (s (s (s (s (s z))))).
+kdn_array : kdn kd_array (s (s (s (s (s (s z)))))).
+kdn_box : kdn kd_box (s (s (s (s (s (s (s z))))))).
+kdn_mloan : kdn kd_mloan (s (s (s (s (s (s (s (s z)))))))).
+kdn_sloan : kdn kd_sloan (s (s (s (s (s (s (s (s (s z))))))))).
+kdn_mborrow : kdn kd_mborrow (s (s (s (s (s (s (s (s (s (s z)))))))))).
+kdn_sborrow : kdn kd_sborrow (s (s (s (s (s (s (s (s (s (s (s z))))))))))).
+
+kne : kd -> kd -> type.
+kne_def : kne A B <- kdn A M <- kdn B N <- nne M N.
+kout2 : kd -> kd -> kd -> type.
+kout2_def : kout2 K A B <- kne K A <- kne K B.
+kout3 : kd -> kd -> kd -> kd -> type.
+kout3_def : kout3 K A B C <- kne K A <- kne K B <- kne K C.
+kout4 : kd -> kd -> kd -> kd -> kd -> type.
+kout4_def : kout4 K A B C D <- kne K A <- kne K B <- kne K C <- kne K D.
+
+% scal V C: a scalar's view — helper
+scv : type.
+sc_int : ity -> bits -> scv.
+sc_bool : bit -> scv.
+sc_other : scv.
+scal : val -> scv -> type.
+scal_int : scal (v_int T B) (sc_int T B).
+scal_bool : scal (v_bool K) (sc_bool K).
+scal_other : scal V sc_other <- kind V K <- kout2 K kd_int kd_bool.
+
+% strip V W: W is V without shared-loan wrappers (a copy owns no loans) — helper
+strip : val -> val -> type.
+strip_sloan : strip (v_sloan Ls V) W <- strip V W.
+strip_adt : strip (v_adt N Fs) (v_adt N Gs) <- strip Fs Gs.
+strip_array : strip (v_array Es) (v_array Gs) <- strip Es Gs.
+strip_box : strip (v_box V) (v_box W) <- strip V W.
+strip_mborrow : strip (v_mborrow L V) (v_mborrow L W) <- strip V W.
+strip_cons : strip (v_cons H T) (v_cons H2 T2) <- strip H H2 <- strip T T2.
+strip_bot : strip v_bot v_bot.
+strip_bool : strip (v_bool K) (v_bool K).
+strip_int : strip (v_int T B) (v_int T B).
+strip_nil : strip v_nil v_nil.
+strip_mloan : strip (v_mloan L) (v_mloan L).
+strip_sborrow : strip (v_sborrow L P) (v_sborrow L P).
+
+% vlen Es N — helper
+vlen : val -> num -> type.
+vlen_nil : vlen v_nil z.
+vlen_cons : vlen (v_cons H T) (s N) <- vlen T N.
+
+% ==== state ======================================================================================
+% Frames, innermost first; a frame is the list of its locals, local 0 the return value.
+frs : type.
+fr_nil : frs.
+fr_cons : val -> frs -> frs.
+
+% An opaque call's answer: a return value or a panic.
+ret : type.
+r_val : val -> ret.
+r_panic : ret.
+
+% The environment's answers to opaque calls, in order: function, arguments, answer, new values
+% behind the call's `&mut` arguments (decisions#Calls without a body read an external trace).
+event : type.
+ev : num -> val -> ret -> val -> event.
+
+trace : type.
+tr_nil : trace.
+tr_cons : event -> trace -> trace.
+
+% st Frames NextLoan Trace
+st : type.
+st_mk : frs -> num -> trace -> st.
+
+% Faults: panics, by kind (BuiltinAssertKind, bodies.rs:350, or explicit), and f_stuck
+% (decisions#Stuck states are faults).
+/* @tg: implements:: [[openspec:rs-semantics#Panics and stuck states are faults]] */
+faultKind : type.
+fk_bounds : faultKind.                          % BuiltinAssertKind::BoundsCheck (bodies.rs:351)
+fk_overflow : faultKind.                        % BuiltinAssertKind::Overflow (bodies.rs:352)
+fk_neg_overflow : faultKind.                    % BuiltinAssertKind::OverflowNeg (bodies.rs:353)
+fk_div_zero : faultKind.                        % BuiltinAssertKind::DivisionByZero (bodies.rs:354)
+fk_rem_zero : faultKind.                        % BuiltinAssertKind::RemainderByZero (bodies.rs:355)
+fk_explicit : faultKind.                        % StatementKind::Panic, or a panicking opaque call
+
+fault : type.
+f_stuck : fault.
+f_panic : faultKind -> fault.
+
+outcome : type.
+o_ok : st -> outcome.
+o_ret : st -> outcome.
+o_break : num -> st -> outcome.
+o_continue : num -> st -> outcome.
+o_fault : fault -> outcome.
+o_env : outcome.                         % the trace did not answer an opaque call
+
+% ==== whole-state traversals (helper) ============================================================
+% One traversal, five operations: take the `&mut` borrow of a loan (leaving v_bot), put a value
+% back at its lender, kill the shared borrows of a loan set, unwrap the shared loan holding a
+% loan, find the value a shared loan holds. Frames innermost first, values left to right.
+top : type.
+op_take : num -> top.
+op_put : num -> val -> top.
+op_kill : nums -> top.
+op_unwrap : num -> top.
+op_find : num -> top.
+
+tout : type.
+ot_none : tout.
+ot_done : tout.
+ot_val : val -> tout.
+ot_ls : nums -> tout.
+
+not_take : top -> type.
+nt_put : not_take (op_put L V).
+nt_kill : not_take (op_kill Ls).
+nt_unwrap : not_take (op_unwrap L).
+nt_find : not_take (op_find L).
+not_put : top -> type.
+np_take : not_put (op_take L).
+np_kill : not_put (op_kill Ls).
+np_unwrap : not_put (op_unwrap L).
+np_find : not_put (op_find L).
+not_kill : top -> type.
+nk_take : not_kill (op_take L).
+nk_put : not_kill (op_put L V).
+nk_unwrap : not_kill (op_unwrap L).
+nk_find : not_kill (op_find L).
+not_uf : top -> type.
+nu_take : not_uf (op_take L).
+nu_put : not_uf (op_put L V).
+nu_kill : not_uf (op_kill Ls).
+
+tv : top -> val -> val -> tout -> type.
+tvk : top -> val -> val -> tout -> tout -> type.
+tv_bot : tv Op v_bot v_bot ot_none.
+tv_bool : tv Op (v_bool K) (v_bool K) ot_none.
+tv_int : tv Op (v_int T B) (v_int T B) ot_none.
+tv_nil : tv Op v_nil v_nil ot_none.
+tv_adt : tv Op (v_adt N Fs) (v_adt N Gs) O <- tv Op Fs Gs O.
+tv_array : tv Op (v_array Es) (v_array Gs) O <- tv Op Es Gs O.
+tv_box : tv Op (v_box V) (v_box W) O <- tv Op V W O.
+tv_cons : tv Op (v_cons H T) (v_cons H2 T2) O <- tv Op H H2 O1 <- tvk Op T T2 O1 O.
+tvk_none : tvk Op T T2 ot_none O <- tv Op T T2 O.
+tvk_done : tvk Op T T ot_done ot_done.
+tvk_val : tvk Op T T (ot_val V) (ot_val V).
+tvk_ls : tvk Op T T (ot_ls Ls) (ot_ls Ls).
+tv_take_hit : tv (op_take L) (v_mborrow L V) v_bot (ot_val V).
+tv_take_miss : tv (op_take L) (v_mborrow L2 V) (v_mborrow L2 W) O <- nne L L2 <- tv (op_take L) V W O.
+tv_mborrow : tv Op (v_mborrow L V) (v_mborrow L W) O <- not_take Op <- tv Op V W O.
+tv_put_hit : tv (op_put L V) (v_mloan L) V ot_done.
+tv_put_miss : tv (op_put L V) (v_mloan L2) (v_mloan L2) ot_none <- nne L L2.
+tv_mloan : tv Op (v_mloan L) (v_mloan L) ot_none <- not_put Op.
+tv_kill_hit : tv (op_kill Ls) (v_sborrow L P) v_bot ot_none <- nsmem L Ls k1.
+tv_kill_miss : tv (op_kill Ls) (v_sborrow L P) (v_sborrow L P) ot_none <- nsmem L Ls k0.
+tv_sborrow : tv Op (v_sborrow L P) (v_sborrow L P) ot_none <- not_kill Op.
+tv_unwrap_hit : tv (op_unwrap L) (v_sloan Ls V) V (ot_ls Ls) <- nsmem L Ls k1.
+tv_unwrap_miss : tv (op_unwrap L) (v_sloan Ls V) (v_sloan Ls W) O <- nsmem L Ls k0 <- tv (op_unwrap L) V W O.
+tv_find_hit : tv (op_find L) (v_sloan Ls V) (v_sloan Ls V) (ot_val V) <- nsmem L Ls k1.
+tv_find_miss : tv (op_find L) (v_sloan Ls V) (v_sloan Ls W) O <- nsmem L Ls k0 <- tv (op_find L) V W O.
+tv_sloan : tv Op (v_sloan Ls V) (v_sloan Ls W) O <- not_uf Op <- tv Op V W O.
+
+tf : top -> frs -> frs -> tout -> type.
+tfk : top -> frs -> frs -> tout -> tout -> type.
+tf_nil : tf Op fr_nil fr_nil ot_none.
+tf_cons : tf Op (fr_cons Fr Fs) (fr_cons Fr2 Fs2) O <- tv Op Fr Fr2 O1 <- tfk Op Fs Fs2 O1 O.
+tfk_none : tfk Op Fs Fs2 ot_none O <- tf Op Fs Fs2 O.
+tfk_done : tfk Op Fs Fs ot_done ot_done.
+tfk_val : tfk Op Fs Fs (ot_val V) (ot_val V).
+tfk_ls : tfk Op Fs Fs (ot_ls Ls) (ot_ls Ls).
+
+ts : top -> st -> st -> tout -> type.
+ts_def : ts Op (st_mk Fs N Tr) (st_mk Fs2 N Tr) O <- tf Op Fs Fs2 O.
+
+% rel V S S2: dropping V gives every `&mut` borrow in it back to its lender — helper
+rel : val -> st -> st -> type.
+rel_mborrow : rel (v_mborrow L V) S S2 <- ts (op_put L V) S S2 O.
+rel_adt : rel (v_adt N Fs) S S2 <- rel Fs S S2.
+rel_array : rel (v_array Es) S S2 <- rel Es S S2.
+rel_box : rel (v_box V) S S2 <- rel V S S2.
+rel_sloan : rel (v_sloan Ls V) S S2 <- rel V S S2.
+rel_cons : rel (v_cons H T) S S2 <- rel H S S1 <- rel T S1 S2.
+rel_bot : rel v_bot S S.
+rel_bool : rel (v_bool K) S S.
+rel_int : rel (v_int T B) S S.
+rel_nil : rel v_nil S S.
+rel_mloan : rel (v_mloan L) S S.
+rel_sborrow : rel (v_sborrow L P) S S.
+
+% Ending loans. end_loan ends a `&mut` loan: the borrow's value returns to the lender; no live
+% borrow carrying the loan is a fault. end_shared_loan ends a shared loan and kills its borrows.
+eres : type.
+e_ok : st -> eres.
+e_flt : fault -> eres.
+/* @tg: implements:: [[openspec:rs-semantics#Loans and borrows]] */
+end_loan : num -> st -> eres -> type.
+end_loan_k : num -> st -> tout -> eres -> type.
+end_mloan_def : end_loan L S E <- ts (op_take L) S S1 O <- end_loan_k L S1 O E.
+end_mloan_put : end_loan_k L S (ot_val V) (e_ok S2) <- ts (op_put L V) S S2 O.
+end_mloan_none : end_loan_k L S ot_none (e_flt f_stuck).
+end_mloan_done : end_loan_k L S ot_done (e_flt f_stuck).
+end_mloan_ls : end_loan_k L S (ot_ls Ls) (e_flt f_stuck).
+end_shared_loan : num -> st -> eres -> type.
+end_shared_loan_k : st -> tout -> eres -> type.
+end_sloan_def : end_shared_loan L S E <- ts (op_unwrap L) S S1 O <- end_shared_loan_k S1 O E.
+end_sloan_kill : end_shared_loan_k S (ot_ls Ls) (e_ok S2) <- ts (op_kill Ls) S S2 O.
+end_sloan_none : end_shared_loan_k S ot_none (e_flt f_stuck).
+end_sloan_done : end_shared_loan_k S ot_done (e_flt f_stuck).
+end_sloan_val : end_shared_loan_k S (ot_val V) (e_flt f_stuck).
+
+% ==== paths inside values (helper) ===============================================================
+% vat V P W St: the value at path P; St is vs_blk L when the path meets a lent value.
+vst : type.
+vs_ok : vst.
+vs_stuck : vst.
+vs_blk : num -> vst.
+
+vat : val -> rpath -> val -> vst -> type.
+vatn : val -> num -> rpath -> val -> vst -> type.
+vatb : val -> bits -> rpath -> val -> vst -> type.
+vat_nil_mloan : vat (v_mloan L) rp_nil (v_mloan L) (vs_blk L).
+vat_nil : vat V rp_nil V vs_ok <- kind V K <- kne K kd_mloan.
+vat_mloan : vat (v_mloan L) (rp_cons P R) v_bot (vs_blk L).
+vat_sloan : vat (v_sloan Ls V) (rp_cons P R) W St <- vat V (rp_cons P R) W St.
+vat_mborrow : vat (v_mborrow L V) (rp_cons sp_deref R) W St <- vat V R W St.
+vat_box : vat (v_box V) (rp_cons sp_deref R) W St <- vat V R W St.
+vat_field : vat (v_adt N Fs) (rp_cons (sp_field N F) R) W St <- vatn Fs F R W St.
+vat_variant : vat (v_adt N Fs) (rp_cons (sp_field N2 F) R) v_bot vs_stuck <- nne N N2.
+vat_index : vat (v_array Es) (rp_cons (sp_index B) R) W St <- vatb Es B R W St.
+vat_deref_bad : vat V (rp_cons sp_deref R) v_bot vs_stuck <- kind V K <- kout4 K kd_mloan kd_sloan kd_mborrow kd_box.
+vat_field_bad : vat V (rp_cons (sp_field N F) R) v_bot vs_stuck <- kind V K <- kout3 K kd_mloan kd_sloan kd_adt.
+vat_index_bad : vat V (rp_cons (sp_index B) R) v_bot vs_stuck <- kind V K <- kout3 K kd_mloan kd_sloan kd_array.
+vatn_z : vatn (v_cons H T) z R W St <- vat H R W St.
+vatn_s : vatn (v_cons H T) (s N) R W St <- vatn T N R W St.
+vatn_nil : vatn v_nil N R v_bot vs_stuck.
+vatn_bad : vatn V N R v_bot vs_stuck <- kind V K <- kout2 K kd_cons kd_nil.
+vatb_here : vatb (v_cons H T) B R W St <- iszero B <- vat H R W St.
+vatb_later : vatb (v_cons H T) B R W St <- nonzero B <- bdec B B1 <- vatb T B1 R W St.
+vatb_nil : vatb v_nil B R v_bot vs_stuck.
+vatb_bad : vatb V B R v_bot vs_stuck <- kind V K <- kout2 K kd_cons kd_nil.
+
+% vset V P New V2 Old K: replace the value at P; K is k0 (and V2 = V) when P does not fit.
+vset : val -> rpath -> val -> val -> val -> bit -> type.
+vsetn : val -> num -> rpath -> val -> val -> val -> bit -> type.
+vsetb : val -> bits -> rpath -> val -> val -> val -> bit -> type.
+vset_nil : vset V rp_nil New New V k1.
+vset_sloan : vset (v_sloan Ls V) (rp_cons P R) New (v_sloan Ls W) Old K <- vset V (rp_cons P R) New W Old K.
+vset_mborrow : vset (v_mborrow L V) (rp_cons sp_deref R) New (v_mborrow L W) Old K <- vset V R New W Old K.
+vset_box : vset (v_box V) (rp_cons sp_deref R) New (v_box W) Old K <- vset V R New W Old K.
+vset_field : vset (v_adt N Fs) (rp_cons (sp_field N F) R) New (v_adt N Gs) Old K <- vsetn Fs F R New Gs Old K.
+vset_variant : vset (v_adt N Fs) (rp_cons (sp_field N2 F) R) New (v_adt N Fs) v_bot k0 <- nne N N2.
+vset_index : vset (v_array Es) (rp_cons (sp_index B) R) New (v_array Gs) Old K <- vsetb Es B R New Gs Old K.
+vset_deref_bad : vset V (rp_cons sp_deref R) New V v_bot k0 <- kind V K <- kout3 K kd_sloan kd_mborrow kd_box.
+vset_field_bad : vset V (rp_cons (sp_field N F) R) New V v_bot k0 <- kind V K <- kout2 K kd_sloan kd_adt.
+vset_index_bad : vset V (rp_cons (sp_index B) R) New V v_bot k0 <- kind V K <- kout2 K kd_sloan kd_array.
+vsetn_z : vsetn (v_cons H T) z R New (v_cons H2 T) Old K <- vset H R New H2 Old K.
+vsetn_s : vsetn (v_cons H T) (s N) R New (v_cons H T2) Old K <- vsetn T N R New T2 Old K.
+vsetn_nil : vsetn v_nil N R New v_nil v_bot k0.
+vsetn_bad : vsetn V N R New V v_bot k0 <- kind V K <- kout2 K kd_cons kd_nil.
+vsetb_here : vsetb (v_cons H T) B R New (v_cons H2 T) Old K <- iszero B <- vset H R New H2 Old K.
+vsetb_later : vsetb (v_cons H T) B R New (v_cons H T2) Old K <- nonzero B <- bdec B B1 <- vsetb T B1 R New T2 Old K.
+vsetb_nil : vsetb v_nil B R New v_nil v_bot k0.
+vsetb_bad : vsetb V B R New V v_bot k0 <- kind V K <- kout2 K kd_cons kd_nil.
+
+% Access modes: reading (copy, shared borrow) ends `&mut` loans in the way; writing (assign,
+% move, `&mut` borrow, drop) also ends shared loans.
+mode : type.
+m_rd : mode.
+m_wr : mode.
+
+% The first loan in the way of an access.
+obs : type.
+ob_none : obs.
+ob_ml : num -> obs.
+ob_sl : num -> obs.
+
+% dob M V Ob: the first loan in V that an access of mode M must end — helper
+dob : mode -> val -> obs -> type.
+dobk : mode -> val -> obs -> obs -> type.
+dob_mloan : dob M (v_mloan L) (ob_ml L).
+dob_sloan_wr : dob m_wr (v_sloan (ns_cons L Ls) V) (ob_sl L).
+dob_sloan_rd : dob m_rd (v_sloan Ls V) Ob <- dob m_rd V Ob.
+dob_mborrow : dob M (v_mborrow L V) Ob <- dob M V Ob.
+dob_box : dob M (v_box V) Ob <- dob M V Ob.
+dob_adt : dob M (v_adt N Fs) Ob <- dob M Fs Ob.
+dob_array : dob M (v_array Es) Ob <- dob M Es Ob.
+dob_cons : dob M (v_cons H T) Ob <- dob M H O1 <- dobk M T O1 Ob.
+dobk_none : dobk M T ob_none Ob <- dob M T Ob.
+dobk_ml : dobk M T (ob_ml L) (ob_ml L).
+dobk_sl : dobk M T (ob_sl L) (ob_sl L).
+dob_bot : dob M v_bot ob_none.
+dob_bool : dob M (v_bool K) ob_none.
+dob_int : dob M (v_int T B) ob_none.
+dob_nil : dob M v_nil ob_none.
+dob_sborrow : dob M (v_sborrow L P) ob_none.
+
+% obst M V P Ob: the first loan on path P or in the value it reaches — helper
+obst : mode -> val -> rpath -> obs -> type.
+obstn : mode -> val -> num -> rpath -> obs -> type.
+obstb : mode -> val -> bits -> rpath -> obs -> type.
+obst_nil : obst M V rp_nil Ob <- dob M V Ob.
+obst_mloan : obst M (v_mloan L) (rp_cons P R) (ob_ml L).
+obst_sloan_wr : obst m_wr (v_sloan (ns_cons L Ls) V) (rp_cons P R) (ob_sl L).
+obst_sloan_rd : obst m_rd (v_sloan Ls V) (rp_cons P R) Ob <- obst m_rd V (rp_cons P R) Ob.
+obst_mborrow : obst M (v_mborrow L V) (rp_cons sp_deref R) Ob <- obst M V R Ob.
+obst_box : obst M (v_box V) (rp_cons sp_deref R) Ob <- obst M V R Ob.
+obst_field : obst M (v_adt N Fs) (rp_cons (sp_field N F) R) Ob <- obstn M Fs F R Ob.
+obst_variant : obst M (v_adt N Fs) (rp_cons (sp_field N2 F) R) ob_none <- nne N N2.
+obst_index : obst M (v_array Es) (rp_cons (sp_index B) R) Ob <- obstb M Es B R Ob.
+obst_deref_bad : obst M V (rp_cons sp_deref R) ob_none <- kind V K <- kout4 K kd_mloan kd_sloan kd_mborrow kd_box.
+obst_field_bad : obst M V (rp_cons (sp_field N F) R) ob_none <- kind V K <- kout3 K kd_mloan kd_sloan kd_adt.
+obst_index_bad : obst M V (rp_cons (sp_index B) R) ob_none <- kind V K <- kout3 K kd_mloan kd_sloan kd_array.
+obstn_z : obstn M (v_cons H T) z R Ob <- obst M H R Ob.
+obstn_s : obstn M (v_cons H T) (s N) R Ob <- obstn M T N R Ob.
+obstn_nil : obstn M v_nil N R ob_none.
+obstn_bad : obstn M V N R ob_none <- kind V K <- kout2 K kd_cons kd_nil.
+obstb_here : obstb M (v_cons H T) B R Ob <- iszero B <- obst M H R Ob.
+obstb_later : obstb M (v_cons H T) B R Ob <- nonzero B <- bdec B B1 <- obstb M T B1 R Ob.
+obstb_nil : obstb M v_nil B R ob_none.
+obstb_bad : obstb M V B R ob_none <- kind V K <- kout2 K kd_cons kd_nil.
+
+% ==== places =====================================================================================
+% pl_local — PlaceKind::Local (bodies/places.rs:21)
+% pl_deref — ProjectionElem::Deref (bodies/places.rs:35)
+% pl_field — ProjectionElem::Field (bodies/places.rs:37): variant (z for structs), field
+% pl_meta — ProjectionElem::PtrMetadata (bodies/places.rs:44)
+% pl_index — ProjectionElem::Index (bodies/places.rs:49): the offset local
+place : type.
+pl_local : num -> place.
+pl_deref : place -> place.
+pl_field : place -> num -> num -> place.
+pl_meta : place -> place.
+pl_index : place -> num -> place.
+
+% Where a place is: a path in a local of the current frame, a path in a shared loan's value,
+% the metadata of a pointer, blocked by a lent value, or nowhere.
+loc : type.
+lc_own : num -> rpath -> loc.
+lc_shr : num -> rpath -> loc.
+lc_meta : loc -> loc.
+lc_blk : num -> loc.
+lc_stuck : loc.
+
+rpsnoc : rpath -> pstep -> rpath -> type.
+rpsnoc_nil : rpsnoc rp_nil P (rp_cons P rp_nil).
+rpsnoc_cons : rpsnoc (rp_cons Q R) P (rp_cons Q R2) <- rpsnoc R P R2.
+
+lext : loc -> pstep -> loc -> type.
+lext_own : lext (lc_own N R) P (lc_own N R2) <- rpsnoc R P R2.
+lext_shr : lext (lc_shr L R) P (lc_shr L R2) <- rpsnoc R P R2.
+lext_meta : lext (lc_meta X) P lc_stuck.
+lext_blk : lext (lc_blk L) P (lc_blk L).
+lext_stuck : lext lc_stuck P lc_stuck.
+
+% vres: a value read at a location.
+vres : type.
+vr_ok : val -> vres.
+vr_flt : fault -> vres.
+
+vrk : val -> vst -> vres -> type.
+vrk_ok : vrk W vs_ok (vr_ok W).
+vrk_stuck : vrk W vs_stuck (vr_flt f_stuck).
+vrk_blk : vrk W (vs_blk L) (vr_flt f_stuck).
+
+% rdloc S X R: the value at a location — read_place
+rdloc : st -> loc -> vres -> type.
+shk : tout -> rpath -> vres -> type.
+metak : st -> vres -> vres -> type.
+meta2 : st -> val -> vres -> type.
+lenk : vres -> vres -> type.
+len2 : val -> vres -> type.
+rdloc_own : rdloc (st_mk (fr_cons Fr Fs) N Tr) (lc_own L R) VR <- vatn Fr L R W St <- vrk W St VR.
+rdloc_own_noframe : rdloc (st_mk fr_nil N Tr) (lc_own L R) (vr_flt f_stuck).
+rdloc_shr : rdloc S (lc_shr L R) VR <- ts (op_find L) S S2 O <- shk O R VR.
+rdloc_meta : rdloc S (lc_meta X) VR <- rdloc S X R1 <- metak S R1 VR.
+rdloc_blk : rdloc S (lc_blk L) (vr_flt f_stuck).
+rdloc_stuck : rdloc S lc_stuck (vr_flt f_stuck).
+shk_val : shk (ot_val V) R VR <- vat V R W St <- vrk W St VR.
+shk_none : shk ot_none R (vr_flt f_stuck).
+shk_done : shk ot_done R (vr_flt f_stuck).
+shk_ls : shk (ot_ls Ls) R (vr_flt f_stuck).
+metak_ok : metak S (vr_ok B) VR <- strip B B2 <- meta2 S B2 VR.
+metak_flt : metak S (vr_flt K) (vr_flt K).
+meta2_sborrow : meta2 S (v_sborrow L R) VR <- rdloc S (lc_shr L R) R1 <- lenk R1 VR.
+meta2_mborrow : meta2 S (v_mborrow L V) VR <- lenk (vr_ok V) VR.
+meta2_bad : meta2 S V (vr_flt f_stuck) <- kind V K <- kout2 K kd_sborrow kd_mborrow.
+lenk_ok : lenk (vr_ok V) VR <- strip V V2 <- len2 V2 VR.
+lenk_flt : lenk (vr_flt K) (vr_flt K).
+len2_array : len2 (v_array Es) (vr_ok (v_int usize B)) <- vlen Es N <- w64 W <- n2b W N B.
+len2_bad : len2 V (vr_flt f_stuck) <- kind V K <- kne K kd_array.
+
+% locate S P X: where a place is in the state
+locate : st -> place -> loc -> type.
+lderef : st -> loc -> loc -> type.
+dstep : loc -> val -> vst -> loc -> type.
+dshr : num -> rpath -> vres -> loc -> type.
+dshr2 : num -> rpath -> val -> loc -> type.
+lidx : st -> num -> loc -> loc -> type.
+lidk : vres -> loc -> loc -> type.
+lidv : val -> loc -> loc -> type.
+lmeta : loc -> loc -> type.
+locate_local : locate S (pl_local N) (lc_own N rp_nil).
+locate_deref : locate S (pl_deref P) X <- locate S P Y <- lderef S Y X.
+locate_field : locate S (pl_field P V F) X <- locate S P Y <- lext Y (sp_field V F) X.
+locate_index : locate S (pl_index P N) X <- locate S P Y <- lidx S N Y X.
+locate_meta : locate S (pl_meta P) X <- locate S P Y <- lmeta Y X.
+lderef_own : lderef (st_mk (fr_cons Fr Fs) N Tr) (lc_own L R) X <- vatn Fr L R W St <- dstep (lc_own L R) W St X.
+lderef_own_noframe : lderef (st_mk fr_nil N Tr) (lc_own L R) lc_stuck.
+lderef_shr : lderef S (lc_shr L R) X <- rdloc S (lc_shr L R) VR <- dshr L R VR X.
+lderef_meta : lderef S (lc_meta Y) lc_stuck.
+lderef_blk : lderef S (lc_blk L) (lc_blk L).
+lderef_stuck : lderef S lc_stuck lc_stuck.
+dstep_blk : dstep Y W (vs_blk L) (lc_blk L).
+dstep_stuck : dstep Y W vs_stuck lc_stuck.
+dstep_mborrow : dstep Y (v_mborrow L V) vs_ok X <- lext Y sp_deref X.
+dstep_box : dstep Y (v_box V) vs_ok X <- lext Y sp_deref X.
+dstep_sborrow : dstep Y (v_sborrow L R) vs_ok (lc_shr L R).
+dstep_sloan : dstep Y (v_sloan Ls V) vs_ok X <- dstep Y V vs_ok X.
+dstep_bad : dstep Y V vs_ok lc_stuck <- kind V K <- kout4 K kd_mborrow kd_box kd_sborrow kd_sloan.
+dshr_ok : dshr L R (vr_ok V) X <- strip V V2 <- dshr2 L R V2 X.
+dshr_flt : dshr L R (vr_flt K) lc_stuck.
+dshr2_sborrow : dshr2 L R (v_sborrow L2 R2) (lc_shr L2 R2).
+dshr2_box : dshr2 L R (v_box V) (lc_shr L R2) <- rpsnoc R sp_deref R2.
+dshr2_mborrow : dshr2 L R (v_mborrow L2 V) (lc_shr L R2) <- rpsnoc R sp_deref R2.
+dshr2_bad : dshr2 L R V lc_stuck <- kind V K <- kout3 K kd_sborrow kd_box kd_mborrow.
+lidx_def : lidx S N Y X <- rdloc S (lc_own N rp_nil) VR <- lidk VR Y X.
+lidk_ok : lidk (vr_ok V) Y X <- strip V V2 <- lidv V2 Y X.
+lidk_flt : lidk (vr_flt K) Y lc_stuck.
+lidv_int : lidv (v_int T B) Y X <- lext Y (sp_index B) X.
+lidv_bad : lidv V Y lc_stuck <- kind V K <- kne K kd_int.
+lmeta_own : lmeta (lc_own N R) (lc_meta (lc_own N R)).
+lmeta_shr : lmeta (lc_shr L R) (lc_meta (lc_shr L R)).
+lmeta_meta : lmeta (lc_meta Y) lc_stuck.
+lmeta_blk : lmeta (lc_blk L) (lc_blk L).
+lmeta_stuck : lmeta lc_stuck lc_stuck.
+
+% acc M P S A: locate P and end the loans in the way of an access of mode M — helper
+ares2 : type.
+ac_ok : st -> loc -> ares2.
+ac_flt : fault -> ares2.
+acc : mode -> place -> st -> ares2 -> type.
+acck : mode -> place -> st -> loc -> ares2 -> type.
+acco : mode -> place -> st -> loc -> obs -> ares2 -> type.
+acce : mode -> place -> eres -> ares2 -> type.
+obstf : mode -> frs -> num -> rpath -> obs -> type.
+acc_def : acc M P S A <- locate S P X <- acck M P S X A.
+acck_blk : acck M P S (lc_blk L) A <- end_loan L S E <- acce M P E A.
+acck_stuck : acck M P S lc_stuck (ac_flt f_stuck).
+acck_own : acck M P (st_mk Fs N Tr) (lc_own L R) A <- obstf M Fs L R Ob <- acco M P (st_mk Fs N Tr) (lc_own L R) Ob A.
+acck_shr_rd : acck m_rd P S (lc_shr L R) (ac_ok S (lc_shr L R)).
+acck_shr_wr : acck m_wr P S (lc_shr L R) (ac_flt f_stuck).
+acck_meta_rd : acck m_rd P S (lc_meta X) (ac_ok S (lc_meta X)).
+acck_meta_wr : acck m_wr P S (lc_meta X) (ac_flt f_stuck).
+obstf_cons : obstf M (fr_cons Fr Fs) L R Ob <- obstn M Fr L R Ob.
+obstf_nil : obstf M fr_nil L R ob_none.
+acco_none : acco M P S X ob_none (ac_ok S X).
+acco_ml : acco M P S X (ob_ml L) A <- end_loan L S E <- acce M P E A.
+acco_sl : acco M P S X (ob_sl L) A <- end_shared_loan L S E <- acce M P E A.
+acce_ok : acce M P (e_ok S) A <- acc M P S A.
+acce_flt : acce M P (e_flt K) (ac_flt K).
+
+% setloc S X V R: replace the value at an owned location — write_place
+sres : type.
+sr_ok : st -> val -> sres.
+sr_flt : fault -> sres.
+setloc : st -> loc -> val -> sres -> type.
+setk : bit -> st -> val -> sres -> type.
+setloc_own : setloc (st_mk (fr_cons Fr Fs) N Tr) (lc_own L R) V SR <- vsetn Fr L R V Fr2 Old K <- setk K (st_mk (fr_cons Fr2 Fs) N Tr) Old SR.
+setloc_noframe : setloc (st_mk fr_nil N Tr) (lc_own L R) V (sr_flt f_stuck).
+setloc_shr : setloc S (lc_shr L R) V (sr_flt f_stuck).
+setloc_meta : setloc S (lc_meta X) V (sr_flt f_stuck).
+setloc_blk : setloc S (lc_blk L) V (sr_flt f_stuck).
+setloc_stuck : setloc S lc_stuck V (sr_flt f_stuck).
+setk_ok : setk k1 S Old (sr_ok S Old).
+setk_bad : setk k0 S Old (sr_flt f_stuck).
+
+% write P V S O: assign V to P, ending loans in the way and releasing the old value
+write : place -> val -> st -> outcome -> type.
+wrk : val -> ares2 -> outcome -> type.
+wrv : sres -> outcome -> type.
+write_def : write P V S O <- acc m_wr P S A <- wrk V A O.
+wrk_ok : wrk V (ac_ok S X) O <- setloc S X V SR <- wrv SR O.
+wrk_flt : wrk V (ac_flt K) (o_fault K).
+wrv_ok : wrv (sr_ok S Old) (o_ok S2) <- rel Old S S2.
+wrv_flt : wrv (sr_flt K) (o_fault K).
+
+% ==== operands ===================================================================================
+operand : type.
+op_copy : place -> operand.
+op_read : place -> operand.
+op_move : place -> operand.
+op_const : val -> operand.
+
+ops : type.
+ops_nil : ops.
+ops_cons : operand -> ops -> ops.
+
+% An operand's or rvalue's result.
+res : type.
+rs_ok : st -> val -> res.
+rs_flt : fault -> res.
+
+eval_op : operand -> st -> res -> type.
+copyk : ares2 -> res -> type.
+copyv : st -> vres -> res -> type.
+movek : ares2 -> res -> type.
+mvk : sres -> res -> type.
+% eval_copy — Operand::Copy (bodies/expressions.rs:81)
+eval_copy : eval_op (op_copy P) S R <- acc m_rd P S A <- copyk A R.
+% eval_read — Operand::Read (bodies/expressions.rs:87)
+eval_read : eval_op (op_read P) S R <- acc m_rd P S A <- copyk A R.
+% eval_move — Operand::Move (bodies/expressions.rs:89)
+eval_move : eval_op (op_move P) S R <- acc m_wr P S A <- movek A R.
+% eval_const — Operand::Const (bodies/expressions.rs:92)
+eval_const : eval_op (op_const V) S (rs_ok S V).
+copyk_ok : copyk (ac_ok S X) R <- rdloc S X VR <- copyv S VR R.
+copyk_flt : copyk (ac_flt K) (rs_flt K).
+copyv_ok : copyv S (vr_ok V) (rs_ok S W) <- kind V K <- kne K kd_bot <- strip V W.
+% read_place_bot — reading a value that is not there (uninitialised, moved out or dead) is stuck
+read_place_bot : copyv S (vr_ok v_bot) (rs_flt f_stuck).
+copyv_flt : copyv S (vr_flt K) (rs_flt K).
+movek_ok : movek (ac_ok S X) R <- setloc S X v_bot SR <- mvk SR R.
+movek_flt : movek (ac_flt K) (rs_flt K).
+mvk_ok : mvk (sr_ok S Old) (rs_ok S Old) <- kind Old K <- kne K kd_bot.
+% move_place_bot — moving a value that is not there is stuck
+move_place_bot : mvk (sr_ok S v_bot) (rs_flt f_stuck).
+mvk_flt : mvk (sr_flt K) (rs_flt K).
+
+eval_ops : ops -> st -> res -> type.
+opsk : ops -> res -> res -> type.
+consk : val -> res -> res -> type.
+eval_ops_nil : eval_ops ops_nil S (rs_ok S v_nil).
+eval_ops_cons : eval_ops (ops_cons O Os) S R <- eval_op O S R1 <- opsk Os R1 R.
+opsk_ok : opsk Os (rs_ok S V) R <- eval_ops Os S R1 <- consk V R1 R.
+opsk_flt : opsk Os (rs_flt K) (rs_flt K).
+consk_ok : consk V (rs_ok S Vs) (rs_ok S (v_cons V Vs)).
+consk_flt : consk V (rs_flt K) (rs_flt K).
+
+% ==== binary and unary operations ================================================================
+% Overflow modes — OverflowMode::{Panic, UB, Wrap} (bodies/expressions.rs:112, 115, 118)
+om : type.
+om_panic : om.
+om_ub : om.
+om_wrap : om.
+
+% BinOp (bodies/expressions.rs:126); Cmp (:147) is outside R1.
+binop : type.
+bo_xor : binop.                          % BinOp::BitXor (bodies/expressions.rs:128)
+bo_and : binop.                          % BinOp::BitAnd (:129)
+bo_or : binop.                           % BinOp::BitOr (:130)
+bo_eq : binop.                           % BinOp::Eq (:131)
+bo_lt : binop.                           % BinOp::Lt (:132)
+bo_le : binop.                           % BinOp::Le (:133)
+bo_ne : binop.                           % BinOp::Ne (:134)
+bo_ge : binop.                           % BinOp::Ge (:135)
+bo_gt : binop.                           % BinOp::Gt (:136)
+bo_add : om -> binop.                    % BinOp::Add (:137)
+bo_sub : om -> binop.                    % BinOp::Sub (:138)
+bo_mul : om -> binop.                    % BinOp::Mul (:139)
+bo_div : om -> binop.                    % BinOp::Div (:140)
+bo_rem : om -> binop.                    % BinOp::Rem (:141)
+bo_shl : om -> binop.                    % BinOp::Shl (:143)
+bo_shr : om -> binop.                    % BinOp::Shr (:145)
+
+bcl : type.
+cl_arith : bcl.
+cl_shift : bcl.
+cl_bit : bcl.
+cl_cmp : bcl.
+bclass : binop -> bcl -> type.
+bclass_xor : bclass bo_xor cl_bit.
+bclass_and : bclass bo_and cl_bit.
+bclass_or : bclass bo_or cl_bit.
+bclass_eq : bclass bo_eq cl_cmp.
+bclass_lt : bclass bo_lt cl_cmp.
+bclass_le : bclass bo_le cl_cmp.
+bclass_ne : bclass bo_ne cl_cmp.
+bclass_ge : bclass bo_ge cl_cmp.
+bclass_gt : bclass bo_gt cl_cmp.
+bclass_add : bclass (bo_add M) cl_arith.
+bclass_sub : bclass (bo_sub M) cl_arith.
+bclass_mul : bclass (bo_mul M) cl_arith.
+bclass_div : bclass (bo_div M) cl_arith.
+bclass_rem : bclass (bo_rem M) cl_arith.
+bclass_shl : bclass (bo_shl M) cl_shift.
+bclass_shr : bclass (bo_shr M) cl_shift.
+notshift : bcl -> type.
+notshift_arith : notshift cl_arith.
+notshift_bit : notshift cl_bit.
+notshift_cmp : notshift cl_cmp.
+boolbad : bcl -> type.
+boolbad_arith : boolbad cl_arith.
+boolbad_shift : boolbad cl_shift.
+
+% An operation's result.
+bres : type.
+br_ok : val -> bres.
+br_flt : fault -> bres.
+
+% ovm M A T R: an arithmetic result under an overflow mode — helper
+ovm : om -> ares -> ity -> bres -> type.
+ovm_panic_ok : ovm om_panic (ar_ok R) T (br_ok (v_int T R)).
+overflow_panic : ovm om_panic (ar_ovf R) T (br_flt (f_panic fk_overflow)).
+ovm_wrap_ok : ovm om_wrap (ar_ok R) T (br_ok (v_int T R)).
+ovm_wrap_ovf : ovm om_wrap (ar_ovf R) T (br_ok (v_int T R)).
+ovm_ub_ok : ovm om_ub (ar_ok R) T (br_ok (v_int T R)).
+overflow_ub : ovm om_ub (ar_ovf R) T (br_flt f_stuck).
+
+% zdiv M K R: a zero divisor — helper
+zdiv : om -> faultKind -> bres -> type.
+zdiv_panic : zdiv om_panic K (br_flt (f_panic K)).
+zdiv_wrap : zdiv om_wrap K (br_flt (f_panic K)).
+zdiv_ub : zdiv om_ub K (br_flt f_stuck).
+
+% arith B T X Y R — binop_add, binop_sub, binop_mul, binop_div, binop_rem
+arith : binop -> ity -> bits -> bits -> bres -> type.
+binop_add : arith (bo_add M) T X Y R <- ity_sg T Sg <- iadd Sg X Y A <- ovm M A T R.
+binop_sub : arith (bo_sub M) T X Y R <- ity_sg T Sg <- isub Sg X Y A <- ovm M A T R.
+binop_mul : arith (bo_mul M) T X Y R <- ity_sg T Sg <- imul Sg X Y A <- ovm M A T R.
+binop_div_zero : arith (bo_div M) T X Y R <- iszero Y <- zdiv M fk_div_zero R.
+binop_div : arith (bo_div M) T X Y R <- nonzero Y <- ity_sg T Sg <- idiv Sg X Y Q Rm F <- mkres F Q A <- ovm M A T R.
+binop_rem_zero : arith (bo_rem M) T X Y R <- iszero Y <- zdiv M fk_rem_zero R.
+binop_rem : arith (bo_rem M) T X Y R <- nonzero Y <- ity_sg T Sg <- idiv Sg X Y Q Rm F <- mkres F Rm A <- ovm M A T R.
+
+% shift B T X Y R — binop_shl, binop_shr; the amount may have another integer type
+shv : type.
+sh_in : num -> shv.
+sh_out : shv.
+shok : bits -> num -> shv -> type.
+shok_in : shok Y W (sh_in N) <- bval Y z N <- nlt N W.
+shok_out : shok Y W sh_out <- bval Y z N <- nge N W.
+shok_big : shok Y W sh_out <- bigbits Y z.
+shmode : binop -> om -> type.
+shmode_shl : shmode (bo_shl M) M.
+shmode_shr : shmode (bo_shr M) M.
+shift : binop -> ity -> bits -> bits -> bres -> type.
+shk2 : binop -> ity -> bits -> bits -> shv -> bres -> type.
+shdo : binop -> ity -> bits -> num -> bres -> type.
+shift_def : shift B T X Y R <- ity_w T W <- shok Y W V <- shk2 B T X Y V R.
+shk2_in : shk2 B T X Y (sh_in N) R <- shdo B T X N R.
+shift_overflow_panic : shk2 B T X Y sh_out (br_flt (f_panic fk_overflow)) <- shmode B om_panic.
+shift_overflow_ub : shk2 B T X Y sh_out (br_flt f_stuck) <- shmode B om_ub.
+shk2_wrap : shk2 B T X Y sh_out R <- shmode B om_wrap <- ity_lg T K <- lowk K Y Y2 <- bval Y2 z N <- shdo B T X N R.
+shdo_shl : shdo (bo_shl M) T X N (br_ok (v_int T Z)) <- shln N X Z.
+shdo_shr : shdo (bo_shr M) T X N (br_ok (v_int T Z)) <- ity_sg T Sg <- fill Sg X E <- shrn E N X Z.
+
+% bitw B X Y R, bitb B X Y R — binop_xor, binop_and, binop_or
+bitw : binop -> bits -> bits -> bits -> type.
+bitw_xor : bitw bo_xor X Y Z <- xorb X Y Z.
+bitw_and : bitw bo_and X Y Z <- andb X Y Z.
+bitw_or : bitw bo_or X Y Z <- orb X Y Z.
+bitb : binop -> bit -> bit -> bit -> type.
+bitb_xor : bitb bo_xor X Y Z <- bxor X Y Z.
+bitb_and : bitb bo_and X Y Z <- band X Y Z.
+bitb_or : bitb bo_or X Y Z <- bor X Y Z.
+
+% cmpres B O K — binop_eq, binop_ne, binop_lt, binop_le, binop_gt, binop_ge
+cmpres : binop -> cmp3 -> bit -> type.
+cmpres_eq_lt : cmpres bo_eq c3_lt k0.
+cmpres_eq_eq : cmpres bo_eq c3_eq k1.
+cmpres_eq_gt : cmpres bo_eq c3_gt k0.
+cmpres_ne_lt : cmpres bo_ne c3_lt k1.
+cmpres_ne_eq : cmpres bo_ne c3_eq k0.
+cmpres_ne_gt : cmpres bo_ne c3_gt k1.
+cmpres_lt_lt : cmpres bo_lt c3_lt k1.
+cmpres_lt_eq : cmpres bo_lt c3_eq k0.
+cmpres_lt_gt : cmpres bo_lt c3_gt k0.
+cmpres_le_lt : cmpres bo_le c3_lt k1.
+cmpres_le_eq : cmpres bo_le c3_eq k1.
+cmpres_le_gt : cmpres bo_le c3_gt k0.
+cmpres_gt_lt : cmpres bo_gt c3_lt k0.
+cmpres_gt_eq : cmpres bo_gt c3_eq k0.
+cmpres_gt_gt : cmpres bo_gt c3_gt k1.
+cmpres_ge_lt : cmpres bo_ge c3_lt k0.
+cmpres_ge_eq : cmpres bo_ge c3_eq k1.
+cmpres_ge_gt : cmpres bo_ge c3_gt k1.
+
+% bin2 B C1 C2 R: a binary operation on two scalar views — binop
+bin2 : binop -> scv -> scv -> bres -> type.
+bin2_arith : bin2 B (sc_int T X) (sc_int T Y) R <- bclass B cl_arith <- arith B T X Y R.
+bin2_shift : bin2 B (sc_int T X) (sc_int U Y) R <- bclass B cl_shift <- shift B T X Y R.
+bin2_bit : bin2 B (sc_int T X) (sc_int T Y) (br_ok (v_int T Z)) <- bclass B cl_bit <- bitw B X Y Z.
+bin2_cmp : bin2 B (sc_int T X) (sc_int T Y) (br_ok (v_bool K)) <- bclass B cl_cmp <- ity_sg T Sg <- cmpi Sg X Y O <- cmpres B O K.
+bin2_bool_bit : bin2 B (sc_bool X) (sc_bool Y) (br_ok (v_bool Z)) <- bclass B cl_bit <- bitb B X Y Z.
+bin2_bool_cmp : bin2 B (sc_bool X) (sc_bool Y) (br_ok (v_bool K)) <- bclass B cl_cmp <- cmpu (bc X bnil) (bc Y bnil) O <- cmpres B O K.
+bin2_types : bin2 B (sc_int T X) (sc_int U Y) (br_flt f_stuck) <- ityne T U <- bclass B C <- notshift C.
+bin2_bool_bad : bin2 B (sc_bool X) (sc_bool Y) (br_flt f_stuck) <- bclass B C <- boolbad C.
+bin2_int_bool : bin2 B (sc_int T X) (sc_bool Y) (br_flt f_stuck).
+bin2_bool_int : bin2 B (sc_bool X) (sc_int T Y) (br_flt f_stuck).
+bin2_other_l : bin2 B sc_other C (br_flt f_stuck).
+bin2_other_int : bin2 B (sc_int T X) sc_other (br_flt f_stuck).
+bin2_other_bool : bin2 B (sc_bool X) sc_other (br_flt f_stuck).
+
+binv : binop -> val -> val -> bres -> type.
+binv_def : binv B V1 V2 R <- scal V1 C1 <- scal V2 C2 <- bin2 B C1 C2 R.
+
+% UnOp (bodies/expressions.rs:154); Cast only with CastKind::Scalar (:176), between integers and
+% from bool.
+unop : type.
+uo_not : unop.                           % UnOp::Not (bodies/expressions.rs:156)
+uo_neg : om -> unop.                     % UnOp::Neg (:159)
+uo_cast : ity -> unop.                   % UnOp::Cast (:161) with CastKind::Scalar (:176)
+
+unv : unop -> val -> bres -> type.
+negk : om -> bits -> bits -> ity -> bit -> bres -> type.
+% unv_not_bool, unv_not_int — UnOp::Not (bodies/expressions.rs:156)
+unv_not_bool : unv uo_not (v_bool K) (br_ok (v_bool K2)) <- bnot K K2.
+unv_not_int : unv uo_not (v_int T B) (br_ok (v_int T B2)) <- notb B B2.
+unv_not_bad : unv uo_not V (br_flt f_stuck) <- kind V K <- kout2 K kd_bool kd_int.
+% unv_neg — UnOp::Neg (bodies/expressions.rs:159)
+unv_neg : unv (uo_neg M) (v_int T B) R <- ity_sg T sg_s <- neg2 B N <- minq B F <- mkres F N A <- ovm M A T R.
+unv_neg_unsigned : unv (uo_neg M) (v_int T B) (br_flt f_stuck) <- ity_sg T sg_u.
+unv_neg_bad : unv (uo_neg M) V (br_flt f_stuck) <- kind V K <- kne K kd_int.
+% unv_cast_int, unv_cast_bool — UnOp::Cast(CastKind::Scalar) (bodies/expressions.rs:161, :176)
+unv_cast_int : unv (uo_cast U) (v_int T B) (br_ok (v_int U B2)) <- ity_sg T Sg <- fill Sg B E <- ity_w U W <- resize E B W B2.
+unv_cast_bool : unv (uo_cast U) (v_bool K) (br_ok (v_int U B2)) <- ity_w U W <- resize k0 (bc K bnil) W B2.
+unv_cast_bad : unv (uo_cast U) V (br_flt f_stuck) <- kind V K <- kout2 K kd_int kd_bool.
+
+% ==== rvalues ====================================================================================
+% BorrowKind (bodies/expressions.rs:236): Shared, Shallow and UniqueImmutable as bk_shr;
+% Mut and TwoPhaseMut as bk_mut.
+bk : type.
+bk_shr : bk.
+bk_mut : bk.
+
+rvalue : type.
+rv_use : operand -> rvalue.              % Rvalue::Use (bodies/expressions.rs:16)
+rv_ref : place -> bk -> rvalue.          % Rvalue::Ref (:20)
+rv_bin : binop -> operand -> operand -> rvalue.  % Rvalue::BinaryOp (:35)
+rv_un : unop -> operand -> rvalue.       % Rvalue::UnaryOp (:37)
+rv_discr : place -> ity -> rvalue.       % Rvalue::Discriminant (:44), its integer type
+rv_adt : num -> ops -> rvalue.           % Rvalue::Aggregate (:63) with AggregateKind::Adt (:327)
+rv_array : ops -> rvalue.                % Rvalue::Aggregate with AggregateKind::Array (:333)
+rv_repeat : operand -> num -> rvalue.    % Rvalue::Repeat (:65)
+
+bresk : st -> bres -> res -> type.
+bresk_ok : bresk S (br_ok V) (rs_ok S V).
+bresk_flt : bresk S (br_flt K) (rs_flt K).
+
+eval_rv : rvalue -> st -> res -> type.
+bink : binop -> operand -> res -> res -> type.
+bink2 : binop -> val -> res -> res -> type.
+unk : unop -> res -> res -> type.
+bmk : ares2 -> res -> type.
+bmk2 : num -> sres -> res -> type.
+bsk : ares2 -> res -> type.
+bs2 : st -> loc -> val -> vst -> res -> type.
+bs3 : num -> sres -> res -> type.
+dck : ity -> ares2 -> res -> type.
+dck2 : ity -> st -> vres -> res -> type.
+dck3 : ity -> st -> val -> res -> type.
+aggk : num -> res -> res -> type.
+arrk : res -> res -> type.
+repk : num -> res -> res -> type.
+reps : num -> val -> val -> type.
+% eval_use — Rvalue::Use (bodies/expressions.rs:16)
+eval_use : eval_rv (rv_use O) S R <- eval_op O S R.
+% eval_bin — Rvalue::BinaryOp (bodies/expressions.rs:35)
+eval_bin : eval_rv (rv_bin B O1 O2) S R <- eval_op O1 S R1 <- bink B O2 R1 R.
+bink_ok : bink B O2 (rs_ok S V1) R <- eval_op O2 S R2 <- bink2 B V1 R2 R.
+bink_flt : bink B O2 (rs_flt K) (rs_flt K).
+bink2_ok : bink2 B V1 (rs_ok S V2) R <- binv B V1 V2 BR <- bresk S BR R.
+bink2_flt : bink2 B V1 (rs_flt K) (rs_flt K).
+% eval_un — Rvalue::UnaryOp (bodies/expressions.rs:37)
+eval_un : eval_rv (rv_un U O) S R <- eval_op O S R1 <- unk U R1 R.
+unk_ok : unk U (rs_ok S V) R <- unv U V BR <- bresk S BR R.
+unk_flt : unk U (rs_flt K) (rs_flt K).
+% eval_ref_mut — Rvalue::Ref with BorrowKind::Mut (bodies/expressions.rs:20, :238)
+eval_ref_mut : eval_rv (rv_ref P bk_mut) S R <- acc m_wr P S A <- bmk A R.
+bmk_ok : bmk (ac_ok (st_mk Fs L Tr) X) R <- setloc (st_mk Fs L Tr) X (v_mloan L) SR <- bmk2 L SR R.
+bmk_flt : bmk (ac_flt K) (rs_flt K).
+bmk2_ok : bmk2 L (sr_ok (st_mk Fs N Tr) Old) (rs_ok (st_mk Fs (s N) Tr) (v_mborrow L Old)).
+bmk2_flt : bmk2 L (sr_flt K) (rs_flt K).
+% eval_ref_shr — Rvalue::Ref with BorrowKind::Shared (bodies/expressions.rs:20, :237)
+eval_ref_shr : eval_rv (rv_ref P bk_shr) S R <- acc m_rd P S A <- bsk A R.
+bsk_shr : bsk (ac_ok S (lc_shr L R)) (rs_ok S (v_sborrow L R)).
+bsk_own : bsk (ac_ok (st_mk (fr_cons Fr Fs) N Tr) (lc_own L R)) Res <- vatn Fr L R W St <- bs2 (st_mk (fr_cons Fr Fs) N Tr) (lc_own L R) W St Res.
+bsk_noframe : bsk (ac_ok (st_mk fr_nil N Tr) (lc_own L R)) (rs_flt f_stuck).
+bsk_meta : bsk (ac_ok S (lc_meta X)) (rs_flt f_stuck).
+bsk_blk : bsk (ac_ok S (lc_blk L)) (rs_flt f_stuck).
+bsk_stuck : bsk (ac_ok S lc_stuck) (rs_flt f_stuck).
+bsk_flt : bsk (ac_flt K) (rs_flt K).
+bs2_lent : bs2 (st_mk Fs N Tr) X (v_sloan Ls V) vs_ok R <- setloc (st_mk Fs N Tr) X (v_sloan (ns_cons N Ls) V) SR <- bs3 N SR R.
+bs2_fresh : bs2 (st_mk Fs N Tr) X W vs_ok R <- kind W K <- kne K kd_sloan <- setloc (st_mk Fs N Tr) X (v_sloan (ns_cons N ns_nil) W) SR <- bs3 N SR R.
+bs2_stuck : bs2 S X W vs_stuck (rs_flt f_stuck).
+bs2_blk : bs2 S X W (vs_blk L) (rs_flt f_stuck).
+bs3_ok : bs3 L (sr_ok (st_mk Fs N Tr) Old) (rs_ok (st_mk Fs (s N) Tr) (v_sborrow L rp_nil)).
+bs3_flt : bs3 L (sr_flt K) (rs_flt K).
+% eval_discr — Rvalue::Discriminant (bodies/expressions.rs:44): the variant's index
+eval_discr : eval_rv (rv_discr P T) S R <- acc m_rd P S A <- dck T A R.
+dck_ok : dck T (ac_ok S X) R <- rdloc S X VR <- dck2 T S VR R.
+dck_flt : dck T (ac_flt K) (rs_flt K).
+dck2_ok : dck2 T S (vr_ok V) R <- strip V V2 <- dck3 T S V2 R.
+dck2_flt : dck2 T S (vr_flt K) (rs_flt K).
+dck3_adt : dck3 T S (v_adt N Fs) (rs_ok S (v_int T B)) <- ity_w T W <- n2b W N B.
+dck3_bad : dck3 T S V (rs_flt f_stuck) <- kind V K <- kne K kd_adt.
+% eval_adt — Rvalue::Aggregate with AggregateKind::Adt (bodies/expressions.rs:63, :327)
+eval_adt : eval_rv (rv_adt N Os) S R <- eval_ops Os S R1 <- aggk N R1 R.
+aggk_ok : aggk N (rs_ok S Vs) (rs_ok S (v_adt N Vs)).
+aggk_flt : aggk N (rs_flt K) (rs_flt K).
+% eval_array — Rvalue::Aggregate with AggregateKind::Array (bodies/expressions.rs:63, :333)
+eval_array : eval_rv (rv_array Os) S R <- eval_ops Os S R1 <- arrk R1 R.
+arrk_ok : arrk (rs_ok S Vs) (rs_ok S (v_array Vs)).
+arrk_flt : arrk (rs_flt K) (rs_flt K).
+% eval_repeat — Rvalue::Repeat (bodies/expressions.rs:65)
+eval_repeat : eval_rv (rv_repeat O N) S R <- eval_op O S R1 <- repk N R1 R.
+repk_ok : repk N (rs_ok S V) (rs_ok S (v_array Vs)) <- reps N V Vs.
+repk_flt : repk N (rs_flt K) (rs_flt K).
+reps_z : reps z V v_nil.
+reps_s : reps (s N) V (v_cons V Vs) <- reps N V Vs.
+
+% ==== value equality (helper) ====================================================================
+% Total decisions of equality, for matching a trace event's arguments against a call's.
+neq : num -> num -> bit -> type.
+neq_zz : neq z z k1.
+neq_zs : neq z (s N) k0.
+neq_sz : neq (s N) z k0.
+neq_ss : neq (s M) (s N) K <- neq M N K.
+beq : bit -> bit -> bit -> type.
+beq_00 : beq k0 k0 k1.
+beq_01 : beq k0 k1 k0.
+beq_10 : beq k1 k0 k0.
+beq_11 : beq k1 k1 k1.
+bseq : bits -> bits -> bit -> type.
+bseq_nil : bseq bnil bnil k1.
+bseq_cons : bseq (bc X A) (bc Y B) K <- beq X Y K1 <- bseq A B K2 <- band K1 K2 K.
+bseq_nil_cons : bseq bnil (bc Y B) k0.
+bseq_cons_nil : bseq (bc X A) bnil k0.
+iteq : ity -> ity -> bit -> type.
+iteq_same : iteq T T k1.
+iteq_diff : iteq T U k0 <- ityne T U.
+nseq : nums -> nums -> bit -> type.
+nseq_nil : nseq ns_nil ns_nil k1.
+nseq_cons : nseq (ns_cons M Ms) (ns_cons N Ns) K <- neq M N K1 <- nseq Ms Ns K2 <- band K1 K2 K.
+nseq_nil_cons : nseq ns_nil (ns_cons N Ns) k0.
+nseq_cons_nil : nseq (ns_cons M Ms) ns_nil k0.
+pseq : pstep -> pstep -> bit -> type.
+pseq_deref : pseq sp_deref sp_deref k1.
+pseq_field : pseq (sp_field V F) (sp_field W G) K <- neq V W K1 <- neq F G K2 <- band K1 K2 K.
+pseq_index : pseq (sp_index A) (sp_index B) K <- bseq A B K.
+pseq_deref_field : pseq sp_deref (sp_field W G) k0.
+pseq_deref_index : pseq sp_deref (sp_index B) k0.
+pseq_field_deref : pseq (sp_field V F) sp_deref k0.
+pseq_field_index : pseq (sp_field V F) (sp_index B) k0.
+pseq_index_deref : pseq (sp_index A) sp_deref k0.
+pseq_index_field : pseq (sp_index A) (sp_field W G) k0.
+rpeq : rpath -> rpath -> bit -> type.
+rpeq_nil : rpeq rp_nil rp_nil k1.
+rpeq_cons : rpeq (rp_cons P R) (rp_cons Q S) K <- pseq P Q K1 <- rpeq R S K2 <- band K1 K2 K.
+rpeq_nil_cons : rpeq rp_nil (rp_cons Q S) k0.
+rpeq_cons_nil : rpeq (rp_cons P R) rp_nil k0.
+veq : val -> val -> bit -> type.
+veq_kinds : veq V W k0 <- kind V A <- kind W B <- kne A B.
+veq_bot : veq v_bot v_bot k1.
+veq_bool : veq (v_bool X) (v_bool Y) K <- beq X Y K.
+veq_int : veq (v_int T X) (v_int U Y) K <- iteq T U K1 <- bseq X Y K2 <- band K1 K2 K.
+veq_adt : veq (v_adt M Fs) (v_adt N Gs) K <- neq M N K1 <- veq Fs Gs K2 <- band K1 K2 K.
+veq_nil : veq v_nil v_nil k1.
+veq_cons : veq (v_cons H T) (v_cons H2 T2) K <- veq H H2 K1 <- veq T T2 K2 <- band K1 K2 K.
+veq_array : veq (v_array Es) (v_array Gs) K <- veq Es Gs K.
+veq_box : veq (v_box V) (v_box W) K <- veq V W K.
+veq_mloan : veq (v_mloan L) (v_mloan M) K <- neq L M K.
+veq_sloan : veq (v_sloan Ls V) (v_sloan Ms W) K <- nseq Ls Ms K1 <- veq V W K2 <- band K1 K2 K.
+veq_mborrow : veq (v_mborrow L V) (v_mborrow M W) K <- neq L M K1 <- veq V W K2 <- band K1 K2 K.
+veq_sborrow : veq (v_sborrow L P) (v_sborrow M Q) K <- neq L M K1 <- rpeq P Q K2 <- band K1 K2 K.
+
+% ==== statements =================================================================================
+% StatementKind (bodies/structured.rs:52). Switch cases are statements: a chain of s_case
+% ending in s_default or s_nomatch (no fallback).
+stmt : type.
+s_nop : stmt.                            % StatementKind::Nop (structured.rs:147)
+s_seq : stmt -> stmt -> stmt.            % a Block's statements in order
+s_assign : place -> rvalue -> stmt.      % StatementKind::Assign (:54)
+s_live : num -> stmt.                    % StatementKind::StorageLive (:61)
+s_dead : num -> stmt.                    % StatementKind::StorageDead (:66)
+s_mention : place -> stmt.               % StatementKind::PlaceMention (:70)
+s_drop : place -> stmt.                  % StatementKind::Drop (:78), DropEmptyBox (:89)
+s_assert : operand -> bit -> faultKind -> stmt. % StatementKind::Assert (:93): cond, expected, kind
+s_call : num -> ops -> place -> stmt.    % StatementKind::Call (:108)
+s_switch : operand -> stmt -> stmt.      % StatementKind::Switch (:113), SwitchScrutinee::Value (bodies.rs:181)
+s_switchd : place -> ity -> stmt -> stmt.% SwitchScrutinee::Discriminant (bodies.rs:183)
+s_case : val -> stmt -> stmt -> stmt.    % a branch value, its block, the remaining cases
+s_default : stmt -> stmt.                % the fallback block
+s_nomatch : stmt.                        % no fallback
+s_loop : stmt -> stmt.                   % StatementKind::Loop (:118)
+s_break : num -> stmt.                   % StatementKind::Break (:124)
+s_continue : num -> stmt.                % StatementKind::Continue (:130)
+s_panic : stmt.                          % StatementKind::Panic (:133)
+s_return : stmt.                         % StatementKind::Return (:143)
+s_ub : stmt.                             % StatementKind::UndefinedBehavior (:145)
+
+% is_case S K: K is k1 for the case-chain constructors — helper
+is_case : stmt -> bit -> type.
+is_case_nop : is_case s_nop k0.
+is_case_seq : is_case (s_seq A B) k0.
+is_case_assign : is_case (s_assign P R) k0.
+is_case_live : is_case (s_live N) k0.
+is_case_dead : is_case (s_dead N) k0.
+is_case_mention : is_case (s_mention P) k0.
+is_case_drop : is_case (s_drop P) k0.
+is_case_assert : is_case (s_assert O E K) k0.
+is_case_call : is_case (s_call G Os P) k0.
+is_case_switch : is_case (s_switch O C) k0.
+is_case_switchd : is_case (s_switchd P T C) k0.
+is_case_case : is_case (s_case V B C) k1.
+is_case_default : is_case (s_default B) k1.
+is_case_nomatch : is_case s_nomatch k1.
+is_case_loop : is_case (s_loop B) k0.
+is_case_break : is_case (s_break N) k0.
+is_case_continue : is_case (s_continue N) k0.
+is_case_panic : is_case s_panic k0.
+is_case_return : is_case s_return k0.
+is_case_ub : is_case s_ub k0.
+
+% veqs V C K: a scrutinee against a branch value — helper
+veqs : val -> val -> bit -> type.
+veq2 : scv -> scv -> bit -> type.
+eqo : cmp3 -> bit -> type.
+eqo_lt : eqo c3_lt k0.
+eqo_eq : eqo c3_eq k1.
+eqo_gt : eqo c3_gt k0.
+veqs_def : veqs V C K <- scal V A <- scal C B <- veq2 A B K.
+veq2_int : veq2 (sc_int T X) (sc_int T Y) K <- cmpu X Y O <- eqo O K.
+veq2_int_types : veq2 (sc_int T X) (sc_int U Y) k0 <- ityne T U.
+veq2_bool : veq2 (sc_bool X) (sc_bool Y) K <- cmpu (bc X bnil) (bc Y bnil) O <- eqo O K.
+veq2_int_bool : veq2 (sc_int T X) (sc_bool Y) k0.
+veq2_bool_int : veq2 (sc_bool X) (sc_int T Y) k0.
+veq2_other_l : veq2 sc_other B k0.
+veq2_other_int : veq2 (sc_int T X) sc_other k0.
+veq2_other_bool : veq2 (sc_bool X) sc_other k0.
+
+% Functions. A table entry has a body (its number of locals, local 0 the return value), is
+% opaque (answered by the trace), or is a builtin with a structural meaning.
+bi : type.
+bi_wadd : bi.                            % core::num::<impl iN/uN>::wrapping_add
+bi_wsub : bi.                            % ::wrapping_sub
+bi_wmul : bi.                            % ::wrapping_mul
+bi_addo : bi.                            % core::intrinsics::add_with_overflow
+bi_subo : bi.                            % core::intrinsics::sub_with_overflow
+bi_mulo : bi.                            % core::intrinsics::mul_with_overflow
+bi_len : bi.                             % core::slice::<impl [T]>::len
+bi_box_new : bi.                         % alloc::boxed::Box::new
+
+fntable : type.
+ft_nil : fntable.
+ft_body : num -> num -> stmt -> fntable -> fntable.
+ft_opaque : num -> fntable -> fntable.
+ft_builtin : num -> bi -> fntable -> fntable.
+
+fdef : type.
+fd_body : num -> stmt -> fdef.
+fd_opaque : fdef.
+fd_builtin : bi -> fdef.
+fd_none : fdef.
+
+% lookup_fn F G D — helper (the name `lookup` is reserved by the export)
+lookup_fn : fntable -> num -> fdef -> type.
+lookup_fn_nil : lookup_fn ft_nil G fd_none.
+lookup_fn_body : lookup_fn (ft_body G N S T) G (fd_body N S).
+lookup_fn_body_miss : lookup_fn (ft_body G2 N S T) G D <- nne G G2 <- lookup_fn T G D.
+lookup_fn_opaque : lookup_fn (ft_opaque G T) G fd_opaque.
+lookup_fn_opaque_miss : lookup_fn (ft_opaque G2 T) G D <- nne G G2 <- lookup_fn T G D.
+lookup_fn_builtin : lookup_fn (ft_builtin G B T) G (fd_builtin B).
+lookup_fn_builtin_miss : lookup_fn (ft_builtin G2 B T) G D <- nne G G2 <- lookup_fn T G D.
+
+% mkfr N Args Fr K: a frame of N locals, v_bot then the arguments then v_bot; K is k0 when the
+% arguments do not fit — helper
+mkfr : num -> val -> val -> bit -> type.
+pad : num -> val -> val -> bit -> type.
+mkfr_s : mkfr (s N) As (v_cons v_bot R) K <- pad N As R K.
+mkfr_z : mkfr z As v_nil k0.
+pad_z_nil : pad z v_nil v_nil k1.
+pad_z_more : pad z (v_cons A As) v_nil k0.
+pad_arg : pad (s N) (v_cons A As) (v_cons A R) K <- pad N As R K.
+pad_bot : pad (s N) v_nil (v_cons v_bot R) K <- pad N v_nil R K.
+
+% A builtin's arguments: exactly two, or not — helper
+a2 : type.
+a2_ok : val -> val -> a2.
+a2_bad : a2.
+args2 : val -> a2 -> type.
+args2_ok : args2 (v_cons A (v_cons B v_nil)) (a2_ok A B).
+args2_nil : args2 v_nil a2_bad.
+args2_one : args2 (v_cons A v_nil) a2_bad.
+args2_more : args2 (v_cons A (v_cons B (v_cons C D))) a2_bad.
+
+% bapp B Args S R: a builtin call — builtin_*
+/* @tg: implements:: [[openspec:rs-semantics#Structural core builtins]] */
+bapp : bi -> val -> st -> res -> type.
+bwrap : bi -> binop -> type.
+bwrap_add : bwrap bi_wadd (bo_add om_wrap).
+bwrap_sub : bwrap bi_wsub (bo_sub om_wrap).
+bwrap_mul : bwrap bi_wmul (bo_mul om_wrap).
+bovf : bi -> binop -> type.
+bovf_add : bovf bi_addo (bo_add om_wrap).
+bovf_sub : bovf bi_subo (bo_sub om_wrap).
+bovf_mul : bovf bi_mulo (bo_mul om_wrap).
+bwk : binop -> a2 -> st -> res -> type.
+bok : bi -> a2 -> st -> res -> type.
+bok2 : bi -> ity -> bits -> bits -> st -> res -> type.
+oflag : bi -> sgn -> bits -> bits -> ares -> type.
+aflag : ares -> bits -> bit -> type.
+lenres : st -> vres -> res -> type.
+args1bad : val -> type.
+args1bad_nil : args1bad v_nil.
+args1bad_more : args1bad (v_cons A (v_cons B C)).
+
+lenv : val -> st -> res -> type.
+bapp_wrap : bapp B As S R <- bwrap B Op <- args2 As A <- bwk Op A S R.
+bwk_ok : bwk Op (a2_ok X Y) S R <- binv Op X Y BR <- bresk S BR R.
+bwk_bad : bwk Op a2_bad S (rs_flt f_stuck).
+bapp_ovf : bapp B As S R <- bovf B Op <- args2 As A <- bok B A S R.
+bok_int : bok B (a2_ok (v_int T X) (v_int T Y)) S R <- bok2 B T X Y S R.
+bok_bad : bok B (a2_ok X Y) S (rs_flt f_stuck) <- binv bo_eq X Y (br_flt K).
+bok_args : bok B a2_bad S (rs_flt f_stuck).
+bok2_def : bok2 B T X Y S (rs_ok S (v_adt z (v_cons (v_int T Z) (v_cons (v_bool F) v_nil)))) <- ity_sg T Sg <- oflag B Sg X Y A <- aflag A Z F.
+oflag_add : oflag bi_addo Sg X Y A <- iadd Sg X Y A.
+oflag_sub : oflag bi_subo Sg X Y A <- isub Sg X Y A.
+oflag_mul : oflag bi_mulo Sg X Y A <- imul Sg X Y A.
+aflag_ok : aflag (ar_ok Z) Z k0.
+aflag_ovf : aflag (ar_ovf Z) Z k1.
+bapp_len : bapp bi_len (v_cons V v_nil) S R <- strip V V2 <- lenv V2 S R.
+lenv_sborrow : lenv (v_sborrow L P) S R <- rdloc S (lc_shr L P) VR <- lenk VR VR2 <- lenres S VR2 R.
+lenv_bad : lenv V S (rs_flt f_stuck) <- kind V K <- kne K kd_sborrow.
+lenres_ok : lenres S (vr_ok V) (rs_ok S V).
+lenres_flt : lenres S (vr_flt K) (rs_flt K).
+bapp_len_args : bapp bi_len As S (rs_flt f_stuck) <- args1bad As.
+bapp_box_new : bapp bi_box_new (v_cons V v_nil) S (rs_ok S (v_box V)).
+bapp_box_args : bapp bi_box_new As S (rs_flt f_stuck) <- args1bad As.
+% outs Args Outs S R: an opaque call's new values go to the lenders of its `&mut` arguments;
+% other arguments are dropped. R is or_env when the answer does not fit the arguments — helper
+ores : type.
+or_ok : st -> ores.
+or_env : ores.
+outs : val -> val -> st -> ores -> type.
+outs_nil : outs v_nil v_nil S (or_ok S).
+outs_nil_more : outs v_nil (v_cons X Xs) S or_env.
+outs_mborrow : outs (v_cons (v_mborrow L V) As) (v_cons X Xs) S R <- ts (op_put L X) S S1 O <- outs As Xs S1 R.
+outs_mborrow_none : outs (v_cons (v_mborrow L V) As) v_nil S or_env.
+outs_other : outs (v_cons A As) Xs S R <- kind A K <- kne K kd_mborrow <- rel A S S1 <- outs As Xs S1 R.
+
+% ==== execution ==================================================================================
+% The call result of a function: a return value, a fault, or an unanswered opaque call.
+cres : type.
+co_ret : st -> val -> cres.
+co_fault : fault -> cres.
+co_env : cres.
+
+exec : fntable -> stmt -> st -> outcome -> type.
+seqk : fntable -> stmt -> outcome -> outcome -> type.
+loopk : fntable -> stmt -> outcome -> outcome -> type.
+asgk : place -> res -> outcome -> type.
+assk : bit -> faultKind -> res -> outcome -> type.
+swk : fntable -> stmt -> res -> outcome -> type.
+pick : fntable -> stmt -> val -> st -> outcome -> type.
+pickk : fntable -> bit -> stmt -> stmt -> val -> st -> outcome -> type.
+callk : fntable -> num -> place -> res -> outcome -> type.
+cok : place -> cres -> outcome -> type.
+fncall : fntable -> num -> val -> st -> cres -> type.
+fcall : fntable -> num -> fdef -> val -> st -> cres -> type.
+fbody : fntable -> stmt -> val -> bit -> st -> cres -> type.
+retc : outcome -> cres -> type.
+opq : num -> val -> st -> cres -> type.
+opk : ret -> ores -> cres -> type.
+thd : type.
+hd_none : thd.
+hd_ev : event -> thd.
+thead : trace -> thd -> type.
+thead_nil : thead tr_nil hd_none.
+thead_cons : thead (tr_cons E Tr) (hd_ev E).
+evmatch : num -> val -> thd -> bit -> type.
+evmatch_none : evmatch G As hd_none k0.
+evmatch_ev : evmatch G As (hd_ev (ev G2 Bs Ret Xs)) K <- neq G G2 K1 <- veq As Bs K2 <- band K1 K2 K.
+opqk : bit -> val -> thd -> st -> cres -> type.
+bik : res -> cres -> type.
+% exec_nop — StatementKind::Nop (bodies/structured.rs:147)
+exec_nop : exec F s_nop S (o_ok S).
+% exec_seq — a Block's statements in order (bodies/structured.rs)
+exec_seq : exec F (s_seq A B) S O <- exec F A S O1 <- seqk F B O1 O.
+seqk_ok : seqk F B (o_ok S) O <- exec F B S O.
+seqk_ret : seqk F B (o_ret S) (o_ret S).
+seqk_break : seqk F B (o_break N S) (o_break N S).
+seqk_continue : seqk F B (o_continue N S) (o_continue N S).
+seqk_fault : seqk F B (o_fault K) (o_fault K).
+seqk_env : seqk F B o_env o_env.
+% exec_assign — StatementKind::Assign (bodies/structured.rs:54); mirrors BigStep.lassign_ok (LHL/Core.lean:433)
+exec_assign : exec F (s_assign P R) S O <- eval_rv R S Res <- asgk P Res O.
+asgk_ok : asgk P (rs_ok S V) O <- write P V S O.
+asgk_flt : asgk P (rs_flt K) (o_fault K).
+% exec_storage_live — StatementKind::StorageLive (bodies/structured.rs:61)
+exec_storage_live : exec F (s_live N) S O <- write (pl_local N) v_bot S O.
+% exec_storage_dead — StatementKind::StorageDead (bodies/structured.rs:66)
+exec_storage_dead : exec F (s_dead N) S O <- write (pl_local N) v_bot S O.
+% exec_mention — StatementKind::PlaceMention (bodies/structured.rs:70)
+exec_mention : exec F (s_mention P) S (o_ok S).
+% exec_drop — StatementKind::Drop (bodies/structured.rs:78): drop glue of a type without a Drop impl
+exec_drop : exec F (s_drop P) S O <- write P v_bot S O.
+% exec_assert — StatementKind::Assert (bodies/structured.rs:93); mirrors BigStep.assert_ok/assert_false (LHL/Core.lean:468, :471)
+exec_assert : exec F (s_assert C E K) S O <- eval_op C S R <- assk E K R O.
+assk_ok : assk E K (rs_ok S (v_bool E)) (o_ok S).
+assk_panic : assk E K (rs_ok S (v_bool X)) (o_fault (f_panic K)) <- bne E X.
+assk_bad : assk E K (rs_ok S V) (o_fault f_stuck) <- kind V D <- kne D kd_bool.
+assk_flt : assk E K (rs_flt K2) (o_fault K2).
+% exec_switch — StatementKind::Switch (bodies/structured.rs:113), SwitchScrutinee::Value (bodies.rs:181)
+exec_switch : exec F (s_switch O Cs) S Out <- eval_op O S R <- swk F Cs R Out.
+% exec_switch_discr — SwitchScrutinee::Discriminant (bodies.rs:183)
+exec_switch_discr : exec F (s_switchd P T Cs) S Out <- eval_rv (rv_discr P T) S R <- swk F Cs R Out.
+swk_ok : swk F Cs (rs_ok S V) O <- pick F Cs V S O.
+swk_flt : swk F Cs (rs_flt K) (o_fault K).
+exec_switch_case : pick F (s_case C B Rest) V S O <- veqs V C K <- pickk F K B Rest V S O.
+exec_switch_hit : pickk F k1 B Rest V S O <- exec F B S O.
+exec_switch_miss : pickk F k0 B Rest V S O <- pick F Rest V S O.
+exec_switch_fallback : pick F (s_default B) V S O <- exec F B S O.
+exec_switch_nomatch : pick F s_nomatch V S (o_fault f_stuck).
+exec_switch_bad : pick F C V S (o_fault f_stuck) <- is_case C k0.
+exec_case : exec F (s_case C B Rest) S (o_fault f_stuck).
+exec_default : exec F (s_default B) S (o_fault f_stuck).
+exec_nomatch : exec F s_nomatch S (o_fault f_stuck).
+% exec_loop — StatementKind::Loop (bodies/structured.rs:118); mirrors BigStep.while_* (LHL/Core.lean:554)
+exec_loop : exec F (s_loop B) S O <- exec F B S O1 <- loopk F B O1 O.
+exec_loop_end : loopk F B (o_ok S) O <- exec F (s_loop B) S O.
+exec_loop_continue : loopk F B (o_continue z S) O <- exec F (s_loop B) S O.
+exec_loop_break : loopk F B (o_break z S) (o_ok S).
+exec_loop_break_out : loopk F B (o_break (s N) S) (o_break N S).
+exec_loop_continue_out : loopk F B (o_continue (s N) S) (o_continue N S).
+exec_loop_ret : loopk F B (o_ret S) (o_ret S).
+exec_loop_fault : loopk F B (o_fault K) (o_fault K).
+exec_loop_env : loopk F B o_env o_env.
+% exec_break — StatementKind::Break (bodies/structured.rs:124)
+exec_break : exec F (s_break N) S (o_break N S).
+% exec_continue — StatementKind::Continue (bodies/structured.rs:130)
+exec_continue : exec F (s_continue N) S (o_continue N S).
+% exec_panic — StatementKind::Panic (bodies/structured.rs:133)
+exec_panic : exec F s_panic S (o_fault (f_panic fk_explicit)).
+% exec_return — StatementKind::Return (bodies/structured.rs:143); mirrors BigStep.ret (LHL/Core.lean:483)
+exec_return : exec F s_return S (o_ret S).
+% exec_ub — StatementKind::UndefinedBehavior (bodies/structured.rs:145)
+exec_ub : exec F s_ub S (o_fault f_stuck).
+% exec_call — StatementKind::Call (bodies/structured.rs:108) with FnOperand::Regular (bodies.rs:212); mirrors BigStep.lcall_ok (LHL/Core.lean:521)
+exec_call : exec F (s_call G Os P) S O <- eval_ops Os S R <- callk F G P R O.
+callk_ok : callk F G P (rs_ok S As) O <- fncall F G As S C <- cok P C O.
+callk_flt : callk F G P (rs_flt K) (o_fault K).
+cok_ret : cok P (co_ret S V) O <- write P V S O.
+cok_fault : cok P (co_fault K) (o_fault K).
+cok_env : cok P co_env o_env.
+fncall_def : fncall F G As S C <- lookup_fn F G D <- fcall F G D As S C.
+fcall_body : fcall F G (fd_body N B) As S C <- mkfr N As Fr K <- fbody F B Fr K S C.
+fbody_ok : fbody F B Fr k1 (st_mk Fs N Tr) C <- exec F B (st_mk (fr_cons Fr Fs) N Tr) O <- retc O C.
+fbody_bad : fbody F B Fr k0 S (co_fault f_stuck).
+retc_ret : retc (o_ret (st_mk (fr_cons (v_cons V Ls) Fs) N Tr)) (co_ret S2 V) <- rel Ls (st_mk Fs N Tr) S2.
+retc_ret_noframe : retc (o_ret (st_mk fr_nil N Tr)) (co_fault f_stuck).
+retc_ret_nolocals : retc (o_ret (st_mk (fr_cons Fr Fs) N Tr)) (co_fault f_stuck) <- kind Fr K <- kne K kd_cons.
+retc_ok : retc (o_ok S) (co_fault f_stuck).
+retc_break : retc (o_break N S) (co_fault f_stuck).
+retc_continue : retc (o_continue N S) (co_fault f_stuck).
+retc_fault : retc (o_fault K) (co_fault K).
+retc_env : retc o_env co_env.
+/* @tg: implements:: [[openspec:rs-semantics#Opaque calls read a trace]] */
+% fcall_opaque — a call to a function without a body (decisions#Calls without a body read an external trace)
+fcall_opaque : fcall F G fd_opaque As S C <- opq G As S C.
+opq_head : opq G As (st_mk Fs N Tr) C <- thead Tr H <- evmatch G As H K <- opqk K As H (st_mk Fs N Tr) C.
+% call_opaque — the head event answers the call: it is consumed
+call_opaque : opqk k1 As (hd_ev (ev G Bs Ret Xs)) (st_mk Fs N (tr_cons E Tr)) C <- outs As Xs (st_mk Fs N Tr) R <- opk Ret R C.
+% call_opaque_env — the trace is empty or its head names another call: the environment did not answer
+call_opaque_env : opqk k0 As H S co_env.
+opk_val : opk (r_val V) (or_ok S) (co_ret S V).
+opk_panic : opk r_panic (or_ok S) (co_fault (f_panic fk_explicit)).
+opk_env : opk Ret or_env co_env.
+% fcall_builtin — a builtin with a structural meaning (decisions#Calls without a body read an external trace)
+fcall_builtin : fcall F G (fd_builtin B) As S C <- bapp B As S R <- bik R C.
+bik_ok : bik (rs_ok S V) (co_ret S V).
+bik_flt : bik (rs_flt K) (co_fault K).
+% fcall_none — a call to a function the table does not have
+fcall_none : fcall F G fd_none As S (co_fault f_stuck).
+
+% syntax_roots — helper, no rules. lean-elpi counts a family as syntax only when some family takes
+% it as an index; these occur only inside constructors.
+syntax_roots : trace -> event -> bk -> fault -> type.

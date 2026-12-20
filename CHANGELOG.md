@@ -2,6 +2,26 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## R1 — LLBC semantics (`r1-llbc-semantics`), 2026-12-20
+
+- **Signature** (`rust/elpi/lh_rs_sig.elpi`, trusted, reviewed by the owner): safe LLBC as an LF signature, about 1,700 lines and 280 families. It covers:
+  - fixed-width little-endian bit arithmetic with overflow, division and shift panics;
+  - Aeneas-style loans and borrows in place;
+  - `f_stuck` rules for every state the rules do not accept;
+  - opaque calls answered by an argument-carrying trace (`o_env` when unanswered);
+  - eight structural builtins.
+- **Export** (`scripts/export-llbc.py` writes `rust/LambdaHoareRust/Llbc.lean`): 1,378 lines that elaborate in 2.5 s. The export's 218-judgment mutual block is split into strongly connected components (`scripts/split_mutual.py`); unsplit, it did not elaborate in 10 minutes.
+- **Statement file** (`Statement.lean`, 109 lines, trusted): `Contract`, `TraceOk`, `Safe`, `Arg`, `entryState`, `mutFinals`, `Spec`, `FnHolds`.
+- **Interpreter and certificates**:
+  - `#lh_rs_run` runs an image by ELPI search and names the rule behind a fault.
+  - `scripts/gen-rs-images.py` writes 26 hand-built images and their tests.
+  - Ten `lf_certify` runs do not depend on any axioms.
+  - `moved_not_safe` and `push2_not_holds_without_contract` prove the statements are not vacuous; the latter uses `[propext, Quot.sound]`.
+- **Mirror check** (`scripts/check-rs-mirror.py`): 102 constructors of Charon 0.1.343 (a6031c2), 71 covered by named clauses and 31 outside R1 with reasons.
+- **Conformance** (`rust/tests/conformance/run.py`, seed 0): 214 inputs each for `sum_slice`, `get_or_zero`, `incr` and `div`, all agreeing under rustc with overflow checks, Miri and the semantics. This is not a proof of adequacy: theorems are about programs under this semantics.
+- **Split** (owner's decision): determinism, `exec?`, totality, `Safe` for `get` and `push2_holds` move to `r1b-llbc-metatheory`.
+- Ported from the first R1 run (`df6075c`..`bf84584` on main, without the M6b/M6c commits between them) by the owner's decision of 2026-12-20, which adopts the trusted signature and statement file as reviewed there, the integer rewording and the R1b split. Every check was rerun here, the conformance included (rustc with overflow checks, and Miri on nightly-2026-11-25).
+
 ## M6c — Measured interleaving search (`m6c-conc-search`), 2026-12-20
 
 - **Baseline** (`bench/results/M6c.json`): along the gcNoShade witness, the liveness canonicalisation took 70 ms of the visited key's time per configuration. It now computes each `while tt` loop's live-in set once at setup, which brings it to 21 ms (`elpi/lh_conc_search.elpi`).

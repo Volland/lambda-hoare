@@ -129,8 +129,24 @@ The safe-Rust semantics as an LF signature on Charon's LLBC, exported to Lean as
 
 - cites:: [[decisions#Rust semantics as an LF signature on LLBC]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Safe Rust with std as contract hypotheses]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Locals and loans are numbered]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Machine integers are fixed-width bit strings]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Stuck states are faults]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Calls without a body read an external trace]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#A hand-written statement file joins the trust base]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#LF premises are written in search order]] {intent: usesConclusionsFrom}
+- cites:: [[constraints#Conformance runs with overflow checks]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/r1-llbc-semantics/`, Track B. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-20-r1-llbc-semantics/`, Track B. Status: archived, 2026-12-20. The owner reviewed and approved the trusted base on main (2026-12-18), and adopted it for the `site` line on 2026-12-20. Conformance on seed 0 agrees on 856 of 856 inputs with rustc and Miri, which is not a proof of adequacy. Determinism, `exec?` and totality moved to R1b by the owner's decision. See [[rust-semantics]].
+
+## R1b — LLBC metatheory
+
+Determinism of `Exec`, a fuel-indexed `exec?` proved sound, totality of the expression judgments, and the positive statement theorems (`Safe` for `get`, `push2_holds`), split out of R1.
+
+- cites:: [[decisions#Stuck states are faults]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#LF premises are written in search order]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/r1b-llbc-metatheory/`, Track B. Status: proposed, 2026-12-17.
 
 ## R2 — Translator and contracts
 

@@ -19,4 +19,4 @@ lean_lib RustSpikes where
 
 lean_lib RustTests where
   srcDir := "tests"
-  roots := #[`Axioms]
+  roots := #[`Images, `RunTests, `Certified, `Semantics, `Axioms]

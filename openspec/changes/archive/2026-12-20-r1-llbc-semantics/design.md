@@ -46,25 +46,13 @@ lean-elpi v0.4.6 facts this design depends on, read from the lean-elpi sources:
 
 This **amends** that decision. Edges: `motivated_by:: [[decisions#Charon front end with an ELPI translator]]` and `motivated_by:: [[constraints#Rust semantics is the exported signature]]` (a smaller export is easier to review).
 
-### D-R1.2 Machine integers are `Nat` bit patterns with bridged core arithmetic (new)
+### D-R1.2 Machine integers are fixed-width bit strings (amended 2026-12-17)
 
-**Choice:**
+**Choice:** `v_int : ity -> bits -> val`, where `bits` is `bnil` or `bc K B` with `K` a bit `k0`/`k1`, little-endian, exactly the type's width long. Add, subtract, multiply, divide, shift, bitwise operations and comparisons are LF rules over those bits. Overflow is a carry (unsigned) or a sign test (signed), and equality is structural. Identifiers are unary numerals `z`, `s N`.
 
-- `v_int : ity -> nat -> val` stores the two's-complement bit pattern in `[0, 2^w)`. `nat` is bridged to `Nat`.
-- `add`, `sub`, `mul`, `div`, `mod`, `pow`, `land`, `lor`, `xor`, `shl` and `shr` are bridged to `Nat.add`, `Nat.sub`, `Nat.mul`, `Nat.div`, `Nat.mod`, `Nat.pow`, `Nat.land`, `Nat.lor`, `Nat.xor`, `Nat.shiftLeft` and `Nat.shiftRight`.
-- Comparisons are judgments over equations: `lt A B <- eqn (sub (add A 1) B) 0`.
-- Signed operations work on the biased form `a' = (a + 2^(w-1)) mod 2^w`. For example, signed `a + b` is in range iff `2^(w-1) ≤ a'+b' < 3·2^(w-1)`.
-- Specs read a signed value as `Int.bmod ↑v (2^w)`, as LHL reads signed BitVec values (`BV.val`, `LHL/Core.lean:140`).
+**Amended** (owner's decision): the design bridged `nat` to Lean's `Nat`. lean-elpi 0.4.6 cannot export a bridged type inside a value constructor (`synOrder` does not count bridged families, and the emitted constructor mentions an unknown `Bt.Nat` and `sorry`). See [[decisions#Machine integers are fixed-width bit strings]].
 
-**Rejected:**
-
-- An LF `int` with `pos`/`negsucc` constructors: the bridge cannot evaluate it.
-- `#given` integer relations defined in a hand-written `Prim.lean`: that adds a trusted file of arithmetic.
-- Lean `Int` through `#bridge`: v0.4.6 bridges `Nat` only.
-
-**Reasons:** core `Nat` operations are already in the kernel's trust base and are GMP-accelerated, so `2^64`-sized checks stay fast. The bridge decides ground comparisons during search, and the kernel re-checks them by unfolding.
-
-Edge: `motivated_by:: [[constraints#Rust semantics is the exported signature]]`.
+**Rejected:** bridged `Nat` (not exportable here); an LF `int` with `pos`/`negsucc`; `#given` relations in a hand-written `Prim.lean`.
 
 ### D-R1.3 Stuck states are faults (new)
 
@@ -78,7 +66,7 @@ Edge: `motivated_by:: [[constraints#Rust semantics is the exported signature]]`.
 
 The fault has explicit rules, written as complements over value shapes and backed by totality theorems for the `read_place`, `write_place`, `eval_operand` and `eval_rvalue` families (`#total` where its coverage checker accepts the family, a hand proof in `Totality.lean` where a bridged arithmetic premise hides the case split).
 
-Totality of the expression families does not cover `exec` itself, whose loops make it partial. `exec_deterministic` and a fuel-indexed `exec?` proved sound, and total on loop-free code, close that gap (review finding M-3).
+Totality of the expression families does not cover `exec` itself, whose loops make it partial. `exec_deterministic` and a fuel-indexed `exec?` proved sound, and total on loop-free code, close that gap (review finding M-3). These proofs, and the totality theorems, moved to `r1b-llbc-metatheory` (owner, 2026-12-17).
 
 **Rejected:** leaving such states with no derivation, as LHL does for `assume false`. `Safe := ∀ o, Exec … o → …` would then hold vacuously for any image that a translator bug makes stuck.
 
@@ -132,8 +120,8 @@ Constraint: `constrains::` the conformance requirement. Source: rustc's `-C over
 | `StatementKind::Assign` (`structured.rs:54`) | `exec_assign`, `exec_assign_fault` | `BigStep.lassign_ok`/`_err` (`Core.lean:433`, `:436`) |
 | `StorageLive`, `StorageDead`, `Nop`, `PlaceMention` | `exec_storage_live`, `exec_storage_dead`, `exec_nop`, `exec_mention` | `BigStep.skip` (`:431`) |
 | `Drop` (drop glue of types without a user `Drop` impl), `DropEmptyBox` | `exec_drop` (ends loans inside, writes `v_bot`) | none |
-| `Assert { assert: Assert { cond, expected, check_kind }, on_failure: AbortKind::Panic }` | `exec_assert_ok`, `exec_assert_panic` | `BigStep.assert_ok`/`assert_false` (`:468`, `:471`) |
-| `Call { call: Call { func: FnOperand::Regular, args }, dest }` | `exec_call`, `exec_call_opaque` | `BigStep.lcall_ok` (`:521`) |
+| `Assert { assert: Assert { cond, expected, check_kind, call }, on_failure: AbortKind::Panic, on_unwind }` | `exec_assert_ok`, `exec_assert_panic` | `BigStep.assert_ok`/`assert_false` (`:468`, `:471`) |
+| `Call { call: Call { func: FnOperand::Regular, args, safety }, dest, on_unwind }` | `exec_call`, `exec_call_opaque` | `BigStep.lcall_ok` (`:521`) |
 | `Switch { data: SwitchData { scrutinee: SwitchScrutinee::{Value, Discriminant}, branches, fallback }, branches }` | `exec_switch_hit`, `exec_switch_fallback` | `BigStep.ite_true`/`ite_false` (`:546`, `:550`) |
 | `Loop`, `Break(n)`, `Continue(n)` | `exec_loop_*`, `exec_break`, `exec_continue` | `BigStep.while_*` (`:554`–`:569`) |
 | `Panic` (only with `--reconstruct-panic-calls`), `Return`, `UndefinedBehavior` | `exec_panic`, `exec_return`, `exec_ub` (`f_stuck`) | `BigStep.ret` (`:483`) |
@@ -146,7 +134,7 @@ Constraint: `constrains::` the conformance requirement. Source: rustc's `-C over
 | `AggregateKind::{Adt, Array}` | `agg_adt`, `agg_array` | none |
 | `BuiltinAssertKind::{BoundsCheck, Overflow, OverflowNeg, DivisionByZero, RemainderByZero}` | fault payloads `fk_bounds`, `fk_overflow`, `fk_neg_overflow`, `fk_div_zero`, `fk_rem_zero` | `Fault.*` (`Core.lean:68`) |
 
-Outside R1, each refused with a named error by R2: `InlineAsm`, `UnwindTerminate`, `UnwindResume`, `SetDiscriminant`, `Borrowck`, `FnOperand::Dynamic`, `Rvalue::RawPtr`, `NullaryOp`, `AggregateKind::RawPtr`, `UnOp::VTableLookup`, `ProjectionElem::{Subslice, Offset}` and `PlaceKind::Global` (except constants).
+Outside R1, each refused with a named error by R2: `InlineAsm`, `UnwindTerminate`, `UnwindResume`, `SetDiscriminant`, `Borrowck`, `FnOperand::Dynamic`, `Rvalue::RawPtr`, `NullaryOp`, `AggregateKind::RawPtr`, `UnOp::VTableLookup`, `ProjectionElem::{Subslice, Offset}`, `PlaceKind::Global` (except constants), every `CastKind` other than `Scalar`, `AbortKind::{UndefinedBehavior, UnwindTerminate}` as an assert's `on_failure`, and `BuiltinAssertKind::{MisalignedPointerDereference, NullPointerDereference, NullReferenceCreated, InvalidEnumConstruction, ResumedAfterReturn, ResumedAfterPanic, ResumedAfterDrop}`. `on_unwind` blocks are not executed: a panic is a fault outcome, not an unwind. Checked against `a6031c2` on 2026-12-17 (task 1.2).
 
 ### Signature sketch
 
@@ -242,3 +230,16 @@ S6 confirmed the LF route ([[decisions#LLBC semantics as an environment-style LF
 - Do not name LF families `nat` or `lookup`: the export emits its own `Nat`-indexed contexts and `Lookup`, and the generated code then fails to elaborate.
 - Inversion over the export is slow (6.4 s for a five-line program by blind `cases`): R1's own meta-theorems must not rely on blind inversion; measure inversion per feature.
 - The S6 fragment exports to 19 families and 87 constructors in 0.2 s (`bench/results/S6.json`); grow it one feature at a time.
+
+## As built (2026-12-17)
+
+The signature `rust/elpi/lh_rs_sig.elpi` departs from the sketches above in these points; the owner reviews them with the trusted files.
+
+- **Names.** The signature is loaded as `LambdaHoare.Rust.Llbc`, so the export and `lf_certify` certificates share that namespace; the export has no wrapper namespace.
+- **No `#mode`.** lean-elpi checks `#mode` against premises in reverse search order; premises are written in search order and `#mode` is left out ([[decisions#LF premises are written in search order]]). The interpreter runs the same clauses by depth-first search.
+- **Syntax roots.** A family becomes syntax only if another family takes it as an index. `trace`, `event`, `bk` and `fault` are used only inside constructors, so the rule-less judgment `syntax_roots` indexes them.
+- **Export split.** `exportSource` emits one mutual block of 218 judgments, which Lean did not elaborate in 10 minutes. `scripts/split_mutual.py` regroups it into strongly connected components: 1,378 lines, about 2 s.
+- **Faults.** `fault` is `f_stuck` or `f_panic K`. `K` is a `faultKind`: `fk_bounds`, `fk_overflow`, `fk_neg_overflow`, `fk_div_zero`, `fk_rem_zero`, or `fk_explicit` for `Panic` and panicking trace answers.
+- **Trace.** `trace` is `tr_nil` or `tr_cons (ev G Args Ret Outs) Tr`, with `Ret` being `r_val V` or `r_panic`. A call matches the head event by total value-equality judgments, or else ends in `o_env` (rule `call_opaque_env`). Only top-level `&mut` arguments receive `Outs`.
+- **Builtins.** `bi_len`, `bi_box_new`, `bi_wadd`/`bi_wsub`/`bi_wmul`, and `bi_addo`/`bi_subo`/`bi_mulo`, the `*_with_overflow` intrinsics that S5 shows Charon emitting before an `Assert`.
+- **Excluded.** `BinOp::Cmp` (an `Ordering` result) is excluded. A discriminant is the variant's index; explicit discriminants are out of scope. `rust/elpi/mirror.json` lists what is out and why.

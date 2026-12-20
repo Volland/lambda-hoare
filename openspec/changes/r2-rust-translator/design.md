@@ -72,7 +72,9 @@ Every constructor-specific decision lives in ELPI clauses.
 
 **Reasons:** the semantics is untyped over values, so instances are exactly what it can run. This narrows "generics and traits" in [[decisions#Rust scope is real crates]] to monomorphic instances. That is an **amendment** to record.
 
-### D-R2.4 Specs are read from source at Charon's spans (new; amends the contracts decision)
+### D-R2.4 Specs are read from source at Charon's spans (superseded)
+
+**Superseded** (2026-12-18, owner's alignment of R2 with S5): S5 showed that Charon keeps registered tool attributes, so contracts are read from Charon's `item_meta.attr_info.attributes`, matched by path ([[decisions#Contracts reach Charon as registered tool attributes]], and the spike outcomes below). The text that follows is kept for the record.
 
 **Choice:** users write `use lh_spec as lh;` and then `#[lh::requires(e)]`. The proc macro returns the item unchanged, so the attribute is gone after macro expansion, before MIR, and Charon cannot see it. `cargo lh` takes each function's `item_meta.span` from the JSON, parses that file with `syn`, finds the `fn` item at the span, and reads its `lh::*` attributes. If S5 shows Charon keeps an attribute in some form (`Attribute::Unknown`, or `IsContract`/`HasContract`), that form is used and the source read becomes the fallback.
 
@@ -83,7 +85,9 @@ Every constructor-specific decision lives in ELPI clauses.
 
 **Reasons:** S5's question "do `#[lh::…]` attributes survive?" has a predictable answer for proc-macro attributes. The design must not depend on it.
 
-### D-R2.5 Spec vocabulary is LF judgments in the signature (new)
+### D-R2.5 Spec vocabulary is LF judgments in the signature (amended)
+
+**Amended** (2026-12-18, owner's decision): contracts read numbers through small structural definitions in `Statement.lean`. These are `Num.toNat`, `Bits.toNat`, `Bits.toInt` (two's complement), `Val.len` and `Val.nth`, and the file's cap rises to 150 lines. Specs then use ordinary `Nat`/`Int` arithmetic, which R3's provers handle well. A crate function's spec is `Statement.lean`'s `Spec` over `Arg`s; `Contract` stays the form for functions without a body (R4). The text that follows is kept for the record.
 
 **Choice:** contracts mention only exported constructors and two exported judgments, `Llbc.ValsLen` and `Llbc.ValsNth`, for `len()` and indexing. Arguments are seen through views: the value behind a reference at entry, and for `&mut` also at exit, as R1's `Contract` defines.
 

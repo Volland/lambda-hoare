@@ -1,0 +1,22 @@
+# R1 conformance crate: the functions R1's specs run, compiled natively, under Miri and (from R2)
+# through Charon. Outside the workspace, like tests/charon/s5.
+[package]
+name = "s5-conformance"
+edition = "2024"
+version = "0.0.0"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+path = "src/lib.rs"
+
+[profile.dev]
+overflow-checks = true
+
+[profile.release]
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[workspace]

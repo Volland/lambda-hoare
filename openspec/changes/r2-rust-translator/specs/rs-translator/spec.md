@@ -20,14 +20,14 @@ The untrusted path from a Cargo crate to its Rust image: the pinned Charon run, 
 
 #### Scenario: u128 constant survives
 - **WHEN** the image of `fn big() -> u128 { 340282366920938463463374607431768211455 }` is translated
-- **THEN** the image contains `v_int u128 340282366920938463463374607431768211455`
+- **THEN** the image contains `v_int u128` with the 128-bit pattern of all ones (128 `k1` bits)
 
 ### Requirement: One clause per Charon constructor
 `rust/elpi/lh_rs_translate.elpi` SHALL contain, for each Charon constructor in R1's coverage table, a clause headed `% <Charon constructor> — <file>:<line>` that builds the matching R1 LF object. `scripts/check-rs-translator.py` SHALL fail when a constructor of the pinned Charon is neither translated nor refused.
 
 #### Scenario: Assign with a move is translated
 - **WHEN** the translator reads `{"Assign":[{"kind":{"Local":2},…},{"Use":[{"Move":{"kind":{"Local":1},…}},"No"]}]}`
-- **THEN** it yields `s_assign (p_local 2) (rv_use (op_move (p_local 1)))`
+- **THEN** it yields `s_assign (pl_local (s (s z))) (rv_use (op_move (pl_local (s z))))`
 
 #### Scenario: Coverage check names a missing constructor
 - **WHEN** the clauses for `SwitchScrutinee::Discriminant` are removed
@@ -45,7 +45,7 @@ A construct outside R1 SHALL stop translation of its function with an `unsupport
 - **THEN** the error is `generic item not monomorphised: <name>` with its span
 
 ### Requirement: Lean image output
-`cargo lh translate` SHALL write, per function `f`, `rust/out/<crate>/Image/<f>.lean` defining `<f>.image : LambdaHoare.Rust.Llbc.FnTable` and `<f>.id : Nat`, plus `Names.lean` mapping Rust paths to ids. Output SHALL be deterministic. Each file SHALL elaborate with `lake env lean` against the export, and a failure SHALL be reported as a translator bug with the file and position.
+`cargo lh translate` SHALL write, per function `f`, `rust/out/<crate>/Image/<f>.lean` defining `<f>.table : LambdaHoare.Rust.Llbc.Fntable`, `<f>.id : LambdaHoare.Rust.Llbc.Num` and `<f>.image : LambdaHoare.Rust.Image` (for `#lh_rs_run`), plus `Names.lean` mapping Rust paths to ids. Output SHALL be deterministic. Each file SHALL elaborate with `lake env lean` against the export, and a failure SHALL be reported as a translator bug with the file and position.
 
 #### Scenario: Image of incr elaborates
 - **WHEN** `cargo lh translate --fn incr` runs on `rust/examples/s5`

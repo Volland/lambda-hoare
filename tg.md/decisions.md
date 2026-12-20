@@ -227,6 +227,8 @@ The lean-elpi LF layer is young: `#mode`, `#total` and `#worlds` exist since v0.
 
 </consequence>
 
+Amended 2026-12-17 by R1 (owner's decision to proceed, with review of the trusted files): the signature has no LLBC-level binders ([[decisions#Locals and loans are numbered]]), and an opaque call the trace does not answer ends in `o_env` ([[decisions#Calls without a body read an external trace]]).
+
 ## Safe Rust with std as contract hypotheses
 
 The Rust sub-module covers safe Rust only. Standard-library functions and dependencies that use `unsafe` enter as assumed contracts: hypotheses in the theorem statement, never axioms.
@@ -1197,4 +1199,96 @@ A seeded random-schedule phase before the exhaustive one: each run still steps t
 A compiled search engine outside ELPI: deferred until lean-elpi offers a faster engine, since the design keeps the search in ELPI.
 
 </option>
+
+## Locals and loans are numbered
+
+A place starts at the local's number, loan identifiers come from a counter in the state, and the LLBC signature has no HOAS binders: they are kept for R3's symbolic values (D-R1.1).
+
+- motivated_by:: [[decisions#Charon front end with an ELPI translator]]
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`). Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
+
+LLBC declares every local up front and reuses it across `StorageLive` and `StorageDead`, so a binder gives no scoping, and lookup over variable keys would need a disequality LF cannot state. Identifiers (locals, loans, fields, variants) are unary numerals `z`, `s N`, which the exporter accepts as an ordinary syntax family.
+
+<option id="hoas-locals" outcome="rejected">
+
+HOAS binders for locals (`fn_body : (loc -> body) -> body`): no scoping gain, and lookup needs disequality.
+
+</option>
+
+## Machine integers are fixed-width bit strings
+
+An integer of a type of width `w` is `v_int T B`, `B` its two's-complement bit pattern written as exactly `w` little-endian bits, and arithmetic is a set of LF rules over those bits (D-R1.2, amended).
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the amendment is the owner's decision). R1 (`rust/elpi/lh_rs_sig.elpi`). Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
+
+The design bridged a family `nat` to Lean's `Nat` and computed with core `Nat` functions. lean-elpi 0.4.6 (pinned `707b200`) cannot export a bridged type inside a value constructor. Its export orders syntax families without counting bridged ones, so `v_int : ity -> nat -> val` fails. Patched locally, it then emits an unknown `Bt.Nat` and `sorry` for the arithmetic. Fixed-width bits stay in the exportable fragment. Overflow is a carry or a sign test, equality is structural, and the kernel checks each operation as a derivation of size proportional to the width (verified: `200 + 100` on 8-bit numerals, axiom-free).
+
+<option id="bridged-nat" outcome="rejected">
+
+`#bridge nat = Nat` with core `Nat` arithmetic: not exportable inside value constructors in lean-elpi 0.4.6.
+
+</option>
+
+<option id="lf-int" outcome="rejected">
+
+An LF `int` with `pos`/`negsucc` constructors, or `#given` relations in a hand-written `Prim.lean`: the first needs arithmetic rules all the same, the second adds trusted Lean code.
+
+</option>
+
+## Stuck states are faults
+
+Reading `v_bot`, an access whose loan cannot be ended, a projection that does not fit, `UndefinedBehavior`, an unknown function, and a `Break` or `Continue` deeper than the loops have explicit rules giving `o_fault f_stuck` (D-R1.3).
+
+- motivated_by:: [[glossary#Panic freedom]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`). Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
+
+`Safe := ∀ o, Exec … o → …` would hold vacuously for any image a translator bug makes stuck if such states had no derivation, as `assume false` has none in LHL. A theorem about a wrong image must fail.
+
+<option id="no-derivation" outcome="rejected">
+
+Leaving stuck states without a derivation: makes `Safe` vacuous on them.
+
+</option>
+
+## Calls without a body read an external trace
+
+The state carries a trace of events `ev F Args Ret Outs`. A call to an opaque function consumes the head event when it names that call; an empty or mismatched head gives `o_env`, which `Safe` admits (D-R1.4).
+
+- motivated_by:: [[glossary#Assumed contract]]
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`). Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
+
+`TraceOk` constrains only events of contracted functions, so a head naming another function must not be a fault, or every `FnHolds` with an opaque call would be false. Slice `len`, `Box::new` and `wrapping_{add,sub,mul}` are structural and get `builtin_*` rules instead of events.
+
+<option id="empty-family" outcome="rejected">
+
+No rule for opaque calls: every such call would have no derivation, and `Safe` would be vacuous.
+
+</option>
+
+## A hand-written statement file joins the trust base
+
+`rust/LambdaHoareRust/Statement.lean`, at most 120 lines and reviewed, defines `Contract`, `ExtContract`, `EntryState`, `Safe`, `TraceOk` and `FnHolds` over the export (D-R1.5).
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1. Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
+
+`Safe` quantifies over all outcomes and is not an inductive judgment, so `lf_export` cannot produce it. LHL's trusted `Core.lean` holds `Safe`, `Holds` and `ProcHolds` beside `BigStep` for the same reason.
+
+## LF premises are written in search order
+
+Clauses of the LLBC signature write their `<-` premises in the order the search solves them, and carry no `#mode` until lean-elpi checks modes in that order.
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1. A lean-elpi defect, to be reported upstream. Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
+
+lean-elpi 0.4.6 stores `a <- b <- c` as the telescope `c → b → a`. Its mode checker reads that telescope front to back, so it checks `c` before `b`, while the search solves `b` before `c`. A clause that is mode-correct for the search is rejected (`call_body`), and the order the checker accepts makes the search loop on an unbound command.
 
