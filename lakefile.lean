@@ -31,7 +31,7 @@ input_dir elpiSources where
 lean_lib Tests where
   needs := #[`@/elpiSources]
   srcDir := "tests"
-  roots := #[`Axioms, `Expect, `Specs, `Lemmas, `WP, `Hoare, `ArmCheck, `Errors, `Cert, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
+  roots := #[`Axioms, `Expect, `Specs, `Lemmas, `WP, `Hoare, `Vcgen, `Opsem, `ArmCheck, `Errors, `Cert, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
     `Differential.Random, `Exec.Mirror, `Exec.Run, `Exec.Reflect, `Exec.Havoc, `Exec.Reify, `Exec.Fuel,
     `Refute, `RefuteDomain, `RefuteFailures, `RefuteScope, `RefuteScope.ArrayMaxASplice,
     `RefuteTextbook.Part1, `RefuteTextbook.Part2, `RefuteTextbook.Part3, `RefuteTextbook.Part4]

@@ -40,6 +40,8 @@ elpi_accumulate lh_proof file "../elpi/lh_assn.elpi"
 elpi_accumulate lh_proof file "../elpi/lh_cert.elpi"
 elpi_accumulate lh_proof file "../elpi/lh_wp.elpi"
 elpi_accumulate lh_proof file "../elpi/lh_hoare.elpi"
+elpi_accumulate lh_proof file "../elpi/lh_vcgen.elpi"
+elpi_accumulate lh_proof file "../elpi/lh_opsem.elpi"
 
 register_option lh.print_term : Bool := {
   defValue := false
@@ -52,6 +54,8 @@ register_option lh.errors.json : Bool := {
 }
 
 initialize registerTraceClass `lh.proof
+/-- Measurements for `bench/` (times, sizes, heartbeats). -/
+initialize registerTraceClass `lh.bench
 
 def strLit (s : String) : String := (repr s).pretty
 
@@ -75,6 +79,8 @@ structure Method where
   parts : Expr → MetaM (Expr × Expr × (Expr → Expr → Expr))
   /-- The rule headers errors name: `whileDo`, `call`, `seq` (`<Ctor> — File.lean:L<n>`). -/
   rule : String → String
+  /-- The contract-list lookup the split unfolds (`LHL.specOf`, or the opsem library's). -/
+  specOf : Name := ``LHL.specOf
 
 /-- Statistics of one run, for `bench/run_m3.py` (trace `lh.proof`). -/
 structure Stats where
@@ -431,7 +437,7 @@ unsafe def runWith (m : Method) (cert : Cert) (usingTac? : Option Syntax) : Tact
   let mut todo : Array (MVarId × String) := #[]
   setGoals [gProcs]
   runTac "intro p s hs"
-  runTac "simp only [LHL.specOf] at hs"
+  runTac s!"simp only [{m.specOf}] at hs"
   for pc in cert.procs do
     if pc.name == "main" then continue
     if (← getGoals).isEmpty then break
@@ -473,7 +479,8 @@ unsafe def runWith (m : Method) (cert : Cert) (usingTac? : Option Syntax) : Tact
   let mut progConsts : NameSet := {}
   for (r, _, _) in residuals do
     for c in (← instantiateMVars (← r.getType)).getUsedConstants do
-      if (`LHL.WP.WpD).isPrefixOf c || (`LHL.Hoare.HoareP).isPrefixOf c || (`LHL.Cmd).isPrefixOf c ||
+      if (`LHL.WP.WpD).isPrefixOf c || (`LHL.Hoare.HoareP).isPrefixOf c ||
+          (`LambdaHoare.Opsem.SafeD).isPrefixOf c || (`LHL.Cmd).isPrefixOf c ||
           c == ``LHL.evalBExpr then
         progConsts := progConsts.insert c
   let shown := if progConsts.isEmpty then "none" else

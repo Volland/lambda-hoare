@@ -5,31 +5,6 @@ type: Decision
 
 Decisions proposed by the design of each OpenSpec change. None is accepted yet: each is accepted or rejected when its change is applied, then moved to [[decisions]].
 
-## VCs computed in ELPI, checked against vcj by defeq
-
-ELPI computes the verification conditions; Lean checks them against LHL's generator `LHL.Vcgen.vcj` by definitional equality before they are discharged.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
-
-## Opsem through a Safe rule library proved by BigStep inversion
-
-Opsem proofs go through a library of `Safe` rules proved by inverting `BigStep`, inlined for export, because the opsem scope excludes `WpD` and `Lib.Eval`.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
-
-## Certificate split for VCGen
-
-For VCGen the certificate's table is used without `main`'s entry; `main` contributes only its invariants (the cuts passed to LHL are `[]`), and its spec is unused.
-
-- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
-- motivated_by:: [[decisions#Certificates hold no cuts]]
-
-Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
-
 ## Export prints scripts with explicit intermediate assertions
 
 Exported proofs are `refine` scripts that write the inferred intermediate assertions explicitly, re-elaborated under the task template's header.

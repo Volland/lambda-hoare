@@ -13,3 +13,4 @@ target/
 
 # Local agent-plugin session state
 .omc/
+__pycache__/

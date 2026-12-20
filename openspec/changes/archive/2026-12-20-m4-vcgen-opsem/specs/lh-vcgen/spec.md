@@ -23,18 +23,18 @@ The `lh_vcgen` tactic: proofs of LHL's VCGen task statement `LHL.Vcgen.ProgramPr
 - **THEN** it reports `vcj 16/16, rel 15/15, annotAux 15/15` and exits 0
 
 ### Requirement: ELPI conditions agree with vcj by definitional equality
-Before building any proof, `lh_vcgen` SHALL compute in ELPI the conditions of every certificate procedure and of `main`, keeping LHL's markers (`At`, `Lbl`, `Hyp`, `Join`, `Rest`, `InProc`), and check each with `lean.defeq` against the body of `LHL.Vcgen.ProcVC` or `LHL.Vcgen.MainVC` under the same binders. A mismatch SHALL stop the tactic with the first differing marker path.
+Before building any proof, `lh_vcgen` SHALL compute in ELPI the conditions of every certificate procedure and of `main`, keeping LHL's markers (`At`, `Lbl`, `Hyp`, `Join`, `Rest`, `InProc`), and check each by Lean's definitional equality (`isDefEq`, on the elaborated conditions) against the body of `LHL.Vcgen.ProcVC` or `LHL.Vcgen.MainVC` under the same binders. A mismatch SHALL stop the tactic with the first differing marker path.
 
 #### Scenario: arrayMax conditions agree
 - **WHEN** `lh_vcgen cert:=arrayMax.cert` runs on `arrayMax` with `maxInv` (`LHL/Examples/Vcgen.lean:72`)
 - **THEN** the defeq check succeeds and is timed in `bench/results/M4.json`
 
 #### Scenario: LHL's vcj wins on disagreement
-- **WHEN** an ELPI `vcj` clause differs from LHL's equation (for example it drops the `wframe` hypothesis of `vcj.whileDo`)
+- **WHEN** an ELPI `vcj` clause differs from LHL's equation (for example it drops the `wframe` hypothesis of `vcj.whileDo`, injected in the test by `set_option lh.vcgen.inject "drop-wframe"`)
 - **THEN** `lh_vcgen` fails with `vc mismatch at main/while1/wframe` before building a proof, the clause is fixed to match `LHL/Vcgen/Vcgen.lean:568`, and a regression test is added to `tests/Vcgen.lean`
 
 ### Requirement: VC goals carry LHL's marker names
-The proof skeleton SHALL split conjunctions, implications and `∀` of the conditions in ELPI and return each leaf as a residual goal tagged `<proc>.<kind><k>.<label>` from LHL's markers, as `vc_split` names them (`LHL/Vcgen/VcgenHelpers.lean:1596`), with hypotheses named `inv1`, `guard1`, `wframe1`, `callpost1`, `cond2`. Residual goals SHALL be closed by `first | vc_arith | omega | simp_all`.
+The proof skeleton SHALL split the conditions in ELPI and return each leaf as a residual goal tagged `<proc>.<kind><k>.<label>` from LHL's markers, as `vc_split` names them (`LHL/Vcgen/VcgenHelpers.lean:1596`), with hypotheses named `inv1`, `guard1`, `wframe1`, `callpost1`, `cond2`. Residual goals SHALL be closed by LHL's `vc_gen` and `vc_intros`, then `first | vc_arith | omega | simp_all`, then the `using` tactic.
 
 #### Scenario: arrayMax goal names
 - **WHEN** `lh_vcgen` stops before discharge on `arrayMax` (`set_option lh.discharge false`)
@@ -51,5 +51,5 @@ The proof skeleton SHALL split conjunctions, implications and `∀` of the condi
 A residual goal no tactic closes SHALL fail `lh_vcgen` with the proof layer's error format: the `vcj` case and line, the marker path, the certificate entry, the goal, the tactics tried and `docs/vcgen.md`.
 
 #### Scenario: Invariant not inductive
-- **WHEN** `arrayMax.cert` gives `main` an invariant without `σ.loc "m" ∈ a`
+- **WHEN** `arrayMax.cert` gives `main` an invariant that is true at the loop's entry but not inductive (`maxInv` and `σ.loc "m" = a[0]`; dropping `σ.loc "m" ∈ a` leaves an inductive invariant, too weak only for the exit)
 - **THEN** the error names `vcj.whileDo — Vcgen/Vcgen.lean:L568`, `main.while1.inductive` and `arrayMax.cert.main.invs[0]`

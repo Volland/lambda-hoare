@@ -849,7 +849,7 @@ A `lean.tactic` builtin in lean-elpi, so ELPI could backtrack on a residual goal
 
 Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/ArmCheck.lean`, `tests/ArmCheck.lean`).
 
-Realized `_simp_N` lemmas belong to whichever imported module realized them first, so a test file imports its arm's scope module first (`LHL.WP.WPHelpers` or `LHL.Hoare.HoareHelpers`), as a graded submission does (`docs/proof-layer.md#arm-imports`). `lhl-check` wins any disagreement (M5).
+Realized `_simp_N` lemmas belong to whichever imported module realized them first, so a test file imports its arm's scope module first (`LHL.WP.WPHelpers` or `LHL.Hoare.HoareHelpers`), as a graded submission does (`docs/proof-layer.md#arm-imports`). M4 extends the walk's realized-lemma rule, see [[decisions#Realized lemmas count as their definition's]]. `lhl-check` wins any disagreement (M5).
 
 ## M3 scenarios amended to the built proof layer
 
@@ -860,3 +860,95 @@ Ten M3 scenarios were amended where the implementation showed them wrong or infe
 Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`openspec/changes/archive/2026-12-20-m3-proof-layer/specs/`). On the `site` line, adopted from the first M3 run (`ff21e46` on main) by the owner's decision of 2026-12-20.
 
 The `chain n` scenario now measures linear rule applications and records the `2^(n+1)` residual goals instead of claiming a linear term. The too-weak-invariant example drops `m ∈ a`, because the original (missing `i ≤ n`) is not too weak. The Hoare leaf scenario names `lassign_bw`, the rule as built. Residual goals may keep `evalBExpr` facts for guards ELPI cannot decide. The candidate filter runs in Lean and reports 1-based indices. Three scenarios name the tactic list instead of one tactic, since `using` closes the `arrayMax` exit.
+
+## VCs computed in ELPI, checked by definitional equality against vcj
+
+ELPI mirrors `annotAux`, `vcj` and `rel` clause by clause, keeping LHL's markers, computes each body's conditions and a proof skeleton, and Lean checks the conditions against LHL's `vcj` by definitional equality before any proof is built (D-M4-1).
+
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]] {weight: primary}
+- motivated_by:: [[constraints#Results stay comparable with Meta's]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`elpi/lh_vcgen.elpi`, `LambdaHoare/Vcgen.lean`).
+
+The kernel sees `ProgramProvable.intro A invs [] procs main` whose parts are typed by LHL's own definitions. The check runs in Lean (`isDefEq` on the elaborated conditions) rather than through `lean.defeq` inside ELPI: the conditions are printed as Lean source, like every other λHoare term. A mismatch names the first marker path where the two part (`vc mismatch at main/while1/wframe`); a fault-injection option (`lh.vcgen.inject`) keeps that path tested. Evaluation facts ELPI cannot reduce become goals of their own (`okThen_of`), and a returning callee's exit is read through its contract (`retThen_returning`).
+
+<option id="vc-split-in-lean" outcome="rejected">
+
+Calling LHL's `vc_split` in Lean: no ELPI work, so nothing to measure for P1.
+
+</option>
+
+<option id="trust-elpi-vcs" outcome="rejected">
+
+Trusting ELPI's conditions without the check: an ELPI bug would surface as a kernel type error far from its cause, and the reference-wins rule needs a named mismatch.
+
+</option>
+
+## Opsem through a Safe rule library proved by BigStep inversion
+
+`lh_opsem` proves `LHL.Holds` inside the opsem scope from derived rules over `LHL.Safe`, proved by inverting `LHL.BigStep`, and reuses M3's WP clauses to build the terms, so intermediate assertions are inferred as for `lh_wp` (D-M4-2).
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary, note: "opsem scope excludes WpD and Lib.Eval"}
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Opsem/Rules.lean`, `LambdaHoare/Opsem.lean`, `elpi/lh_opsem.elpi`). Built as [[decisions#Opsem rules as an inductive with one soundness theorem]].
+
+<option id="through-wpd" outcome="rejected">
+
+Going through `WpD` and `LHL.WP.programProvable_iff_holds`: outside the opsem scope, and the WP method in disguise.
+
+</option>
+
+<option id="bigstep-iff-run" outcome="rejected">
+
+`bigStep_iff_run` and `simp [run]`: `LHL.Interp.Complete` is out of the opsem scope.
+
+</option>
+
+<option id="raw-casesOn" outcome="rejected">
+
+ELPI emitting raw `BigStep.casesOn` terms per program: huge terms that neither an agent nor a reader can follow.
+
+</option>
+
+## Certificate split for VCGen
+
+`A` is the certificate without `main`'s entry, `invs` are `main`'s and the cuts are `[]`, as in `ProgramProvable.of_main`; invariants stay unframed because `vcj` frames them, so one certificate serves all four methods (D-M4-3).
+
+- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {weight: primary}
+- motivated_by:: [[decisions#Certificates hold no cuts]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Vcgen.lean` `annotsOf`).
+
+## Opsem rules as an inductive with one soundness theorem
+
+The opsem rules are the constructors of an inductive `SafeD` with `WpD`'s rules, and one theorem `safe_of` turns a derivation into `LHL.Safe` by induction on `BigStep`, instead of one `safe_*` lemma per command.
+
+- motivated_by:: [[decisions#Opsem through a Safe rule library proved by BigStep inversion]] {weight: primary, note: "how it is built"}
+- motivated_by:: [[constraints#Results stay comparable with Meta's]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Opsem/Rules.lean`), a deviation from design D-M4-2, recorded in the amended `lh-opsem` scenarios.
+
+A loop's `Safe` cannot be derived rule by rule from `Safe` premises: the body's premise has to hold at every iteration, which is an induction on the derivation of the whole loop. With `SafeD`, that induction is done once, in `safe_of`, and the M3 clauses are reused unchanged through a table (`elpi/lh_opsem.elpi`). Each of the 39 `BigStep` constructors is still inverted exactly once, under its own header.
+
+## Realized lemmas count as their definition's
+
+The arm check counts a lemma Lean realizes on demand for a definition (`congr_simp`, `splitter`, `_simp_<n>` and the like) as its definition's when realized in another module, and as the proof's own when realized in the proof's module.
+
+- motivated_by:: [[decisions#Arm check reuses LHL's check C7]] {weight: primary, note: "extends its realized-lemma rule"}
+- motivated_by:: [[constraints#Results stay comparable with Meta's]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/ArmCheck.lean` `realizedOf`), a deviation from `grade/LhlCheck.lean:158`.
+
+λHoare's test files import several layers, so `LHL.upd.congr_simp` or `Int.not_lt._simp_2` may be found in `LHL.Lib.Eval` or another layer's module, where a submission importing the arm's scope alone would realize it in its own module. `lhl-check` on an exported submission (M5) wins any disagreement.
+
+## M4 scenarios amended to the built layers
+
+Seven M4 scenarios and requirements were amended to the layers as built; no program spec changed and no proof obligation was weakened.
+
+- motivated_by:: [[decisions#Opsem rules as an inductive with one soundness theorem]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`openspec/changes/archive/2026-12-20-m4-vcgen-opsem/specs/`). On the `site` line, adopted from the first M4 run (`bb0d81d` on main) by the owner's decision of 2026-12-20.
+
+The opsem rules are named `SafeD.<rule>` with soundness `safe_of`, not `safe_<rule>`; `arrayMax`'s loop applies `SafeD.whileDo` once. The definitional-equality check runs in Lean (`isDefEq`), not `lean.defeq`. The "Invariant not inductive" example now uses a non-inductive invariant (`maxInv` and `m = a[0]`): dropping `m ∈ a`, as first written, leaves an inductive invariant that fails only at the exit. Evaluation facts are goals of their own (`<…>.eval`), and residual goals go through LHL's `vc_gen` and `vc_intros` first.
+

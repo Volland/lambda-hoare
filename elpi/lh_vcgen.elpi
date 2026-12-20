@@ -1,0 +1,483 @@
+% λHoare VCGen proof layer: LHL's generator (Vcgen/Vcgen.lean) as clauses.
+%
+% `lh.annot` mirrors `annotAux` (one clause per equation), `lh.rel` mirrors `rel` and `lh.vcj`
+% mirrors `vcj`.  `lh.vcj` computes the conditions of a body as a `vc` value that keeps LHL's
+% markers (`At`, `Lbl`, `Rest`, `Hyp`, `Join`); the Lean side prints it, checks it against `vcj`
+% by definitional equality, and elaborates the proof skeleton `lh.vc.proof` builds from it: an
+% `And.intro` per conjunction, a `fun` per hypothesis and binder, `?lhV<n>` holes at the leaves,
+% each tagged with its marker path (`main.while1.entry`).
+%
+/* @tg: implements:: [[openspec:lh-vcgen#VC clauses mirror vcj]] */
+/* @tg: implements:: [[openspec:lh-vcgen#ELPI conditions agree with vcj by definitional equality]] */
+/* @tg: implements:: [[openspec:lh-vcgen#VC goals carry LHL's marker names]] */
+
+% ---------------------------------------------------------------------------------------------
+% Annotated commands (`ACmd`, Vcgen/Vcgen.lean:L79) and positions (`Ix`, Vcgen/Vcgen.lean:L320).
+
+kind lh.acmd type.
+type ac.skip lh.acmd.
+type ac.lassign string -> lh.expr -> lh.acmd.
+type ac.gassign string -> lh.expr -> lh.acmd.
+type ac.store string -> lh.expr -> lh.expr -> lh.acmd.
+type ac.havocl string -> lh.acmd.
+type ac.havocg string -> lh.acmd.
+type ac.assert lh.bexpr -> lh.acmd.
+type ac.assume lh.bexpr -> lh.acmd.
+type ac.ret lh.acmd.
+type ac.retv lh.expr -> lh.acmd.
+type ac.call string -> list lh.expr -> lh.acmd.
+type ac.lcall string -> string -> list lh.expr -> lh.acmd.
+type ac.seq lh.acmd -> lh.acmd -> lh.acmd.
+type ac.ite lh.bexpr -> lh.acmd -> lh.acmd -> option lx -> lh.acmd.
+type ac.while lx -> lh.bexpr -> lh.acmd -> lh.acmd.
+
+% `Ix`: assign, store, assert, assume, ret, call, if, while.
+kind lh.ix type.
+type ix int -> int -> int -> int -> int -> int -> int -> int -> lh.ix.
+
+pred lh.ix.add i:lh.ix, i:lh.ix, o:lh.ix.
+lh.ix.add (ix A1 B1 C1 D1 E1 F1 G1 H1) (ix A2 B2 C2 D2 E2 F2 G2 H2)
+          (ix A B C D E F G H) :-
+  A is A1 + A2, B is B1 + B2, C is C1 + C2, D is D1 + D2,
+  E is E1 + E2, F is F1 + F2, G is G1 + G2, H is H1 + H2.
+
+% `ACmd.ix` (Vcgen/Vcgen.lean:L333).
+pred lh.ac.ix i:lh.acmd, o:lh.ix.
+lh.ac.ix (ac.lassign _ _) (ix 1 0 0 0 0 0 0 0) :- !.
+lh.ac.ix (ac.gassign _ _) (ix 1 0 0 0 0 0 0 0) :- !.
+lh.ac.ix (ac.store _ _ _) (ix 0 1 0 0 0 0 0 0) :- !.
+lh.ac.ix (ac.assert _) (ix 0 0 1 0 0 0 0 0) :- !.
+lh.ac.ix (ac.assume _) (ix 0 0 0 1 0 0 0 0) :- !.
+lh.ac.ix ac.ret (ix 0 0 0 0 1 0 0 0) :- !.
+lh.ac.ix (ac.retv _) (ix 0 0 0 0 1 0 0 0) :- !.
+lh.ac.ix (ac.call _ _) (ix 0 0 0 0 0 1 0 0) :- !.
+lh.ac.ix (ac.lcall _ _ _) (ix 0 0 0 0 0 1 0 0) :- !.
+lh.ac.ix (ac.seq A B) K :- !, lh.ix.add {lh.ac.ix A} {lh.ac.ix B} K.
+lh.ac.ix (ac.ite _ A B _) K :- !,
+  lh.ix.add (ix 0 0 0 0 0 0 1 0) {lh.ac.ix A} K1, lh.ix.add K1 {lh.ac.ix B} K.
+lh.ac.ix (ac.while _ _ C) K :- !, lh.ix.add (ix 0 0 0 0 0 0 0 1) {lh.ac.ix C} K.
+lh.ac.ix _ (ix 0 0 0 0 0 0 0 0).
+
+% `{ k with cond := k.cond + 1 }` and `{ k with loop := k.loop + 1 }`.
+pred lh.ix.cond i:lh.ix, o:lh.ix.
+lh.ix.cond (ix A B C D E F G H) (ix A B C D E F G1 H) :- G1 is G + 1.
+pred lh.ix.loop i:lh.ix, o:lh.ix.
+lh.ix.loop (ix A B C D E F G H) (ix A B C D E F G H1) :- H1 is H + 1.
+
+pred lh.ix.lx i:lh.ix, o:lx.
+lh.ix.lx (ix A B C D E F G H) (lx.ap [lx.t "LHL.Vcgen.Ix.mk", lx.t {lh.i2s A}, lx.t {lh.i2s B},
+  lx.t {lh.i2s C}, lx.t {lh.i2s D}, lx.t {lh.i2s E}, lx.t {lh.i2s F}, lx.t {lh.i2s G},
+  lx.t {lh.i2s H}]).
+
+% ---------------------------------------------------------------------------------------------
+% `annotAux c is js` (Vcgen/Vcgen.lean:L142): invariants to loops, cuts to conditionals, in
+% pre-order.  λHoare certificates hold no cut, so `js` is `[]` and every conditional gets `none`.
+
+pred lh.annot i:lh.cmd, i:list lx, i:list (option lx), o:lh.acmd, o:list lx, o:list (option lx).
+% annotAux.skip — Vcgen/Vcgen.lean:L143
+lh.annot c.skip Is Js ac.skip Is Js.
+% annotAux.lassign — Vcgen/Vcgen.lean:L144
+lh.annot (c.lassign X E) Is Js (ac.lassign X E) Is Js.
+% annotAux.gassign — Vcgen/Vcgen.lean:L145
+lh.annot (c.gassign X E) Is Js (ac.gassign X E) Is Js.
+% annotAux.store — Vcgen/Vcgen.lean:L146
+lh.annot (c.store A I E) Is Js (ac.store A I E) Is Js.
+% annotAux.havocL — Vcgen/Vcgen.lean:L147
+lh.annot (c.havocl X) Is Js (ac.havocl X) Is Js.
+% annotAux.havocG — Vcgen/Vcgen.lean:L148
+lh.annot (c.havocg X) Is Js (ac.havocg X) Is Js.
+% annotAux.assert — Vcgen/Vcgen.lean:L149
+lh.annot (c.assert B) Is Js (ac.assert B) Is Js.
+% annotAux.assume — Vcgen/Vcgen.lean:L150
+lh.annot (c.assume B) Is Js (ac.assume B) Is Js.
+% annotAux.ret — Vcgen/Vcgen.lean:L151
+lh.annot c.ret Is Js ac.ret Is Js.
+% annotAux.retv — Vcgen/Vcgen.lean:L152
+lh.annot (c.retv E) Is Js (ac.retv E) Is Js.
+% annotAux.call — Vcgen/Vcgen.lean:L153
+lh.annot (c.call P As) Is Js (ac.call P As) Is Js.
+% annotAux.lcall — Vcgen/Vcgen.lean:L154
+lh.annot (c.lcall X P As) Is Js (ac.lcall X P As) Is Js.
+% annotAux.seq — Vcgen/Vcgen.lean:L155
+lh.annot (c.seq C1 C2) Is Js (ac.seq A1 A2) Is2 Js2 :-
+  lh.annot C1 Is Js A1 Is1 Js1, lh.annot C2 Is1 Js1 A2 Is2 Js2.
+% annotAux.ite — Vcgen/Vcgen.lean:L159
+lh.annot (c.ite B C1 C2) Is Js (ac.ite B A1 A2 J) Is2 Js2 :-
+  lh.list.tail Js Jt, lh.list.headd Js none J,
+  lh.annot C1 Is Jt A1 Is1 Js1, lh.annot C2 Is1 Js1 A2 Is2 Js2.
+% annotAux.whileDo — Vcgen/Vcgen.lean:L163
+lh.annot (c.while B C) Is Js (ac.while I B A) Is1 Js1 :-
+  lh.list.tail Is It, lh.list.headd Is (lx.t "(fun _ _ => True)") I,
+  lh.annot C It Js A Is1 Js1.
+
+pred lh.list.tail i:list A, o:list A.
+lh.list.tail [] [].
+lh.list.tail [_|T] T.
+pred lh.list.headd i:list A, i:A, o:A.
+lh.list.headd [] D D.
+lh.list.headd [X|_] _ X.
+
+% An annotated command as a Lean `LHL.Vcgen.ACmd` term.
+pred lh.ac.lx i:lh.acmd, o:lx.
+lh.ac.lx ac.skip (lx.t "LHL.Vcgen.ACmd.skip").
+lh.ac.lx (ac.lassign X E) (lx.ap [lx.t "LHL.Vcgen.ACmd.lassign", {lh.nm X}, {lh.expr.lx E}]).
+lh.ac.lx (ac.gassign X E) (lx.ap [lx.t "LHL.Vcgen.ACmd.gassign", {lh.nm X}, {lh.expr.lx E}]).
+lh.ac.lx (ac.store A I E) (lx.ap [lx.t "LHL.Vcgen.ACmd.store", {lh.nm A}, {lh.expr.lx I}, {lh.expr.lx E}]).
+lh.ac.lx (ac.havocl X) (lx.ap [lx.t "LHL.Vcgen.ACmd.havocL", {lh.nm X}]).
+lh.ac.lx (ac.havocg X) (lx.ap [lx.t "LHL.Vcgen.ACmd.havocG", {lh.nm X}]).
+lh.ac.lx (ac.assert B) (lx.ap [lx.t "LHL.Vcgen.ACmd.assert", {lh.bexpr.lx B}]).
+lh.ac.lx (ac.assume B) (lx.ap [lx.t "LHL.Vcgen.ACmd.assume", {lh.bexpr.lx B}]).
+lh.ac.lx ac.ret (lx.t "LHL.Vcgen.ACmd.ret").
+lh.ac.lx (ac.retv E) (lx.ap [lx.t "LHL.Vcgen.ACmd.retv", {lh.expr.lx E}]).
+lh.ac.lx (ac.call P As) (lx.ap [lx.t "LHL.Vcgen.ACmd.call", {lh.nm P}, {lh.exprs.lx As}]).
+lh.ac.lx (ac.lcall X P As) (lx.ap [lx.t "LHL.Vcgen.ACmd.lcall", {lh.nm X}, {lh.nm P}, {lh.exprs.lx As}]).
+lh.ac.lx (ac.seq A B) (lx.ap [lx.t "LHL.Vcgen.ACmd.seq", {lh.ac.lx A}, {lh.ac.lx B}]).
+lh.ac.lx (ac.ite B C1 C2 none) (lx.ap [lx.t "LHL.Vcgen.ACmd.ite", {lh.bexpr.lx B}, {lh.ac.lx C1}, {lh.ac.lx C2}, lx.t "none"]).
+lh.ac.lx (ac.ite B C1 C2 (some J)) (lx.ap [lx.t "LHL.Vcgen.ACmd.ite", {lh.bexpr.lx B}, {lh.ac.lx C1}, {lh.ac.lx C2}, lx.ap [lx.t "some", J]]).
+lh.ac.lx (ac.while I B C) (lx.ap [lx.t "LHL.Vcgen.ACmd.whileDo", I, {lh.bexpr.lx B}, {lh.ac.lx C}]).
+
+% ---------------------------------------------------------------------------------------------
+% The context of a body: the locals the Lean side binds (`lh_F`, `lh_G`, `lh_U`, `lh_V`, `lh_s0`,
+% `lh_Q`) and the contracts of the certificate.
+
+pred lh.vc.ctx.contract o:string, o:string, o:string, o:string.
+
+pred lh.vc.F o:lx.
+lh.vc.F (lx.t "lh_F").
+pred lh.vc.G o:lx.
+lh.vc.G (lx.t "lh_G").
+pred lh.vc.S0 o:lx.
+lh.vc.S0 (lx.t "lh_s0").
+
+pred lh.vc.okthen i:lx, i:(lx -> lx), o:lx.
+lh.vc.okthen R K (lx.ap [lx.t "LHL.Vcgen.OkThen", R, lx.lam "v" K]).
+pred lh.vc.hypf i:string, i:int, i:lx, o:lx.
+lh.vc.hypf Kind N H (lx.ap [lx.t "LHL.Vcgen.Hyp", lx.t {lh.str Kind}, lx.t {lh.i2s N}, H]).
+pred lh.vc.frame i:lh.acmd, i:lx, i:lx, o:lx.
+lh.vc.frame C S T (lx.ap [lx.t "LHL.Vcgen.Frame",
+  lx.ap [lx.t "LHL.Vcgen.frameAfter", lx.t "lh_U", {lh.ac.lx C}, lx.t "lh_V"], S, T]).
+pred lh.vc.inv i:lx, i:lx, o:lx.
+lh.vc.inv I T (lx.ap [I, {lh.vc.S0}, T]).
+pred lh.vc.evale i:lh.expr, i:lx, o:lx.
+lh.vc.evale E S (lx.ap [lx.t "LHL.evalExpr", {lh.expr.lx E}, S]).
+pred lh.vc.evalb i:lh.bexpr, i:lx, o:lx.
+lh.vc.evalb B S (lx.ap [lx.t "LHL.evalBExpr", {lh.bexpr.lx B}, S]).
+pred lh.vc.evala i:list lh.expr, i:lx, o:lx.
+lh.vc.evala As S (lx.ap [lx.t "LHL.evalArgs", {lh.exprs.lx As}, S]).
+pred lh.vc.i0 i:lx, i:lx, o:lx.
+lh.vc.i0 S VS (lx.anon [{lh.sx.glob S}, VS]).
+% `{ glob := e.state.glob, loc := l }`
+pred lh.vc.after i:lx, i:lx, o:lx.
+lh.vc.after E L (lx.ap [lx.t "LHL.State.mk", lx.ap [lx.t "LHL.State.glob", lx.ap [lx.t "LHL.Exit.state", E]], L]).
+
+% ---------------------------------------------------------------------------------------------
+% `rel F Γ U V σ₀ k c σ σ'` (Vcgen/Vcgen.lean:L455), as a formula: the hypothesis a join gives.
+
+pred lh.rel i:lh.ix, i:lh.acmd, i:lx, i:lx, o:lx.
+% rel.skip — Vcgen/Vcgen.lean:L457
+lh.rel _ ac.skip S S1 (lx.eq S1 S).
+% rel.lassign — Vcgen/Vcgen.lean:L458
+lh.rel _ (ac.lassign X E) S S1 F :-
+  lh.vc.evale E S R, (pi v\ sigma U\ lh.sx.updl S X v U, B v = lx.eq S1 U),
+  lh.vc.okthen R B F.
+% rel.gassign — Vcgen/Vcgen.lean:L459
+lh.rel _ (ac.gassign X E) S S1 F :-
+  lh.vc.evale E S R, (pi v\ sigma U\ lh.sx.updg S X v U, B v = lx.eq S1 U),
+  lh.vc.okthen R B F.
+% rel.store — Vcgen/Vcgen.lean:L460
+lh.rel _ (ac.store A I E) S S1 F :-
+  lh.vc.evale I S RI, lh.vc.evale E S RE,
+  (pi i\ pi v\ sigma U\ lh.sx.upda S A i v U, B i v = lx.eq S1 U),
+  (pi i\ lh.vc.okthen RE (B i) (G i)),
+  lh.vc.okthen RI G F.
+% rel.havocL — Vcgen/Vcgen.lean:L463
+lh.rel _ (ac.havocl X) S S1 (lx.ex "v" "Int" B) :-
+  pi v\ sigma U\ lh.sx.updl S X v U, B v = lx.eq S1 U.
+% rel.havocG — Vcgen/Vcgen.lean:L464
+lh.rel _ (ac.havocg X) S S1 (lx.ex "v" "Int" B) :-
+  pi v\ sigma U\ lh.sx.updg S X v U, B v = lx.eq S1 U.
+% rel.assert — Vcgen/Vcgen.lean:L465
+lh.rel _ (ac.assert _) S S1 (lx.eq S1 S).
+% rel.assume — Vcgen/Vcgen.lean:L466
+lh.rel (ix _ _ _ M _ _ _ _) (ac.assume B) S S1 F :- N is M + 1,
+  lh.vc.evalb B S R,
+  (pi bv\ sigma H\ lh.vc.hypf "assume" N (lx.eq bv (lx.t "true")) H, G bv = lx.and H (lx.eq S1 S)),
+  lh.vc.okthen R G F.
+% rel.ret — Vcgen/Vcgen.lean:L468
+lh.rel _ ac.ret _ _ (lx.t "False").
+% rel.retv — Vcgen/Vcgen.lean:L469
+lh.rel _ (ac.retv _) _ _ (lx.t "False").
+% rel.call — Vcgen/Vcgen.lean:L470
+lh.rel (ix _ _ _ _ _ C _ _) (ac.call P As) S S1 F :- N is C + 1,
+  lh.vc.evala As S R, lh.vc.G G, lh.nm P PN, lh.sx.locs S L,
+  (pi e\ sigma U\ lh.vc.after e L U, K e = lx.eq S1 U),
+  (pi vs\ sigma I\ lh.vc.i0 S vs I,
+     B vs = lx.ap [lx.t "LHL.Vcgen.callPost", G, PN, I, lx.t {lh.i2s N}, lx.lam "e" K]),
+  lh.vc.okthen R B F.
+% rel.lcall — Vcgen/Vcgen.lean:L473
+lh.rel (ix _ _ _ _ _ C _ _) (ac.lcall X P As) S S1 F :- N is C + 1,
+  lh.vc.evala As S R, lh.vc.G G, lh.nm P PN, lh.nm X XN, lh.sx.locs S L,
+  (pi e\ pi v\ sigma U\ lh.vc.after e (lx.ap [lx.t "LHL.upd", L, XN, v]) U,
+     W e v = lx.and (lx.eq (lx.ap [lx.t "LHL.Exit.retVal", e]) (lx.ap [lx.t "some", v])) (lx.eq S1 U)),
+  (pi vs\ sigma I\ lh.vc.i0 S vs I,
+     B vs = lx.ap [lx.t "LHL.Vcgen.callPost", G, PN, I, lx.t {lh.i2s N},
+                   lx.lam "e" (e\ lx.ex "v" "Int" (W e))]),
+  lh.vc.okthen R B F.
+% rel.seq — Vcgen/Vcgen.lean:L477
+lh.rel K (ac.seq C1 C2) S S1 (lx.ex "σm" "LHL.State" (m\ lx.and (F1 m) (F2 m))) :-
+  lh.ix.add K {lh.ac.ix C1} K2,
+  pi m\ lh.rel K C1 S m (F1 m), lh.rel K2 C2 m S1 (F2 m).
+% rel.ite — Vcgen/Vcgen.lean:L479
+lh.rel K (ac.ite B C1 C2 _) S S1 F :-
+  lh.ix.cond K K1, K1 = ix _ _ _ _ _ _ N _, lh.ix.add K1 {lh.ac.ix C1} K2,
+  lh.rel K1 C1 S S1 F1, lh.rel K2 C2 S S1 F2, lh.vc.evalb B S R,
+  (pi bv\ sigma JT JF\ lh.vc.join N "true" (lx.eq bv (lx.t "true")) JT,
+     lh.vc.join N "false" (lx.eq bv (lx.t "false")) JF,
+     G bv = lx.op "∨" (lx.and JT F1) (lx.and JF F2)),
+  lh.vc.okthen R G F.
+% rel.whileDo — Vcgen/Vcgen.lean:L485
+lh.rel (ix _ _ _ _ _ _ _ L) (ac.while I B C) S S1 (lx.and HI (lx.and HW HG)) :-
+  N is L + 1,
+  lh.vc.inv I S1 IS, lh.vc.hypf "inv" N IS HI,
+  lh.vc.frame C S S1 FR, lh.vc.hypf "wframe" N FR HW,
+  lh.vc.evalb B S1 R, lh.vc.okthen R (bv\ lx.eq bv (lx.t "false")) OK,
+  lh.vc.hypf "guard" N OK HG.
+
+pred lh.vc.join i:int, i:string, i:lx, o:lx.
+lh.vc.join N B P (lx.ap [lx.t "LHL.Vcgen.Join", lx.t {lh.i2s N}, lx.t B, P]).
+pred lh.sx.locs i:lx, o:lx.
+lh.sx.locs S (lx.ap [lx.t "LHL.State.loc", S]).
+
+% ---------------------------------------------------------------------------------------------
+% Conditions: LHL's markers, conjunctions, hypotheses, binders, `OkThen` with the value ELPI
+% computed (`how.rfl` when it reduces, else an evaluation fact left to Lean), and leaves.
+
+kind vc type.
+type vc.at string -> int -> vc -> vc.                       % At kind k P
+type vc.lbl string -> vc -> vc.                             % Lbl t P
+type vc.rest vc -> vc.                                      % Rest P
+type vc.and vc -> vc -> vc.                                 % P ∧ Q
+type vc.hyp string -> int -> lx -> vc -> vc.                % Hyp kind k H → P (named kindk)
+type vc.imp string -> lx -> vc -> vc.                       % H → P (named)
+type vc.all string -> string -> (lx -> vc) -> vc.           % ∀ x : T, P x
+type vc.ok lx -> lx -> lh.how -> (lx -> vc) -> vc.          % OkThen r (fun v => P v), r = .ok V
+type vc.ret lx -> lx -> int -> string -> string -> (lx -> vc) -> vc. % retThen e (fun v => P v): exit, initial state, call k, contract
+type vc.retl lx -> (lx -> vc) -> vc.                        % retThen e (fun v => P v), a leaf
+type vc.prop lx -> vc.                                      % a leaf
+type vc.rfl lx -> vc.                                       % a leaf closed by `rfl`
+type vc.true vc.                                            % True
+
+pred lh.vcj i:lh.ix, i:lh.acmd, i:(lx -> vc), i:lx, i:lx, o:vc.
+% `lh.vcj K C Kont S Q V`: the conditions `vcj F Γ U V σ₀ R K C Kont S`, `R` being `Q`.
+
+% vcj.skip — Vcgen/Vcgen.lean:L518
+lh.vcj _ ac.skip Kont S _ (Kont S).
+% vcj.lassign — Vcgen/Vcgen.lean:L519
+lh.vcj (ix A _ _ _ _ _ _ _) (ac.lassign X E) Kont S _ (vc.at "assign" N (vc.ok R V H B)) :-
+  N is A + 1, lh.val E S V H, lh.vc.evale E S R,
+  pi v\ sigma U\ lh.sx.updl S X v U, B v = vc.rest (Kont U).
+% vcj.gassign — Vcgen/Vcgen.lean:L521
+lh.vcj (ix A _ _ _ _ _ _ _) (ac.gassign X E) Kont S _ (vc.at "assign" N (vc.ok R V H B)) :-
+  N is A + 1, lh.val E S V H, lh.vc.evale E S R,
+  pi v\ sigma U\ lh.sx.updg S X v U, B v = vc.rest (Kont U).
+% vcj.store — Vcgen/Vcgen.lean:L523
+lh.vcj (ix _ St _ _ _ _ _ _) (ac.store A I E) Kont S _ (vc.at "store" N (vc.ok RI VI HI B)) :-
+  N is St + 1, lh.val I S VI HI, lh.val E S VE HE,
+  lh.vc.evale I S RI, lh.vc.evale E S RE, lh.sx.arr S A Arr,
+  (pi i\ pi v\ sigma U\ lh.sx.upda S A i v U,
+     C i v = vc.and (vc.lbl "bounds" (vc.prop (lx.and (lx.op "≤" (lx.t "(0 : Int)") i)
+                (lx.op "<" (lx.ap [lx.t "Int.toNat", i]) (lx.ap [lx.t "List.length", Arr])))))
+             (vc.rest (Kont U))),
+  pi i\ B i = vc.ok RE VE HE (C i).
+% vcj.havocL — Vcgen/Vcgen.lean:L527
+lh.vcj _ (ac.havocl X) Kont S _ (vc.all "v" "Int" B) :-
+  pi v\ sigma U\ lh.sx.updl S X v U, B v = Kont U.
+% vcj.havocG — Vcgen/Vcgen.lean:L528
+lh.vcj _ (ac.havocg X) Kont S _ (vc.all "v" "Int" B) :-
+  pi v\ sigma U\ lh.sx.updg S X v U, B v = Kont U.
+% vcj.assert — Vcgen/Vcgen.lean:L529
+lh.vcj (ix _ _ As _ _ _ _ _) (ac.assert B) Kont S _ (vc.at "assert" N (vc.ok R V H G)) :-
+  N is As + 1, lh.bval B S V H, lh.vc.evalb B S R,
+  pi bv\ sigma L\ lh.vc.true.leaf bv L, G bv = vc.and L (vc.rest (Kont S)).
+% vcj.assume — Vcgen/Vcgen.lean:L531
+lh.vcj (ix _ _ _ Am _ _ _ _) (ac.assume B) Kont S _ (vc.at "assume" N (vc.ok R V H G)) :-
+  N is Am + 1, lh.bval B S V H, lh.vc.evalb B S R,
+  pi bv\ G bv = vc.hyp "assume" N (lx.eq bv (lx.t "true")) (vc.rest (Kont S)).
+% vcj.ret — Vcgen/Vcgen.lean:L534
+lh.vcj (ix _ _ _ _ Rt _ _ _) ac.ret _ S Q (vc.at "ret" N (vc.prop (lx.ap [Q, X]))) :-
+  N is Rt + 1, lh.x.ret S X.
+% vcj.retv — Vcgen/Vcgen.lean:L535
+lh.vcj (ix _ _ _ _ Rt _ _ _) (ac.retv E) _ S Q (vc.at "ret" N (vc.ok R V H B)) :-
+  N is Rt + 1, lh.val E S V H, lh.vc.evale E S R,
+  pi v\ sigma X\ lh.x.retv v S X, B v = vc.prop (lx.ap [Q, X]).
+% vcj.call — Vcgen/Vcgen.lean:L536
+lh.vcj (ix _ _ _ _ _ C _ _) (ac.call P As) Kont S _ (vc.at "call" N (vc.ok R (lx.list Vs) H B)) :-
+  N is C + 1, lh.vals As S Vs H, lh.vc.evala As S R, lh.sx.locs S L,
+  (pi e\ sigma U\ lh.vc.after e L U, K e = vc.rest (Kont U)),
+  pi vs\ sigma I\ lh.vc.i0 S vs I, lh.vc.callvc P I N K (B vs).
+% vcj.lcall — Vcgen/Vcgen.lean:L540
+lh.vcj (ix _ _ _ _ _ C _ _) (ac.lcall X P As) Kont S _ (vc.at "call" N (vc.ok R (lx.list Vs) H B)) :-
+  N is C + 1, lh.vals As S Vs H, lh.vc.evala As S R, lh.sx.locs S L, lh.nm X XN,
+  (pi e\ pi v\ sigma U\ lh.vc.after e (lx.ap [lx.t "LHL.upd", L, XN, v]) U,
+     W e v = vc.rest (Kont U)),
+  pi vs\ sigma I K\ lh.vc.i0 S vs I, (pi e\ lh.vc.retthen P N I e (W e) (K e)),
+    lh.vc.callvc P I N K (B vs).
+% vcj.seq — Vcgen/Vcgen.lean:L544
+lh.vcj K (ac.seq C1 C2) Kont S Q V :-
+  lh.ix.add K {lh.ac.ix C1} K2,
+  (pi s\ lh.vcj K2 C2 Kont s Q (V2 s)),
+  lh.vcj K C1 V2 S Q V.
+% vcj.ite_none — Vcgen/Vcgen.lean:L546
+lh.vcj K (ac.ite B C1 C2 none) Kont S Q
+    (vc.and (vc.at "if" N (vc.ok R V H G)) (vc.all "σ" "LHL.State" J)) :-
+  lh.ix.cond K K1, K1 = ix _ _ _ _ _ _ N _, lh.ix.add K1 {lh.ac.ix C1} K2,
+  lh.bval B S V H, lh.vc.evalb B S R,
+  lh.vcj K1 C1 (_\ vc.true) S Q V1,
+  lh.vcj K2 C2 (_\ vc.true) S Q V2,
+  (pi bv\ G bv = vc.and (vc.hyp "cond" N (lx.eq bv (lx.t "true")) (vc.lbl "then" (vc.rest V1)))
+                        (vc.hyp "cond" N (lx.eq bv (lx.t "false")) (vc.lbl "else" (vc.rest V2)))),
+  Jn is "join" ^ {lh.i2s N},
+  pi s\ sigma Rl\ lh.rel K (ac.ite B C1 C2 none) S s Rl, J s = vc.imp Jn Rl (Kont s).
+% vcj.ite_some — Vcgen/Vcgen.lean:L554 (a cut: λHoare certificates hold none, the clause is
+% kept so that every equation has its clause, and refuses)
+lh.vcj _ (ac.ite _ _ _ (some _)) _ _ _ _ :- lh.ctx.proc P,
+  lh.fail.json "cut" P 0 "vcj.ite_some — Vcgen/Vcgen.lean:L554" "".
+% vcj.whileDo — Vcgen/Vcgen.lean:L568
+lh.vcj (ix A St As Am Rt C Cd L) (ac.while I B Body) Kont S Q
+    (vc.at "while" N (vc.and (vc.lbl "entry" (vc.prop IS)) (vc.all "σw" "LHL.State" W))) :-
+  N is L + 1, K1 = ix A St As Am Rt C Cd N, lh.vc.inv I S IS,
+  (pi t\ pi s\ sigma It Ft\ lh.vc.inv I s It, lh.vc.frame Body S s Ft,
+     Kb t s = vc.at "while" N (vc.and (vc.lbl "inductive" (vc.prop It))
+                                       (vc.lbl "inductive" (vc.lbl "frame" (vc.prop Ft))))),
+  pi t\ sigma It Ft V H R VB\ lh.vc.inv I t It, lh.vc.frame Body S t Ft,
+    lh.bval B t V H, lh.vc.evalb B t R,
+    lh.vcj K1 Body (Kb t) t Q VB,
+    W t = vc.hyp "inv" N It (vc.hyp "wframe" N Ft (vc.ok R V H (bv\
+            vc.and (vc.hyp "guard" N (lx.eq bv (lx.t "true")) (vc.rest VB))
+                   (vc.hyp "guard" N (lx.eq bv (lx.t "false")) (vc.rest (Kont t)))))).
+
+% `bv = true` with `bv` a literal `true`: `rfl`; otherwise a leaf.
+pred lh.vc.true.leaf i:lx, o:vc.
+lh.vc.true.leaf (lx.t "true") (vc.rfl (lx.eq (lx.t "true") (lx.t "true"))) :- !.
+lh.vc.true.leaf BV (vc.prop (lx.eq BV (lx.t "true"))).
+
+% `callVC F Γ p i n k` (Vcgen/Vcgen.lean:L435), unfolded.
+pred lh.vc.callvc i:string, i:lx, i:int, i:(lx -> vc), o:vc.
+lh.vc.callvc P I N K
+    (vc.and (vc.lbl "callee" (vc.rfl (lx.eq (lx.ap [lx.t "Option.isSome", lx.ap [F, PN]]) (lx.t "true"))))
+      (vc.and (vc.lbl "pre" (vc.prop (lx.ap [lx.t "LHL.Contract.pre", lx.ap [G, PN], I])))
+        (vc.all "e" "LHL.Exit" (e\ vc.hyp "callpost" N
+           (lx.ap [lx.t "LHL.Contract.post", lx.ap [G, PN], I, e]) (K e))))) :-
+  lh.vc.F F, lh.vc.G G, lh.nm P PN.
+
+% `retThen e k` (Vcgen/Vcgen.lean:L441): through the callee's `returning` contract, or a leaf.
+pred lh.vc.retthen i:string, i:int, i:lx, i:lx, i:(lx -> vc), o:vc.
+lh.vc.retthen P N I E K (vc.ret E I N Pre Post K) :- lh.vc.ctx.contract P "returning" Pre Post, !.
+lh.vc.retthen _ _ _ E K (vc.retl E K).
+
+% ---------------------------------------------------------------------------------------------
+% Printing the conditions, as `vcj` states them.
+
+pred lh.vc.lx i:vc, o:lx.
+lh.vc.lx (vc.at Kd N V) (lx.ap [lx.t "LHL.Vcgen.At", lx.t {lh.str Kd}, lx.t {lh.i2s N}, {lh.vc.lx V}]).
+lh.vc.lx (vc.lbl T V) (lx.ap [lx.t "LHL.Vcgen.Lbl", lx.t {lh.str T}, {lh.vc.lx V}]).
+lh.vc.lx (vc.rest V) (lx.ap [lx.t "LHL.Vcgen.Rest", {lh.vc.lx V}]).
+lh.vc.lx (vc.and A B) (lx.and {lh.vc.lx A} {lh.vc.lx B}).
+lh.vc.lx (vc.hyp Kd N H V) (lx.imp {lh.vc.hypf Kd N H} {lh.vc.lx V}).
+lh.vc.lx (vc.imp _ H V) (lx.imp H {lh.vc.lx V}).
+lh.vc.lx (vc.all X T F) (lx.all X T G) :- pi x\ lh.vc.lx (F x) (G x).
+lh.vc.lx (vc.ok Rx _ _ F) (lx.ap [lx.t "LHL.Vcgen.OkThen", Rx, lx.lam "v" G]) :- pi v\ lh.vc.lx (F v) (G v).
+lh.vc.lx (vc.ret E _ _ _ _ F) (lx.ap [lx.t "LHL.Vcgen.retThen", E, lx.lam "v" G]) :- pi v\ lh.vc.lx (F v) (G v).
+lh.vc.lx (vc.retl E F) (lx.ap [lx.t "LHL.Vcgen.retThen", E, lx.lam "v" G]) :- pi v\ lh.vc.lx (F v) (G v).
+lh.vc.lx (vc.prop P) P.
+lh.vc.lx (vc.rfl P) P.
+lh.vc.lx vc.true lx.true.
+
+% ---------------------------------------------------------------------------------------------
+% The proof skeleton.  `lh.vc.proof V Path N0 N Tags Pf`: `Pf` proves the conditions `V`, with
+% holes `?lhV<n>` for `N0 ≤ n < N`; `Tags` pairs each hole with its marker path.
+
+pred lh.vc.proof i:vc, i:list string, i:int, o:int, o:list (pair int string), o:lx.
+lh.vc.proof (vc.at Kd N V) P N0 N1 Ts Pf :- !,
+  S is Kd ^ {lh.i2s N}, lh.vc.proof V [S|P] N0 N1 Ts Pf.
+lh.vc.proof (vc.lbl T V) P N0 N1 Ts Pf :- !, lh.vc.proof V [T|P] N0 N1 Ts Pf.
+% `Rest`: the rest of the body; its goals are named from the body again (LHL's tags).
+lh.vc.proof (vc.rest V) _ N0 N1 Ts Pf :- !, lh.vc.proof V [] N0 N1 Ts Pf.
+lh.vc.proof (vc.and A B) P N0 N2 Ts (lx.ap [lx.t "And.intro", PA, PB]) :- !,
+  lh.vc.proof A P N0 N1 TA PA, lh.vc.proof B P N1 N2 TB PB, std.append TA TB Ts.
+lh.vc.proof (vc.hyp Kd N _ V) P N0 N1 Ts (lx.lamx Nm PV) :- !,
+  Nm is Kd ^ {lh.i2s N}, lh.vc.proof V P N0 N1 Ts PV.
+lh.vc.proof (vc.imp Nm _ V) P N0 N1 Ts (lx.lamx Nm PV) :- !, lh.vc.proof V P N0 N1 Ts PV.
+lh.vc.proof (vc.all X _ F) P N0 N1 Ts (lx.lam X G) :- !,
+  pi x\ lh.vc.proof (F x) P N0 N1 Ts (G x).
+lh.vc.proof (vc.ok _ V how.rfl F) P N0 N1 Ts Pf :- !, lh.vc.proof (F V) P N0 N1 Ts Pf.
+lh.vc.proof (vc.ok _ V how.obl F) P N0 N2 [pr N0 Tag|Ts]
+    (lx.ap [lx.t "LambdaHoare.Vcgen.okThen_of", lx.named "v" V, lx.nhole H, PF]) :- !,
+  lh.vc.tag ["eval"|P] Tag, lh.vc.hole N0 H, N1 is N0 + 1, lh.vc.proof (F V) P N1 N2 Ts PF.
+lh.vc.proof (vc.ret E I N Pre Post F) P N0 N1 Ts
+    (lx.ap [lx.t "LambdaHoare.Vcgen.retThen_returning", lx.named "pre" (lx.t Pre),
+            lx.named "post" (lx.t Post), lx.named "i" I, lx.named "e" E, lx.t CP,
+            lx.lam "v" (v\ lx.lamx "σe" (lx.lamx "he" (lx.lamx "hpost" (G v))))]) :- !,
+  CP is "callpost" ^ {lh.i2s N},
+  pi v\ lh.vc.proof (F v) P N0 N1 Ts (G v).
+lh.vc.proof V P N0 N1 [pr N0 Tag] (lx.nhole H) :- lh.vc.leaf V, !,
+  lh.vc.tag P Tag, lh.vc.hole N0 H, N1 is N0 + 1.
+lh.vc.proof (vc.rfl _) _ N N [] (lx.t "rfl") :- !.
+lh.vc.proof vc.true _ N N [] (lx.t "True.intro") :- !.
+
+pred lh.vc.leaf i:vc.
+lh.vc.leaf (vc.prop _).
+lh.vc.leaf (vc.retl _ _).
+
+pred lh.vc.tagstr i:pair int string, o:string.
+lh.vc.tagstr (pr Hn Tg) S :- lh.i2s Hn HS, S is HS ^ "=" ^ Tg.
+
+pred lh.vc.hole i:int, o:string.
+lh.vc.hole N H :- H is "lhV" ^ {lh.i2s N}.
+pred lh.vc.tag i:list string, o:string.
+lh.vc.tag P T :- lh.ctx.proc Pr, std.rev P R, std.string.concat "." [Pr|R] T.
+
+% ---------------------------------------------------------------------------------------------
+% The query of `lh_vcgen` for one body: the procedure `Proc` of `ProgT`, its invariants (Lean
+% local names), the certificate's contracts and the postcondition `Q`.  `Vc` is the conditions'
+% source, `Pf` the skeleton's, `Tags` the holes' tags (`n=tag;…`), `NL` the leaves.
+
+pred lh.vc.q i:term, i:string, i:list string, i:list lh.cinfo, i:string, i:string, o:string,
+  o:string, o:string, o:int.
+lh.vc.q ProgT Proc Invs Cs Q Inject Vc Pf Tags NL :-
+  lh.reflect.prog ProgT Prog, lh.ctx.of Prog Proc "lh_s0" Invs Cs Body Cls, !,
+  std.map Invs (n\ x\ x = lx.t n) IL,
+  lh.annot Body IL [] AC _ _,
+  std.map Cs (c\ cl\ sigma N K Pre Post\ c = cinfo N K Pre Post, cl = lh.vc.ctx.contract N K Pre Post) CCls,
+  std.append Cls CCls Cls1,
+  Cls1 => (
+    (pi s\ sigma X\ lh.x.ok s X, Kont s = vc.lbl "post" (vc.prop (lx.ap [lx.t Q, X]))),
+    lh.vcj (ix 0 0 0 0 0 0 0 0) AC Kont {lh.vc.S0} (lx.t Q) V0,
+    lh.vc.inject Inject V0 V,
+    lh.vc.lx V VL, lh.print VL Vc,
+    lh.vc.proof V [] 0 NL TL PL, lh.print PL Pf),
+  std.map TL lh.vc.tagstr TS,
+  std.string.concat ";" TS Tags.
+
+% ---------------------------------------------------------------------------------------------
+% Fault injection, for the regression test that LHL's `vcj` wins (`lh.vcgen.inject`): the
+% conditions with every `wframe` hypothesis dropped, as a `vcj.whileDo` clause that forgot it.
+
+pred lh.vc.inject i:string, i:vc, o:vc.
+lh.vc.inject "" V V :- !.
+lh.vc.inject "drop-wframe" V W :- !, lh.vc.drop "wframe" V W.
+lh.vc.inject I _ _ :- M is "lh.vcgen.inject: unknown fault " ^ I, lean.error M.
+
+pred lh.vc.drop i:string, i:vc, o:vc.
+lh.vc.drop K (vc.hyp K _ _ V) W :- !, lh.vc.drop K V W.
+lh.vc.drop K (vc.hyp K1 N H V) (vc.hyp K1 N H W) :- !, lh.vc.drop K V W.
+lh.vc.drop K (vc.at A N V) (vc.at A N W) :- !, lh.vc.drop K V W.
+lh.vc.drop K (vc.lbl A V) (vc.lbl A W) :- !, lh.vc.drop K V W.
+lh.vc.drop K (vc.rest V) (vc.rest W) :- !, lh.vc.drop K V W.
+lh.vc.drop K (vc.and A B) (vc.and A1 B1) :- !, lh.vc.drop K A A1, lh.vc.drop K B B1.
+lh.vc.drop K (vc.imp N H V) (vc.imp N H W) :- !, lh.vc.drop K V W.
+lh.vc.drop K (vc.all X T F) (vc.all X T G) :- !, pi x\ lh.vc.drop K (F x) (G x).
+lh.vc.drop K (vc.ok R V H F) (vc.ok R V H G) :- !, pi x\ lh.vc.drop K (F x) (G x).
+lh.vc.drop K (vc.ret E I N P Q F) (vc.ret E I N P Q G) :- !, pi x\ lh.vc.drop K (F x) (G x).
+lh.vc.drop K (vc.retl E F) (vc.retl E G) :- !, pi x\ lh.vc.drop K (F x) (G x).
+lh.vc.drop _ V V.

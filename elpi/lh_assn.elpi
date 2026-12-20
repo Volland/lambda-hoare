@@ -212,6 +212,7 @@ type lx.list list lx -> lx.                      % `([a, …] : List Int)`
 type lx.geti lx -> lx -> lx.                     % `((l)[(i).toNat]?.getD 0)`
 type lx.true lx.                                 % `True`
 type lx.named string -> lx -> lx.                % `(x := a)`, a named argument
+type lx.lamx string -> lx -> lx.                 % `fun x => b`, `x` named as given, unused in `b`
 
 % ---------------------------------------------------------------------------------------------
 % Printing.  A bound variable prints as its hint and the binder depth.
@@ -246,6 +247,7 @@ lh.pp D (lx.list L) S :- !, std.map L (lh.pp D) Ss, std.string.concat ", " Ss S0
 lh.pp D (lx.geti L I) S :- !, lh.pp D L SL, lh.pp D I SI,
   S is "((" ^ SL ^ ")[(" ^ SI ^ ").toNat]?.getD 0)".
 lh.pp _ lx.true "True" :- !.
+lh.pp D (lx.lamx N B) S :- !, lh.pp D B SB, S is "(fun " ^ N ^ " => " ^ SB ^ ")".
 lh.pp _ X _ :- term_to_string X XS, M is "lh.pp: cannot print " ^ XS, lean.error M.
 
 pred lh.pp.bind i:int, i:string, i:(lx -> lx), o:string, o:string.

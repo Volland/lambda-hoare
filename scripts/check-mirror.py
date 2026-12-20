@@ -17,6 +17,13 @@ listed, sorted, and the exit status is 1.
       constructor of LHL.WP.WpD (WP/WP.lean) and LHL.Hoare.HoareP (Hoare/Hoare.lean) has exactly
       one clause header `% WpD.<ctor> — WP/WP.lean:L<n>` / `% HoareP.<ctor> — Hoare/Hoare.lean:L<n>`
       (text may follow the line, e.g. the helper the clause emits)
+  python3 -I scripts/check-mirror.py --vcgen    check the VCGen clauses instead (M4): every defining
+      equation of LHL.Vcgen.vcj, LHL.Vcgen.rel and LHL.Vcgen.annotAux (Vcgen/Vcgen.lean) has exactly
+      one clause header `% vcj.<case> — Vcgen/Vcgen.lean:L<n>` (`ite_none`/`ite_some` for vcj's two
+      conditional equations)
+  python3 -I scripts/check-mirror.py --opsem    check the opsem rule library instead (M4): every
+      BigStep constructor (Core.lean) is inverted exactly once in LambdaHoare/Opsem/Rules.lean,
+      under a header `-- BigStep.<ctor> — Core.lean:L<n>` (`--rules F` reads F instead)
 
 Standard library only (Python 3.11).
 """
@@ -184,6 +191,71 @@ def proof_main(lhl, clauses) -> int:
     return 1 if problems else 0
 
 
+# @tg: implements:: [[openspec:lh-vcgen#VC clauses mirror vcj]]
+VC_HEADER = re.compile(r"^%\s*((?:vcj|rel|annotAux)\.\w+)\s+—\s+([\w/]+\.lean):L(\d+)\b")
+VC_FUNS = [("vcj", r"def vcj "), ("rel", r"def rel "), ("annotAux", r"def annotAux ")]
+
+
+def vcgen_sources(lhl: pathlib.Path):
+    lines = (lhl / "LHL" / "Vcgen" / "Vcgen.lean").read_text().splitlines()
+    exp = {}
+    for fn, pat in VC_FUNS:
+        s, e = block(lines, pat, stop=lambda l: l.startswith(("def ", "theorem ", "/-", "inductive ", "end ")))
+        for i in range(s + 1, e):
+            m = re.match(r"  \| (?:[\w_]+, )?\.(\w+)\b(.*)", lines[i])
+            if not m:
+                continue
+            case = m.group(1)
+            if fn == "vcj" and case == "ite":
+                case = "ite_some" if "(some" in m.group(2) else "ite_none"
+            exp[f"{fn}.{case}"] = ("Vcgen/Vcgen.lean", i + 1)
+    return exp
+
+
+def vcgen_main(lhl, clauses) -> int:
+    expected = vcgen_sources(lhl)
+    found = {}
+    for f in clauses:
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            m = VC_HEADER.match(line)
+            if m:
+                found.setdefault(m.group(1), []).append((f, n, m.group(2), m.group(3)))
+    problems = []
+    for key, (file, line) in sorted(expected.items()):
+        hits = found.get(key, [])
+        if not hits:
+            problems.append(f"missing: LHL.Vcgen.{key} (LHL/{file}:{line})")
+        elif len(hits) > 1:
+            problems.append(f"duplicate: LHL.Vcgen.{key} at " + ", ".join(f"{h[0].name}:{h[1]}" for h in hits))
+        elif hits[0][2] != file or hits[0][3] != str(line):
+            problems.append(f"mislined: LHL.Vcgen.{key} header L{hits[0][3]}, source LHL/{file}:{line}")
+    for key in sorted(set(found) - set(expected)):
+        problems.append(f"extra: {key} at {found[key][0][0].name}:{found[key][0][1]}")
+    def count(fn):
+        keys = [k for k in expected if k.startswith(fn + ".")]
+        return f"{sum(1 for k in keys if len(found.get(k, [])) == 1)}/{len(keys)}"
+    print(f"vcj {count('vcj')}, rel {count('rel')}, annotAux {count('annotAux')}")
+    for p in sorted(problems):
+        print(p)
+    return 1 if problems else 0
+
+
+# @tg: implements:: [[openspec:lh-opsem#Safe rules by BigStep inversion]]
+OPSEM_HEADER = re.compile(r"^\s*--\s*(BigStep\.\w+)\s+—\s+([\w/]+\.lean):L(\d+)\b")
+
+
+def opsem_main(lhl, rules: pathlib.Path) -> int:
+    _, exp = sources(lhl)
+    expected = {k: v for k, v in exp.items() if k.startswith("BigStep.")}
+    found = scan(OPSEM_HEADER, [rules])
+    problems = audit(expected, found, "inversion")
+    ok = sum(1 for k in expected if len(found.get(k, [])) == 1)
+    print(f"BigStep {ok}/{len(expected)} inverted")
+    for p in sorted(problems):
+        print(p)
+    return 1 if problems else 0
+
+
 def main(argv) -> int:
     lhl = ROOT / ".lake" / "packages" / "LHL"
     if "--root" in argv:
@@ -194,6 +266,12 @@ def main(argv) -> int:
     clauses = [f for f in elpi if f.name != "lh_ast.elpi"]
     if "--proof" in argv:
         return proof_main(lhl, clauses)
+    if "--vcgen" in argv:
+        return vcgen_main(lhl, clauses)
+    if "--opsem" in argv:
+        rules = pathlib.Path(argv[argv.index("--rules") + 1]) if "--rules" in argv else \
+            ROOT / "LambdaHoare" / "Opsem" / "Rules.lean"
+        return opsem_main(lhl, rules)
     decls, expected = sources(lhl)
     if "--fix" in argv:
         fix(decls, scan(TYPE_DECL, ast))

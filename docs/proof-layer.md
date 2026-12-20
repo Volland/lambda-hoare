@@ -10,6 +10,8 @@ and the kernel checks the result. ELPI and the tactics are untrusted.
 A theorem holds of the program under LHL's semantics (LHL @1cd8c69). A failure shows nothing about
 the program: the certificate or a tactic was too weak.
 
+The same certificates serve `lh_vcgen` (`docs/vcgen.md`) and `lh_opsem` (`docs/opsem.md`).
+
 ```lean
 import LHL.WP.WPHelpers     -- the arm's scope module first (#arm-imports)
 import LambdaHoare.WP
@@ -121,10 +123,12 @@ outside the hoare arm.
 
 ## Arm imports
 
-`#lh_arm_check wp thm` and `#lh_arm_check hoare thm` repeat LHL's grading check C7: every constant
-of the proof must be in the arm's import scope and must not be forbidden (`arms/<arm>.json`).
-Lean realizes the equation and `simp` lemmas of a definition (`_simp_N`) in whichever module needs
-them first. A file that imports `LambdaHoare.WP` before `LHL.Hoare.HoareHelpers` can therefore
-leave a Hoare proof depending on a lemma whose home is the wrong arm. Import the arm's scope module
-first (`LHL.WP.WPHelpers` or `LHL.Hoare.HoareHelpers`), as a graded submission does. LHL's own
-`lhl-check` (M5) wins any disagreement.
+`#lh_arm_check <arm> thm` repeats LHL's grading check C7 for `wp`, `hoare`, `vcgen` and `opsem`:
+every constant of the proof must be in the arm's import scope and must not be forbidden
+(`arms/<arm>.json`). Lean realizes some lemmas of a definition on demand (equation lemmas,
+`congr_simp`, `congr_eq_<n>`, `hcongr_<n>`, `splitter`, `_simp_<n>`) in whichever module needs them
+first, so a test file that imports several layers may find one in another layer's module. The arm
+check counts such a lemma as its definition's, as `grade/LhlCheck.lean:166` does for equation
+lemmas; a lemma realized for a proof of the same module (`thm._simp_1_2`) is the proof's own. Import
+the arm's scope module first (`LHL.WP.WPHelpers`, `LHL.Hoare.HoareHelpers`), as a graded submission
+does. LHL's own `lhl-check` (M5) wins any disagreement.

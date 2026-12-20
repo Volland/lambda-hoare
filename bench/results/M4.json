@@ -1,0 +1,494 @@
+{
+  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
+  "machine": "Darwin arm64 arm",
+  "note": "Theorems hold of the programs under LHL's semantics. VCGen: the ELPI conditions are checked against LHL.Vcgen.vcj by definitional equality before any proof is built (defeq_ms per body). Opsem: SafeD terms from M3's WP clauses, sound by induction on LHL.BigStep (safe_of). reference: LHL's own proofs of the same programs.",
+  "opsem_rules_lines": 555,
+  "reference": [
+    {
+      "method": "vcgen",
+      "program": "arrayMax",
+      "term_dag": 7936,
+      "term_tree": 2187280,
+      "theorems": [
+        "LHL.Vcgen.Examples.arrayMax_vc"
+      ]
+    },
+    {
+      "method": "vcgen",
+      "program": "factProg",
+      "term_dag": 10226,
+      "term_tree": 1090650,
+      "theorems": [
+        "LHL.Vcgen.Examples.fact_vc",
+        "LHL.Vcgen.Examples.factMain_vc"
+      ]
+    },
+    {
+      "method": "vcgen",
+      "program": "clampProg",
+      "term_dag": 10814,
+      "term_tree": 2382293,
+      "theorems": [
+        "LHL.Vcgen.Examples.clamp_program_vc"
+      ]
+    },
+    {
+      "method": "opsem",
+      "program": "svSafe",
+      "term_dag": 782,
+      "term_tree": 7887,
+      "theorems": [
+        "LHL.Examples.svSafe_holds"
+      ]
+    },
+    {
+      "method": "opsem",
+      "program": "clampProg",
+      "term_dag": 3779,
+      "term_tree": 57934,
+      "theorems": [
+        "LHL.Examples.clamp_holds",
+        "LHL.Examples.clampMain_holds"
+      ]
+    },
+    {
+      "method": "opsem",
+      "program": "factProg",
+      "term_dag": 3264,
+      "term_tree": 38532,
+      "theorems": [
+        "LHL.Examples.fact_holds",
+        "LHL.Examples.factMain_holds"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "checked": true,
+      "closed_by": {
+        "using": 1,
+        "vc_arith | omega | simp_all": 6
+      },
+      "conditions_chars": {
+        "main": 3116
+      },
+      "defeq_ms": {
+        "main": 4
+      },
+      "elaboration_ms": 1813,
+      "heartbeats": 31287,
+      "kernel_ms": 85,
+      "method": "vcgen",
+      "name": "arrayMax_vcgen_ok",
+      "not_closed": 0,
+      "program": "arrayMax",
+      "residual_goals": 7,
+      "rule_applications": 0,
+      "skeleton_chars": {
+        "main": 690
+      },
+      "tactic_ms": null,
+      "term_dag": 7330,
+      "term_tree": 437801,
+      "using": true,
+      "wall_ms": 4263
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "using": 2,
+        "vc_arith | omega | simp_all": 4
+      },
+      "conditions_chars": {
+        "fact": 2095,
+        "main": 834
+      },
+      "defeq_ms": {
+        "fact": 5,
+        "main": 3
+      },
+      "elaboration_ms": 1813,
+      "heartbeats": 29881,
+      "kernel_ms": 43,
+      "method": "vcgen",
+      "name": "factProg_vcgen_ok",
+      "not_closed": 0,
+      "program": "factProg",
+      "residual_goals": 6,
+      "rule_applications": 0,
+      "skeleton_chars": {
+        "fact": 410,
+        "main": 326
+      },
+      "tactic_ms": null,
+      "term_dag": 8503,
+      "term_tree": 479363,
+      "using": true,
+      "wall_ms": 3980
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "vc_arith | omega | simp_all": 6
+      },
+      "conditions_chars": {
+        "clamp": 1869,
+        "main": 891
+      },
+      "defeq_ms": {
+        "clamp": 2,
+        "main": 4
+      },
+      "elaboration_ms": 1603,
+      "heartbeats": 24247,
+      "kernel_ms": 56,
+      "method": "vcgen",
+      "name": "clampProg_vcgen_ok",
+      "not_closed": 0,
+      "program": "clampProg",
+      "residual_goals": 6,
+      "rule_applications": 0,
+      "skeleton_chars": {
+        "clamp": 198,
+        "main": 352
+      },
+      "tactic_ms": null,
+      "term_dag": 9124,
+      "term_tree": 632534,
+      "using": false,
+      "wall_ms": 3810
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "using": 2,
+        "vc_arith | omega | simp_all": 8
+      },
+      "conditions_chars": {
+        "find": 2448,
+        "main": 2510
+      },
+      "defeq_ms": {
+        "find": 3,
+        "main": 5
+      },
+      "elaboration_ms": 3546,
+      "heartbeats": 61047,
+      "kernel_ms": 140,
+      "method": "vcgen",
+      "name": "searchProg_vcgen_ok",
+      "not_closed": 0,
+      "program": "searchProg",
+      "residual_goals": 10,
+      "rule_applications": 0,
+      "skeleton_chars": {
+        "find": 509,
+        "main": 383
+      },
+      "tactic_ms": null,
+      "term_dag": 14149,
+      "term_tree": 1200206,
+      "using": true,
+      "wall_ms": 5889
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "(opsem_eval_omega <;> omega)": 2,
+        "omega": 1
+      },
+      "elaboration_ms": 873,
+      "heartbeats": 12692,
+      "kernel_ms": 9,
+      "method": "opsem",
+      "name": "svSafe_opsem_ok",
+      "not_closed": 0,
+      "opsem_rules": [
+        "LambdaHoare.Opsem.Eval.and_true_iff",
+        "LambdaHoare.Opsem.Eval.band",
+        "LambdaHoare.Opsem.Eval.intCmp",
+        "LambdaHoare.Opsem.Eval.ite_ok",
+        "LambdaHoare.Opsem.ProcSD",
+        "LambdaHoare.Opsem.ProgramSD",
+        "LambdaHoare.Opsem.SafeD",
+        "LambdaHoare.Opsem.SafeD.assert",
+        "LambdaHoare.Opsem.SafeD.assume_false",
+        "LambdaHoare.Opsem.SafeD.assume_iff",
+        "LambdaHoare.Opsem.SafeD.assume_true",
+        "LambdaHoare.Opsem.SafeD.call",
+        "LambdaHoare.Opsem.SafeD.casesOn",
+        "LambdaHoare.Opsem.SafeD.gassign",
+        "LambdaHoare.Opsem.SafeD.havocG",
+        "LambdaHoare.Opsem.SafeD.havocL",
+        "LambdaHoare.Opsem.SafeD.ite_false",
+        "LambdaHoare.Opsem.SafeD.ite_true",
+        "LambdaHoare.Opsem.SafeD.lassign",
+        "LambdaHoare.Opsem.SafeD.lcall",
+        "LambdaHoare.Opsem.SafeD.rec",
+        "LambdaHoare.Opsem.SafeD.ret",
+        "LambdaHoare.Opsem.SafeD.retv",
+        "LambdaHoare.Opsem.SafeD.seq",
+        "LambdaHoare.Opsem.SafeD.skip",
+        "LambdaHoare.Opsem.SafeD.store",
+        "LambdaHoare.Opsem.SafeD.whileDo",
+        "LambdaHoare.Opsem.Valid",
+        "LambdaHoare.Opsem.holds_of_specs",
+        "LambdaHoare.Opsem.onOk",
+        "LambdaHoare.Opsem.safe_of",
+        "LambdaHoare.Opsem.specContracts",
+        "LambdaHoare.Opsem.specContracts_valid",
+        "LambdaHoare.Opsem.specOf"
+      ],
+      "program": "svSafe",
+      "residual_goals": 3,
+      "rule_applications": 0,
+      "tactic_ms": null,
+      "term_dag": 1839,
+      "term_tree": 27542,
+      "using": false,
+      "wall_ms": 3077
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "(opsem_eval_omega <;> omega)": 1,
+        "omega": 2,
+        "using": 4
+      },
+      "elaboration_ms": 2911,
+      "heartbeats": 64211,
+      "kernel_ms": 78,
+      "method": "opsem",
+      "name": "arrayMax_opsem_ok",
+      "not_closed": 0,
+      "opsem_rules": [
+        "LambdaHoare.Opsem.Eval.aread",
+        "LambdaHoare.Opsem.Eval.intCmp",
+        "LambdaHoare.Opsem.Eval.ite_bind",
+        "LambdaHoare.Opsem.Eval.ite_error_right_eq_ok",
+        "LambdaHoare.Opsem.ProcSD",
+        "LambdaHoare.Opsem.ProgramSD",
+        "LambdaHoare.Opsem.SafeD",
+        "LambdaHoare.Opsem.SafeD.assert",
+        "LambdaHoare.Opsem.SafeD.assume_false",
+        "LambdaHoare.Opsem.SafeD.assume_true",
+        "LambdaHoare.Opsem.SafeD.call",
+        "LambdaHoare.Opsem.SafeD.casesOn",
+        "LambdaHoare.Opsem.SafeD.gassign",
+        "LambdaHoare.Opsem.SafeD.havocG",
+        "LambdaHoare.Opsem.SafeD.havocL",
+        "LambdaHoare.Opsem.SafeD.ite_cases",
+        "LambdaHoare.Opsem.SafeD.ite_false",
+        "LambdaHoare.Opsem.SafeD.ite_true",
+        "LambdaHoare.Opsem.SafeD.lassign",
+        "LambdaHoare.Opsem.SafeD.lcall",
+        "LambdaHoare.Opsem.SafeD.rec",
+        "LambdaHoare.Opsem.SafeD.ret",
+        "LambdaHoare.Opsem.SafeD.retv",
+        "LambdaHoare.Opsem.SafeD.seq",
+        "LambdaHoare.Opsem.SafeD.skip",
+        "LambdaHoare.Opsem.SafeD.store",
+        "LambdaHoare.Opsem.SafeD.whileDo",
+        "LambdaHoare.Opsem.Valid",
+        "LambdaHoare.Opsem.holds_of_specs",
+        "LambdaHoare.Opsem.onOk",
+        "LambdaHoare.Opsem.safe_of",
+        "LambdaHoare.Opsem.specContracts",
+        "LambdaHoare.Opsem.specContracts_valid",
+        "LambdaHoare.Opsem.specOf"
+      ],
+      "program": "arrayMax",
+      "residual_goals": 7,
+      "rule_applications": 0,
+      "tactic_ms": null,
+      "term_dag": 8504,
+      "term_tree": 287831,
+      "using": true,
+      "wall_ms": 5157
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "(opsem_eval_omega <;> omega)": 1,
+        "omega": 2,
+        "using": 2
+      },
+      "elaboration_ms": 1393,
+      "heartbeats": 24435,
+      "kernel_ms": 12,
+      "method": "opsem",
+      "name": "factProg_opsem_ok",
+      "not_closed": 0,
+      "opsem_rules": [
+        "LambdaHoare.Opsem.Eval.assignParams_cons",
+        "LambdaHoare.Opsem.Eval.assignParams_nil",
+        "LambdaHoare.Opsem.Eval.intCmp",
+        "LambdaHoare.Opsem.ProcSD",
+        "LambdaHoare.Opsem.ProgramSD",
+        "LambdaHoare.Opsem.SafeD",
+        "LambdaHoare.Opsem.SafeD.assert",
+        "LambdaHoare.Opsem.SafeD.assume_false",
+        "LambdaHoare.Opsem.SafeD.assume_true",
+        "LambdaHoare.Opsem.SafeD.call",
+        "LambdaHoare.Opsem.SafeD.casesOn",
+        "LambdaHoare.Opsem.SafeD.gassign",
+        "LambdaHoare.Opsem.SafeD.havocG",
+        "LambdaHoare.Opsem.SafeD.havocL",
+        "LambdaHoare.Opsem.SafeD.ite_cases",
+        "LambdaHoare.Opsem.SafeD.ite_false",
+        "LambdaHoare.Opsem.SafeD.ite_true",
+        "LambdaHoare.Opsem.SafeD.lassign",
+        "LambdaHoare.Opsem.SafeD.lcall",
+        "LambdaHoare.Opsem.SafeD.lcall_returning",
+        "LambdaHoare.Opsem.SafeD.rec",
+        "LambdaHoare.Opsem.SafeD.ret",
+        "LambdaHoare.Opsem.SafeD.retv",
+        "LambdaHoare.Opsem.SafeD.seq",
+        "LambdaHoare.Opsem.SafeD.skip",
+        "LambdaHoare.Opsem.SafeD.store",
+        "LambdaHoare.Opsem.SafeD.whileDo",
+        "LambdaHoare.Opsem.Valid",
+        "LambdaHoare.Opsem.holds_of_specs",
+        "LambdaHoare.Opsem.onOk",
+        "LambdaHoare.Opsem.safe_of",
+        "LambdaHoare.Opsem.specContracts",
+        "LambdaHoare.Opsem.specContracts_valid",
+        "LambdaHoare.Opsem.specOf"
+      ],
+      "program": "factProg",
+      "residual_goals": 5,
+      "rule_applications": 0,
+      "tactic_ms": null,
+      "term_dag": 3888,
+      "term_tree": 57764,
+      "using": true,
+      "wall_ms": 3671
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "(opsem_eval_omega <;> omega)": 1,
+        "omega": 4
+      },
+      "elaboration_ms": 1279,
+      "heartbeats": 20976,
+      "kernel_ms": 33,
+      "method": "opsem",
+      "name": "clampProg_opsem_ok",
+      "not_closed": 0,
+      "opsem_rules": [
+        "LambdaHoare.Opsem.Eval.assignParams_cons",
+        "LambdaHoare.Opsem.Eval.assignParams_nil",
+        "LambdaHoare.Opsem.Eval.intCmp",
+        "LambdaHoare.Opsem.ProcSD",
+        "LambdaHoare.Opsem.ProgramSD",
+        "LambdaHoare.Opsem.SafeD",
+        "LambdaHoare.Opsem.SafeD.assert",
+        "LambdaHoare.Opsem.SafeD.assume_false",
+        "LambdaHoare.Opsem.SafeD.assume_true",
+        "LambdaHoare.Opsem.SafeD.call",
+        "LambdaHoare.Opsem.SafeD.casesOn",
+        "LambdaHoare.Opsem.SafeD.gassign",
+        "LambdaHoare.Opsem.SafeD.havocG",
+        "LambdaHoare.Opsem.SafeD.havocL",
+        "LambdaHoare.Opsem.SafeD.ite_cases",
+        "LambdaHoare.Opsem.SafeD.ite_false",
+        "LambdaHoare.Opsem.SafeD.ite_true",
+        "LambdaHoare.Opsem.SafeD.lassign",
+        "LambdaHoare.Opsem.SafeD.lcall",
+        "LambdaHoare.Opsem.SafeD.lcall_returning",
+        "LambdaHoare.Opsem.SafeD.rec",
+        "LambdaHoare.Opsem.SafeD.ret",
+        "LambdaHoare.Opsem.SafeD.retv",
+        "LambdaHoare.Opsem.SafeD.seq",
+        "LambdaHoare.Opsem.SafeD.skip",
+        "LambdaHoare.Opsem.SafeD.store",
+        "LambdaHoare.Opsem.SafeD.whileDo",
+        "LambdaHoare.Opsem.Valid",
+        "LambdaHoare.Opsem.holds_of_specs",
+        "LambdaHoare.Opsem.onOk",
+        "LambdaHoare.Opsem.safe_of",
+        "LambdaHoare.Opsem.specContracts",
+        "LambdaHoare.Opsem.specContracts_valid",
+        "LambdaHoare.Opsem.specOf"
+      ],
+      "program": "clampProg",
+      "residual_goals": 5,
+      "rule_applications": 0,
+      "tactic_ms": null,
+      "term_dag": 5985,
+      "term_tree": 148182,
+      "using": false,
+      "wall_ms": 3582
+    },
+    {
+      "checked": true,
+      "closed_by": {
+        "omega": 2,
+        "using": 6
+      },
+      "elaboration_ms": 3283,
+      "heartbeats": 69386,
+      "kernel_ms": 98,
+      "method": "opsem",
+      "name": "searchProg_opsem_ok",
+      "not_closed": 0,
+      "opsem_rules": [
+        "LambdaHoare.Opsem.Eval.aread",
+        "LambdaHoare.Opsem.Eval.assignParams_cons",
+        "LambdaHoare.Opsem.Eval.assignParams_nil",
+        "LambdaHoare.Opsem.Eval.band",
+        "LambdaHoare.Opsem.Eval.exists_ite_ok",
+        "LambdaHoare.Opsem.Eval.intCmp",
+        "LambdaHoare.Opsem.Eval.ite_bind",
+        "LambdaHoare.Opsem.Eval.ite_error_right_eq_ok",
+        "LambdaHoare.Opsem.ProcSD",
+        "LambdaHoare.Opsem.ProgramSD",
+        "LambdaHoare.Opsem.SafeD",
+        "LambdaHoare.Opsem.SafeD.assert",
+        "LambdaHoare.Opsem.SafeD.assume_false",
+        "LambdaHoare.Opsem.SafeD.assume_true",
+        "LambdaHoare.Opsem.SafeD.call",
+        "LambdaHoare.Opsem.SafeD.casesOn",
+        "LambdaHoare.Opsem.SafeD.gassign",
+        "LambdaHoare.Opsem.SafeD.havocG",
+        "LambdaHoare.Opsem.SafeD.havocL",
+        "LambdaHoare.Opsem.SafeD.ite_cases",
+        "LambdaHoare.Opsem.SafeD.ite_false",
+        "LambdaHoare.Opsem.SafeD.ite_true",
+        "LambdaHoare.Opsem.SafeD.lassign",
+        "LambdaHoare.Opsem.SafeD.lcall",
+        "LambdaHoare.Opsem.SafeD.lcall_returning",
+        "LambdaHoare.Opsem.SafeD.rec",
+        "LambdaHoare.Opsem.SafeD.ret",
+        "LambdaHoare.Opsem.SafeD.retv",
+        "LambdaHoare.Opsem.SafeD.seq",
+        "LambdaHoare.Opsem.SafeD.skip",
+        "LambdaHoare.Opsem.SafeD.store",
+        "LambdaHoare.Opsem.SafeD.whileDo",
+        "LambdaHoare.Opsem.Valid",
+        "LambdaHoare.Opsem.holds_of_specs",
+        "LambdaHoare.Opsem.onOk",
+        "LambdaHoare.Opsem.safe_of",
+        "LambdaHoare.Opsem.specContracts",
+        "LambdaHoare.Opsem.specContracts_valid",
+        "LambdaHoare.Opsem.specOf"
+      ],
+      "program": "searchProg",
+      "residual_goals": 8,
+      "rule_applications": 0,
+      "tactic_ms": null,
+      "term_dag": 10439,
+      "term_tree": 281637,
+      "using": true,
+      "wall_ms": 5581
+    }
+  ],
+  "totals": {
+    "checked": 9,
+    "theorems": 9,
+    "using": 6
+  }
+}

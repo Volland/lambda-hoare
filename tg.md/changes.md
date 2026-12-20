@@ -68,8 +68,14 @@ VCGen conditions computed in ELPI and checked against LHL's generator `vcj` by d
 
 - cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Certificates are LHL Annots in Lean files]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#VCs computed in ELPI, checked by definitional equality against vcj]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Opsem through a Safe rule library proved by BigStep inversion]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Certificate split for VCGen]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Opsem rules as an inductive with one soundness theorem]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Realized lemmas count as their definition's]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#M4 scenarios amended to the built layers]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m4-vcgen-opsem/`, Track A. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-20-m4-vcgen-opsem/`, Track A, capabilities `lh-vcgen`, `lh-opsem`. Status: archived, 2026-12-20. `lh_vcgen` proves `LHL.Vcgen.ProgramProvable` and `lh_opsem` proves `LHL.Holds` for `arrayMax`, `factProg`, `clampProg` and `searchProg` (and `svSafe` in opsem) from the M3 certificates, each axiom-clean and inside its arm; the ELPI conditions agree with `vcj` on every body. Measurements in `bench/results/M4.json`. See [[vcgen-rules]], [[opsem-rules]].
 
 ## M5 — Benchmarks
 

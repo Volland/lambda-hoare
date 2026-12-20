@@ -2,6 +2,29 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M4 — VCGen and opsem (`m4-vcgen-opsem`), 2026-12-20
+
+- `lh_vcgen` (`LambdaHoare/Vcgen.lean`, `elpi/lh_vcgen.elpi`) proves `LHL.Vcgen.ProgramProvable` by `ProgramProvable.intro A invs [] procs main` from the M3 certificates. ELPI mirrors LHL's `annotAux` (15 equations), `vcj` (16) and `rel` (15) clause by clause, keeping LHL's markers. It computes each body's conditions and a proof skeleton. Lean checks the conditions against `vcj` by definitional equality before building any proof: 2–5 ms per body. A mismatch names the first marker path (`vc mismatch at main/while1/wframe`), and a fault-injection option keeps that path tested. Residual goals are tagged as LHL names them (`main.while1.inductive`) and go through LHL's `vc_gen`, `vc_intros` and `vc_entry`, then `vc_arith | omega | simp_all`, then `using`. Options `lh.discharge`, `trace.lh.bench`; tactics `lh_goal_tags`, `lh_vcgen_close`. Errors follow M3's format and point to `docs/vcgen.md#loops`, `#calls` and `#residual-goals`.
+- `lh_opsem` (`LambdaHoare/Opsem.lean`, `elpi/lh_opsem.elpi`, rule library `LambdaHoare/Opsem/Rules.lean`, 555 lines, imports only `LHL.Opsem.Scope`) proves `LHL.Holds` within the opsem scope. M3's WP clauses build a `SafeD` derivation; a table maps each `WpD` rule to its `SafeD` rule. `safe_of` makes it `LHL.Safe` by induction on `BigStep`, inverting each of the 39 constructors once. Calls go through contracts (`procHolds_of_bodies`, by induction on call depth).
+- Theorems (all axiom-clean; each passes `#lh_arm_check` for its arm):
+  - `arrayMax`, `factProg`, `clampProg` and `searchProg` in VCGen (`tests/Vcgen.lean`). `using` is needed by three programs; `arrayMax` uses LHL's own exit proof.
+  - The same four plus `svSafe` in opsem (`tests/Opsem.lean`).
+  - The regression `store_oob_unsafe`.
+  - `tests/Axioms.lean` checks that the public theorems of `Rules.lean` and `Vcgen.lean` use only `propext`, `Classical.choice` and `Quot.sound`.
+- Scripts: `check-mirror.py --vcgen` (`vcj 16/16, rel 15/15, annotAux 15/15`) and `--opsem` (`BigStep 39/39 inverted`), with scenario tests; `list-lhl-names.py` 412/412.
+- `bench/run_m4.py` writes `bench/results/M4.json`. 9/9 theorems checked.
+  - VCGen: proof-term DAG 7330–14149 nodes against LHL's reference proofs' 7936–10814; kernel 43–140 ms.
+  - Opsem: 1839–10439 nodes against LHL's hand proofs' 782–3779.
+  - `opsem_rules_lines` 555 (at most 600).
+- Decisions accepted:
+  - The three D-M4 decisions.
+  - Opsem rules built as an inductive `SafeD` with one soundness theorem, instead of one `safe_*` lemma per command.
+  - The arm check counts realized lemmas (`congr_simp`, `splitter`, `_simp_<n>`, …) as their definition's when realized in another module.
+  - Seven scenarios amended to the layers as built (decision "M4 scenarios amended to the built layers"). Among them, the non-inductive-invariant example now uses a genuinely non-inductive invariant.
+- Docs: `docs/vcgen.md`, `docs/opsem.md`, `tg.md/architecture/vcgen-rules.md`, `opsem-rules.md`.
+- Ported from the first M4 run (`bb0d81d` on main) onto this line, by the owner's decision of 2026-12-20, with its scenario amendments; the VCGen clauses use M3's renamed `lh.sx.*` accessors. The three M4 entries left in `tg.md/decisions-proposed.md` are removed, as `decisions.md` accepts them.
+- Each theorem is about the program under LHL's semantics (LHL @1cd8c69), checked by the kernel.
+
 ## M3 — Proof layer: WP and Hoare (`m3-proof-layer`), 2026-12-20
 
 - `lh_wp` and `lh_hoare` (`LambdaHoare/WP.lean`, `LambdaHoare/Hoare.lean`, driver `LambdaHoare/Proof.lean`) prove `LHL.WP.ProgramProvable` and `LHL.Hoare.ProgramProvable`. ELPI builds the derivation, one clause per `WpD` constructor (`elpi/lh_wp.elpi`) and per `HoareP` constructor through LHL's backward rules (`elpi/lh_hoare.elpi`); every intermediate assertion is inferred by unification (second premise first). Lean closes residual goals with a fixed list per method, then the optional `using tac`. Options `trace.lh.proof`, `lh.print_term`, `lh.errors.json`, `lh.maxCandidates`.

@@ -5,7 +5,8 @@ Names come from the clause headers and declaration comments in elpi/*.elpi (`% B
 Core.lean:L431` names `LHL.BigStep.skip`; `% evalExpr.lit — …` names `LHL.evalExpr`; `% run.… —
 Interp/Sound.lean:…` names `LHL.Interp.run`), from string literals `"LHL.…"` in elpi/*.elpi, and
 from `LHL.…` identifiers in LambdaHoare/, tests/ and certs/ (proof-layer headers `% WpD.… — WP/…`
-and `% HoareP.… — Hoare/…` name `LHL.WP.WpD.…` and `LHL.Hoare.HoareP.…`). Each is resolved in the pinned LHL by Lean
+and `% HoareP.… — Hoare/…` name `LHL.WP.WpD.…` and `LHL.Hoare.HoareP.…`; VCGen headers
+`% vcj.… — Vcgen/…` name `LHL.Vcgen.vcj`, and M4's own list adds the markers and statements). Each is resolved in the pinned LHL by Lean
 itself (`lake env lean --stdin`): the longest prefix that is a constant counts, so `LHL.X.procs`
 resolves through the constant `LHL.X`; namespaces and module names count too. Upstream renames
 fail CI here.
@@ -21,6 +22,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HEADER = re.compile(r"%\s*([A-Za-z][\w.]*)\s+—\s+([\w/]+\.lean):L\d+")
 IDENT = re.compile(r"\bLHL(?:\.[A-Za-z_]\w*)+")
 CASE_FNS = ("evalExpr", "evalBExpr", "evalArgs", "IntBinOp.apply", "IntUnOp.apply")
+# The constants M4's layers are built against, named even where no file spells them out.
+M4_NAMES = ["LHL.Vcgen.vcj", "LHL.Vcgen.rel", "LHL.Vcgen.annotAux", "LHL.Vcgen.At", "LHL.Vcgen.Lbl",
+            "LHL.Vcgen.Rest", "LHL.Vcgen.Hyp", "LHL.Vcgen.Join", "LHL.Vcgen.InProc", "LHL.Vcgen.ProcVC",
+            "LHL.Vcgen.MainVC", "LHL.Vcgen.ProgramProvable.intro", "LHL.Safe", "LHL.ProcHolds",
+            "LHL.Holds", "LHL.BigStep"]
 
 
 def header_name(key: str, file: str) -> str:
@@ -30,6 +36,9 @@ def header_name(key: str, file: str) -> str:
         return "LHL.WP." + key
     if file.startswith("Hoare/"):
         return "LHL.Hoare." + key
+    # VCGen headers (M4): `% vcj.whileDo — Vcgen/Vcgen.lean:L568` names `LHL.Vcgen.vcj`
+    if file.startswith("Vcgen/"):
+        return "LHL.Vcgen." + key.split(".")[0]
     if file.startswith("Interp/"):
         return "LHL.Interp." + key.split(".")[0]
     for fn in CASE_FNS:
@@ -39,7 +48,7 @@ def header_name(key: str, file: str) -> str:
 
 
 def collect():
-    names = set()
+    names = set(M4_NAMES)
     for f in sorted((ROOT / "elpi").glob("*.elpi")):
         text = f.read_text()
         for m in HEADER.finditer(text):
