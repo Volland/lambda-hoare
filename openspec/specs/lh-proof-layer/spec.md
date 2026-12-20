@@ -1,8 +1,10 @@
+# lh-proof-layer Specification
+
 ## Purpose
 
 The higher-order ELPI machinery shared by λHoare's proof methods: one clause per rule of a method's judgment, each emitting that rule's constructor term; assertions as ELPI functions over reflected states; intermediate assertions as logic variables solved by higher-order pattern unification under `pi`; residual goals handed to Lean; a check that every proof stays inside its LHL arm; and one structured error format.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Proof rule clauses mirror WpD and HoareP
 λHoare SHALL have exactly one ELPI clause per constructor of `LHL.WP.WpD` (17, `LHL/WP/WP.lean:83`) and of `LHL.Hoare.HoareP` (15, `LHL/Hoare/Hoare.lean:79`), each headed `% <Ctor> — <File>.lean:L<n>` at the pinned commit and emitting that constructor or a helper named in the header. `python3 scripts/check-mirror.py --proof` SHALL fail on a constructor with no clause, two clauses, or a wrong line.
@@ -31,15 +33,15 @@ Every intermediate assertion (`WpD.seq`'s `M`, `HoareP.seq`'s `R`, the precondit
 
 #### Scenario: arrayMax sequence assertions inferred
 - **WHEN** `lh_hoare cert:=arrayMax.cert` proves `LHL.Hoare.ProgramProvable arrayMaxSpec arrayMax`
-- **THEN** the trace (`set_option trace.lh.proof true`) lists `HoareP.seq` assertions for `"m" ::= A "a" 0` and `"i" ::= 1` solved by unification
-- **AND** no `R` comes from `arrayMax.cert`
+- **THEN** the trace (`set_option trace.lh.proof true`) reports the `HoareP.seq` assertions of `main`'s body (after `"m" ::= A "a" 0`, `"i" ::= 1` and the loop) as inferred, three of them
+- **AND** `#lh_cert_audit` reports no intermediate assertion in `arrayMax.cert`
 
 ### Requirement: ELPI builds the proof term
 The tactics `lh_wp` and `lh_hoare` SHALL close their goal by assigning a term built in ELPI, checked with `lean.infer` against the goal type before it is returned. Lean tactics SHALL be applied only to the residual goals ELPI returns: evaluation facts that do not reduce by `rfl`, and arithmetic.
 
 #### Scenario: Loop-free program leaves only arithmetic
 - **WHEN** `lh_wp` proves `LHL.WP.ProgramProvable safetySpec svSafe`
-- **THEN** the returned residual goals mention no `WpD`, `Cmd` or `evalBExpr` constant before the residual tactics run
+- **THEN** the returned residual goals mention no `WpD`, `HoareP` or `Cmd` constant before the residual tactics run; a guard ELPI cannot decide (over a havocked value) stays an `evalBExpr` fact for `wp_eval`, and the `lh.proof` trace lists what the residual goals mention
 - **AND** `set_option lh.print_term true` prints a term whose `main` body proof is headed `LHL.WP.WpD.seq`
 
 #### Scenario: Built term is axiom-clean
@@ -72,7 +74,7 @@ Residual goals SHALL be closed by a tactic list fixed per method and inside that
 Every failure of `lh_wp` or `lh_hoare` SHALL print, in order: the tactic; the rule (`<Ctor> — File.lean:L<n>`) and premise; the position (procedure and LHL marker such as `while1`); the certificate entry (`<cert>.<proc>.invs[k]`, `.spec` or `none`); the goal; the residual tactics tried; and a `docs/` pointer. With `set_option lh.errors.json true` the same fields SHALL be one JSON object.
 
 #### Scenario: Too weak invariant for arrayMax
-- **WHEN** `lh_hoare` runs on `arrayMax` with an invariant missing `σ.loc "i" ≤ σ₀.glob.vars "n"`
+- **WHEN** `lh_hoare` runs on `arrayMax` with an invariant missing `σ.loc "m" ∈ σ₀.glob.arrs "a"` (inductive, but too weak for the exit)
 - **THEN** the error names `HoareP.whileDo — Hoare/Hoare.lean:L133`, premise `exit`, position `main/while1`, entry `arrayMax.cert.main.invs[0]`, and `docs/proof-layer.md#loop-invariants`
 
 ### Requirement: Axiom-clean proof-layer theorems

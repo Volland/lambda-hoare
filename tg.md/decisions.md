@@ -334,7 +334,7 @@ Both tracks live in one repository, `Volland/lambda-hoare`: Track A as the root 
 
 Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Answers HANDOVER §9 open question 1.
 
-Layout: `LambdaHoare/` (package `lambda-hoare`), `rust/LambdaHoareRust/` (package `lambda-hoare-rust`, requiring the root), `rust/crates/{cargo-lh, lh-spec}`, `paper/{p1, p2}/`, one `tg.md/` and one `openspec/`. The site's sources live in `site/` (static HTML, vector logo, mini book, German legal pages). CI runs the tracks as separate jobs so Charon's nightly never blocks Track A. Track B may move to its own repository once its interface to the proof layer settles.
+Layout: `LambdaHoare/` (package `lambda-hoare`), `rust/LambdaHoareRust/` (package `lambda-hoare-rust`, requiring the root), `rust/crates/{cargo-lh, lh-spec}`, `paper/{p1, p2}/`, one `tg.md/` and one `openspec/`. The site's sources live in `site/` (static HTML, vector logo, mini book, German legal pages); it is served at `lhoare.lean4knowledge.com`, a subdomain of the owner's lean4knowledge.com (decided 2026-12-16); volland.github.io/lambda-hoare/ redirects there (the repository's project Pages site), and the earlier copy in Volland.github.io was removed. CI runs the tracks as separate jobs so Charon's nightly never blocks Track A. Track B may move to its own repository once its interface to the proof layer settles.
 
 <option id="two-repos" outcome="deferred">
 
@@ -343,6 +343,8 @@ Separate `lambda-hoare` and `lambda-hoare-rust` repositories: cleaner releases, 
 </option>
 
 <option id="own-domain" outcome="rejected">
+
+Revisited 2026-12-16: a subdomain of lean4knowledge.com was taken instead of a project domain, so no new domain is bought.
 
 A domain of its own, or lean4knowledge.com, for the site: worth it only once both papers are out.
 
@@ -757,3 +759,104 @@ In lean-elpi 0.4.6, `lean.elab` inside ELPI logs an elaboration error to Lean's 
 Each witness tier costs one elaboration; tier 2 is reached only after tier 1 fails.
 
 </consequence>
+
+## Assertions are ELPI functions over reflected states
+
+An assertion is an ELPI function over a reflected state, applied under `pi`; intermediate assertions are fresh variables solved by pattern unification, and become a Lean `fun σ => …` only when a proof term is printed.
+
+- motivated_by:: [[glossary#Intermediate assertion]] {weight: primary}
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_assn.elpi`, `elpi/lh_wp.elpi`, `elpi/lh_hoare.elpi`).
+
+<option id="lean-mvars" outcome="rejected">
+
+Lean metavariables solved by Lean's unifier: `M σ =?= t` arrives under a binder the elaborator has already instantiated, so Lean fails or picks a constant approximation.
+
+</option>
+
+<option id="wp-calc" outcome="rejected">
+
+Computing the precondition with `simp only [wp_calc, …]`: one VC and no derivation, and WP only.
+
+</option>
+
+Deviation from the design: proof terms are built as Lean source text and elaborated in the goal's context (`elabTermWithHoles`), not as `{ }` quotations, as in M2: quotations elaborate in the query's private state. Residual obligations are named holes (`lhR_<proc>_while<k>_<premise>_<n>`), so a failure is located by its tag.
+
+## Second premise first
+
+In `seq`, ELPI derives the second command before the first, so the intermediate assertion is the residue of `c₂`'s derivation, built once under `pi τ`, before `c₁` needs it.
+
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]] {note: "proof-term size risk"}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_wp.elpi` `WpD.seq`, `elpi/lh_hoare.elpi` `HoareP.seq` through `seq_bw`).
+
+<option id="trivial-m" outcome="rejected">
+
+`M := fun τ => WpD F Γ c₂ Q τ`, which re-derives `c₂` once per exit of `c₁`.
+
+</option>
+
+<consequence kind="bad">
+
+On `chain n` (`n` conditionals in sequence, no cut) the derivation is linear in `n`, but the residue is asked at each exit of `c₁`, so the residual goals are one per path, `2^(n+1)`, and the full term and time grow with them. `bench/results/M3.json`, `n = 3…7`: rule applications 18, 22, 26, 30, 34; residual goals 16 to 256; 4 s, 8 s, 29 s, 135 s, 776 s. LHL's own VCGen has the same paths without cuts (`LHL/Examples/Vcgen.lean:247`). λHoare certificates hold no cuts, so this is the price of inferring every intermediate assertion; `bench/results/M3.json` records it.
+
+</consequence>
+
+## Loop invariants framed as in LHL's VCGen
+
+The proof layer conjoins to each certificate invariant the frame of LHL's VCGen, as slot equalities relative to the body's entry state for the slots the body never writes, so one certificate serves WP, Hoare and VCGen.
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
+- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_cert.elpi` `lh.frame.slots`, `lh.framed.inv`).
+
+The frame is computed against the whole body, not after the loop: `maxInv` omits `σ.glob = σ₀.glob`, and the frame supplies it for both methods.
+
+## Residual tactics fixed per method
+
+WP closes residual goals with `wp_eval_omega | omega | simp_all`, Hoare with `hoare_simp_omega | hoare_arith | omega | simp_all`, after a fixed normalization; a theorem may add `using tac`, tried last, and its use is reported.
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/WP.lean`, `LambdaHoare/Hoare.lean`, `LambdaHoare/Proof.lean` `closeResidual`).
+
+The `using` hatch was agreed with the owner: `arrayMax`, `factProg` and `searchProg` need it (list membership and `factorial`'s equations); `svSafe` and `clampProg` do not. The `lh.proof` trace and `bench/results/M3.json` count the goals each tactic closed.
+
+## Candidates filtered by execution, retried in Lean
+
+Candidate certificates are filtered by loop count and by a concrete run of LHL's own `evalExpr`/`evalBExpr` that records loop heads, then tried in Lean in list order with `saveState`, because lean-elpi cannot run a Lean tactic from ELPI.
+
+- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {note: "candidate-list extension"}
+- motivated_by:: [[decisions#Refutation search with harvested constants]] {weight: secondary}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/Candidates.lean`, `LambdaHoare/Proof.lean` `run`).
+
+Deviation from the design: the run is a Lean interpreter over LHL's evaluation functions, compiled once per goal, not the ELPI execution layer: the filter's domain (scalars in `-2..3`, arrays of their declared size up to 3, entries in `-2..2`) has hundreds of entry states. Decidable invariants are compiled with `decide`; an undecidable one is never rejected. Nothing found is reported with the domain and fuel, and no claim about the program.
+
+<option id="lean-tactic-builtin" outcome="deferred">
+
+A `lean.tactic` builtin in lean-elpi, so ELPI could backtrack on a residual goal: a change to a sibling repository.
+
+</option>
+
+## Arm check reuses LHL's check C7
+
+`#lh_arm_check <arm> thm` repeats the constant walk of `grade/LhlCheck.lean:206` over a theorem, reading `arms/<arm>.json`, with `LambdaHoare.*` counted as the submission's own.
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/ArmCheck.lean`, `tests/ArmCheck.lean`).
+
+Realized `_simp_N` lemmas belong to whichever imported module realized them first, so a test file imports its arm's scope module first (`LHL.WP.WPHelpers` or `LHL.Hoare.HoareHelpers`), as a graded submission does (`docs/proof-layer.md#arm-imports`). `lhl-check` wins any disagreement (M5).
+
+## M3 scenarios amended to the built proof layer
+
+Ten M3 scenarios were amended where the implementation showed them wrong or infeasible as written; no program spec changed and no proof obligation was weakened.
+
+- motivated_by:: [[decisions#Second premise first]] {note: "the chain n measurement"}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`openspec/changes/archive/2026-12-20-m3-proof-layer/specs/`). On the `site` line, adopted from the first M3 run (`ff21e46` on main) by the owner's decision of 2026-12-20.
+
+The `chain n` scenario now measures linear rule applications and records the `2^(n+1)` residual goals instead of claiming a linear term. The too-weak-invariant example drops `m ∈ a`, because the original (missing `i ≤ n`) is not too weak. The Hoare leaf scenario names `lassign_bw`, the rule as built. Residual goals may keep `evalBExpr` facts for guards ELPI cannot decide. The candidate filter runs in Lean and reports 1-based indices. Three scenarios name the tactic list instead of one tactic, since `using` closes the `arrayMax` exit.

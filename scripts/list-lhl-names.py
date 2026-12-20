@@ -4,7 +4,8 @@
 Names come from the clause headers and declaration comments in elpi/*.elpi (`% BigStep.skip —
 Core.lean:L431` names `LHL.BigStep.skip`; `% evalExpr.lit — …` names `LHL.evalExpr`; `% run.… —
 Interp/Sound.lean:…` names `LHL.Interp.run`), from string literals `"LHL.…"` in elpi/*.elpi, and
-from `LHL.…` identifiers in LambdaHoare/ and tests/. Each is resolved in the pinned LHL by Lean
+from `LHL.…` identifiers in LambdaHoare/, tests/ and certs/ (proof-layer headers `% WpD.… — WP/…`
+and `% HoareP.… — Hoare/…` name `LHL.WP.WpD.…` and `LHL.Hoare.HoareP.…`). Each is resolved in the pinned LHL by Lean
 itself (`lake env lean --stdin`): the longest prefix that is a constant counts, so `LHL.X.procs`
 resolves through the constant `LHL.X`; namespaces and module names count too. Upstream renames
 fail CI here.
@@ -23,6 +24,12 @@ CASE_FNS = ("evalExpr", "evalBExpr", "evalArgs", "IntBinOp.apply", "IntUnOp.appl
 
 
 def header_name(key: str, file: str) -> str:
+    # proof-layer headers (M3): `% WpD.seq — WP/WP.lean:L127` names `LHL.WP.WpD.seq`,
+    # `% HoareP.seq — Hoare/Hoare.lean:L124` names `LHL.Hoare.HoareP.seq`
+    if file.startswith("WP/"):
+        return "LHL.WP." + key
+    if file.startswith("Hoare/"):
+        return "LHL.Hoare." + key
     if file.startswith("Interp/"):
         return "LHL.Interp." + key.split(".")[0]
     for fn in CASE_FNS:
@@ -40,7 +47,7 @@ def collect():
         for m in re.finditer(r'"(LHL(?:\.[\w\']+)+)"', text):
             names.add(m.group(1))
         names.update(IDENT.findall(text))
-    for d in ("LambdaHoare", "tests"):
+    for d in ("LambdaHoare", "tests", "certs"):
         for f in sorted((ROOT / d).rglob("*.lean")):
             names.update(IDENT.findall(f.read_text()))
     # `LHL.Task` is the namespace of LHL's task templates (tasks/, not the LHL library); the

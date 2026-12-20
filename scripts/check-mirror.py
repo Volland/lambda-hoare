@@ -13,6 +13,10 @@ listed, sorted, and the exit status is 1.
   python3 -I scripts/check-mirror.py --fix      also rewrite `L@<key>` placeholders and drifted lines
   python3 -I scripts/check-mirror.py --root R   read LHL from R instead of .lake/packages/LHL
   python3 -I scripts/check-mirror.py --elpi D   read the clauses from D instead of elpi/
+  python3 -I scripts/check-mirror.py --proof    check the proof layer instead (M3): every
+      constructor of LHL.WP.WpD (WP/WP.lean) and LHL.Hoare.HoareP (Hoare/Hoare.lean) has exactly
+      one clause header `% WpD.<ctor> — WP/WP.lean:L<n>` / `% HoareP.<ctor> — Hoare/Hoare.lean:L<n>`
+      (text may follow the line, e.g. the helper the clause emits)
 
 Standard library only (Python 3.11).
 """
@@ -130,6 +134,56 @@ def fix(expected, found):
             f.write_text("".join(lines))
 
 
+# @tg: implements:: [[openspec:lh-proof-layer#Proof rule clauses mirror WpD and HoareP]]
+PROOF_HEADER = re.compile(r"^%\s*((?:WpD|HoareP)\.\w+)\s+—\s+([\w/]+\.lean):L(\d+)\b")
+JUDGMENTS = [("WpD", "WP/WP.lean", "LHL.WP.WpD", "LHL/WP/WP.lean"),
+             ("HoareP", "Hoare/Hoare.lean", "LHL.Hoare.HoareP", "LHL/Hoare/Hoare.lean")]
+
+
+def proof_sources(lhl: pathlib.Path):
+    exp = {}
+    for short, rel, _, _ in JUDGMENTS:
+        lines = (lhl / "LHL" / rel).read_text().splitlines()
+        s, e = block(lines, rf"inductive {short} ")
+        for i in range(s + 1, e):
+            m = re.match(r"  \| (\w+)", lines[i])
+            if m:
+                exp[f"{short}.{m.group(1)}"] = (rel, i + 1)
+    return exp
+
+
+def proof_main(lhl, clauses) -> int:
+    expected = proof_sources(lhl)
+    found = {}
+    for f in clauses:
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            m = PROOF_HEADER.match(line)
+            # headers naming a helper's file (WPHelpers, HoareHelpers) document the helper, not a rule
+            if m and m.group(2) in {rel for _, rel, _, _ in JUDGMENTS}:
+                found.setdefault(m.group(1), []).append((f, n, m.group(2), m.group(3)))
+    full = {short: (qual, path) for short, _, qual, path in JUDGMENTS}
+    problems = []
+    for key, (file, line) in sorted(expected.items()):
+        short, ctor = key.split(".", 1)
+        qual, path = full[short]
+        hits = found.get(key, [])
+        if not hits:
+            problems.append(f"missing: {qual}.{ctor} ({path}:{line})")
+        elif len(hits) > 1:
+            problems.append(f"duplicate: {qual}.{ctor} at " + ", ".join(f"{h[0].name}:{h[1]}" for h in hits))
+        elif hits[0][3] != str(line):
+            problems.append(f"mislined: {qual}.{ctor} header L{hits[0][3]}, source {path}:{line}")
+    for key in sorted(set(found) - set(expected)):
+        problems.append(f"extra: {key} at {found[key][0][0].name}:{found[key][0][1]}")
+    def count(short):
+        keys = [k for k in expected if k.startswith(short + ".")]
+        return f"{sum(1 for k in keys if len(found.get(k, [])) == 1)}/{len(keys)}"
+    print(f"WpD {count('WpD')}, HoareP {count('HoareP')}")
+    for p in sorted(problems):
+        print(p)
+    return 1 if problems else 0
+
+
 def main(argv) -> int:
     lhl = ROOT / ".lake" / "packages" / "LHL"
     if "--root" in argv:
@@ -138,6 +192,8 @@ def main(argv) -> int:
     elpi = sorted(elpi_dir.glob("*.elpi"))
     ast = [f for f in elpi if f.name == "lh_ast.elpi"]
     clauses = [f for f in elpi if f.name != "lh_ast.elpi"]
+    if "--proof" in argv:
+        return proof_main(lhl, clauses)
     decls, expected = sources(lhl)
     if "--fix" in argv:
         fix(decls, scan(TYPE_DECL, ast))

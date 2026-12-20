@@ -2,6 +2,16 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M3 — Proof layer: WP and Hoare (`m3-proof-layer`), 2026-12-20
+
+- `lh_wp` and `lh_hoare` (`LambdaHoare/WP.lean`, `LambdaHoare/Hoare.lean`, driver `LambdaHoare/Proof.lean`) prove `LHL.WP.ProgramProvable` and `LHL.Hoare.ProgramProvable`. ELPI builds the derivation, one clause per `WpD` constructor (`elpi/lh_wp.elpi`) and per `HoareP` constructor through LHL's backward rules (`elpi/lh_hoare.elpi`); every intermediate assertion is inferred by unification (second premise first). Lean closes residual goals with a fixed list per method, then the optional `using tac`. Options `trace.lh.proof`, `lh.print_term`, `lh.errors.json`, `lh.maxCandidates`.
+- Ported from the first M3 run (`ff21e46` on main) onto this line's M1/M2, by the owner's decision of 2026-12-20. The proof layer's assertion code joins M2's in `elpi/lh_assn.elpi`; its symbolic-state accessors are renamed `lh.sx.*` so they do not clash with the execution layer's `lh.st.*` (`elpi/lh_eval.elpi`), which `lh_proof` now also accumulates. `LambdaHoare/Candidates.lean` carries its own `mkState`/`entryText`; test helpers `#lh_expect_ok`/`#lh_expect_fail` are in `tests/Expect.lean`.
+- Certificates are LHL `Annots` values (`certs/`, `LambdaHoare/Cert.lean`, `elpi/lh_cert.elpi`): invariants matched to loops in pre-order and framed as LHL's VCGen frames them, contracts inlined. Cuts, `arity := false`, unused or missing invariants, irreducible constants and missing callee contracts are refused before any proof is built. Candidate lists (`LambdaHoare/Candidates.lean`) are filtered by loop count and by runs of LHL's `evalExpr`/`evalBExpr` on small entry states, then tried in order.
+- Theorems (axiom audit: every one depends only on `propext`, `Quot.sound` and, for the loop and call programs, `Classical.choice`; each passes `#lh_arm_check` for its arm): `svSafe`, `arrayMax`, `factProg`, `clampProg`, `searchProg` in both methods (`tests/WP.lean`, `tests/Hoare.lean`), `chain3_wp_ok`, regressions and certificate tests (`tests/Cert.lean`, `tests/Errors.lean`, `tests/ArmCheck.lean`). `searchSpec`/`findSpec` (`tests/Specs.lean`) accepted by the owner.
+- Checks: `check-mirror.py --proof` `WpD 17/17, HoareP 15/15`; `list-lhl-names.py` 381/381. `bench/results/M3.json`: 10/10 program theorems checked, intermediate assertions in certificates 0, cuts 0, `using` in 6 of 10. `chain n`, n = 3…7: rule applications 18→34 (linear), residual goals 16→256 (`2^(n+1)`, one per path without cuts), 4 s → 822 s.
+- Decisions accepted: D-M3-1…6 and "M3 scenarios amended to the built proof layer" (the ten scenario amendments of the first run); `tg.md/architecture/wp-rules.md`, `hoare-rules.md`, `docs/proof-layer.md`.
+- Each theorem is about the program under LHL's semantics (LHL @1cd8c69), checked by the kernel.
+
 ## M2 — Refutations (`m2-refutations`), 2026-12-20
 
 - `lh_refute` / `lh_refute?` (`LambdaHoare/Refute.lean`): closes `¬ LHL.Holds S P` with `LHL.Interp.not_holds_of_runRefutes`, an explicit `upd`-chain entry state, `hmain := rfl`, an `IsEntryState` proof with one case per array, and the run replayed by `decide +kernel`. Options `(fuel := N)`, `(timeout := S)`, `(trace := true)`, and `using tac` for tier-3 witnesses; `set_option lh_refute.timing true` logs the search time.
