@@ -61,6 +61,9 @@ def collect():
             names.update(IDENT.findall(f.read_text()))
     # `LHL.Task` is the namespace of LHL's task templates (tasks/, not the LHL library); the
     # spliced template copy in tests/RefuteScope/ declares its own theorem there.
+    # `LHL.lh_no_such_rule` is the deliberately unresolvable name `lh_export`'s test-only fault
+    # injection (`lh.export.inject "break-refine"`, LambdaHoare/Export.lean) writes into a region.
+    names.discard("LHL.lh_no_such_rule")
     return sorted(n for n in names if not (n == "LHL.Task" or n.startswith("LHL.Task.")))
 
 

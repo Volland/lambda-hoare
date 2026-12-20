@@ -2,6 +2,38 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M5 — Benchmarks (`m5-benchmarks`), 2026-12-20
+
+- `lh_export` (`LambdaHoare/Export.lean`) wraps `lh_wp`, `lh_hoare` or `lh_vcgen`. It records the script the tactic ran and prints it as an LHL task region. The region writes out every intermediate assertion (`LHL.Hoare.seq_bw (R := …)`), inlines definitions outside the template's import closure as `def lhx_k`, and turns a `using` tactic into a region macro. It refuses constants outside the arm's closure and forbidden constants, naming the rule that introduced them. The region is re-elaborated under the template's header in a fresh `lean` process, and its axioms are checked. Errors point to `docs/lh/export.md`.
+  - The recorded script is keyed per `lh_export` run, because Lean elaborates theorem bodies in parallel.
+- Grading goes through LHL's own grader (`bench/grader.py`, natively, with the comparator in `.lake/comparator`). Attempts are recorded in LHL's `lhl-attempt/1` schema. `bench/run_lhl_tasks.py` has `export`, `nollm`, `llm` and `summary`, plus single-region grading, with a per-task cache stamped by the pin, the certificate, the driver and λHoare's sources.
+- Certificates for the positive Textbook benches (`certs/textbook/`):
+  - 53 extracted from Meta's VCGen references by `bench/extract_certs.py`, with 13 cuts dropped.
+  - 5 written by hand from the WP references.
+  - 3 benches have none (`mergeSortBU`, `quickSortIter`, `quickSortRec`, in `INDEX.json`).
+- **No-LLM evaluation** (`bench/results/M5-nollm.json`, `M5-nollm/attempts.jsonl`), with the committed certificate and the default automation on all 61 positive Textbook tasks. Solved means LHL's grader returned `pass`:
+
+  | Arm | Solved |
+  |---|---|
+  | `hoare` | 19/61 |
+  | `vcgen` | 19/61 |
+  | `lh` | 19/61 (graded in the hoare arm) |
+  | `wp` | 5/61 |
+
+  Unsolved says nothing about the program.
+- **Unification measure** (`bench/results/M5-unif.json`): 43 `seq_bw` nodes, and all 43 `R` were found by unification (0 from candidates). This covers 19 proofs plus the `factorial` probe (`bench/unif_probes.json`: the same certificate plus a residual tactic, never counted as solved).
+- **LLM evaluation: built, gated, not run.**
+  - The decision *LHL's license limits P1 to the no-LLM evaluation* closes the gate. `run_lhl_tasks.py llm` exits 2.
+  - The harness is in `bench/agent/`: a headless Claude Code adapter with tools limited to the task folder and `./check`, a 25-check budget, token mapping from the CLI's `usage`, and a throttled queue with rate-limit pause. It is tested against a fake `claude`.
+  - The README's *Benchmarks* section states the scope: 61 tasks, four arms, one sample, one Sonnet model, and a harness that replaces `lhlrun`, so pass rates are not comparable with Meta's.
+- Tests:
+  - `tests/Export.lean`: the arrayMaxB hoare export, a broken region, an inlined helper, a forbidden constant and the arraySum vcgen export. `tests/Axioms.lean` covers the exported theorems.
+  - `bench/tests/`: 24 tests covering the gate, driver, agent, no-LLM and commands.
+- Decisions: the license decision, the export, the lh arm and grading decisions, and *M5 scenarios amended to the built benchmark* (ten amendments, among them the native grading, the script printing, the unbuilt container, the pilot not run and the factorial probe). Constraint: *Pro plan usage limits*.
+- Docs: `docs/lh/README.md`, `docs/lh/export.md`, `tg.md/architecture/benchmarks.md`.
+- A solved task is a kernel-checked proof about the program under LHL's semantics (LHL @1cd8c69), accepted by LHL's grader. An unsolved task is not evidence of a bug.
+- Ported from the first M5 run (`6cf5848` on main) onto this line, by the owner's decision of 2026-12-20, with its ten task amendments and the license decision (`llm_evaluation: not-permitted`). Left out: M6 material in that commit (`elpi/lh_conc.elpi`, `check-mirror.py --conc`) and its site pages; the README's `## Benchmarks` section is taken. `list-lhl-names.py` skips `LHL.lh_no_such_rule`, the name `lh_export`'s `break-refine` fault injection writes on purpose (514/514). The no-LLM run was redone on this line after `lake build Certs` (the textbook certificates are not a default target): hoare 19/61, vcgen 19/61, lh 19/61, wp 5/61, the same benches as main's run; `M5-unif.json` identical.
+
 ## M4 — VCGen and opsem (`m4-vcgen-opsem`), 2026-12-20
 
 - `lh_vcgen` (`LambdaHoare/Vcgen.lean`, `elpi/lh_vcgen.elpi`) proves `LHL.Vcgen.ProgramProvable` by `ProgramProvable.intro A invs [] procs main` from the M3 certificates. ELPI mirrors LHL's `annotAux` (15 equations), `vcj` (16) and `rel` (15) clause by clause, keeping LHL's markers. It computes each body's conditions and a proof skeleton. Lean checks the conditions against `vcj` by definitional equality before building any proof: 2–5 ms per body. A mismatch names the first marker path (`vc mismatch at main/while1/wframe`), and a fault-injection option keeps that path tested. Residual goals are tagged as LHL names them (`main.while1.inductive`) and go through LHL's `vc_gen`, `vc_intros` and `vc_entry`, then `vc_arith | omega | simp_all`, then `using`. Options `lh.discharge`, `trace.lh.bench`; tactics `lh_goal_tags`, `lh_vcgen_close`. Errors follow M3's format and point to `docs/vcgen.md#loops`, `#calls` and `#residual-goals`.
@@ -45,7 +77,18 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 - Decisions: "Refutation terms with an explicit entry state", "Postcondition witness by decided negation", "Refutation search details", "Refutation terms elaborated from source, checked in Lean" (ELPI's `lean.elab` logs errors without failing, so terms are checked in Lean; the design's `lean.infer` check and havoc hook are amended); `tg.md/architecture/refutations.md`.
 - A refutation is about the program under LHL's semantics (LHL @1cd8c69). A task the search does not refute is "not refuted", never "correct".
 
-## P1 — Paper revision after editor review (`p1-paper`), 2026-12-16
+## Site, logo and mini book (no OpenSpec change; documentation only), 2026-12-20
+
+- `site/`: static project site for the volland.github.io section: landing page (how it works, Rust sneak peeks marked as a design preview, credits to Meta's LHL, ELPI, Charon/Aeneas, FPC, the author's Leanpub books), `site/book/` (*The Little Book of λHoare*, ten short chapters), German `impressum.html`, `datenschutz.html`, `agb.html` adapted from pavlyshyn.me (Impressum without the EU-Streitschlichtung paragraph; the EU ODR platform closed in July 2025).
+- `site/assets/`: vector logo (`logo.svg`, `logo-mark.svg`, `logo-dark.svg`, `favicon.svg`): λ between Hoare-triple braces; brick and green follow the paper's certificate/unification colours.
+- Deployment: `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on pushes to `main`, served at `lhoare.lean4knowledge.com` (`site/CNAME`); README links the site and the mini book.
+- `lhoare.lean4knowledge.com` is proxied by Cloudflare; the Datenschutzerklärung names Cloudflare as processor (CDN, Network Error Logging, DPF transfer) in a new § 3.
+- `site/papers.html`: titles and status of P1 and P2 (in preparation, no abstracts or PDFs before publication) and LHL's report; linked from the navigation.
+- Site brought up to M4: status table (M1–M4 results, the SVD-100 "not refuted" count); the agent comparison corrected (LHL's Hoare/WP assertions are already metavariables; the gain is that no agent drives the derivation); `chain n` numbers as measured in M3; Rust peeks use `#[lh_spec::requires]`/`ensures` and the `cfg(lh_verify)` tool-attribute route (decision "Contracts reach Charon as registered tool attributes").
+- P1 preprint linked: `site/papers.html` gives the Zenodo record, version DOI 10.5281/zenodo.25303799, concept DOI 10.5281/zenodo.25303798 and BibTeX; landing page and mini-book sources cite it.
+- README: status updated to Track A built through M4 (Track B at spikes), P1 preprint DOI in the header, a Papers section with both DOIs and BibTeX.
+- README "The idea" reworded to match the P1 preprint: LHL's three logics are sound and relatively complete plus an operational method; in Hoare/WP the assertions are already metavariables and the agent drives the derivation; "only invariants and contracts" is stated as an aim, with closer failures reported by cause.
+- System fonts only and no third-party requests, so the Datenschutzerklärung's "no cookies, no external content" holds.## P1 — Paper revision after editor review (`p1-paper`), 2026-12-16
 
 - Draft (20 pages, results pending) published on Zenodo as a preprint: DOI 10.5281/zenodo.25303799. Later versions with results are to be uploaded as new versions of the same record.
 - Premise corrected against LHL's report (Fig. 9, §4.4): LHL's Hoare proofs already leave intermediate assertions as metavariables; λHoare's contribution is restated as a proof-producing generator for the Hoare and WP judgments, positioned against proof-producing VCGs and Foundational Proof Certificates.

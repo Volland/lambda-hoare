@@ -83,8 +83,13 @@ Proof export into LHL's task format, the no-LLM evaluation, and the same-model a
 
 - cites:: [[decisions#P1 evaluates both without and with an LLM]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#LLM runs inside a Pro subscription]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#LHL's license limits P1 to the no-LLM evaluation]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Export prints scripts with explicit intermediate assertions]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#The lh arm is graded in the Hoare arm]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Grading runs LHL's grader unchanged]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#M5 scenarios amended to the built benchmark]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/m5-benchmarks/`, Track A. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-20-m5-benchmarks/`, Track A. Status: archived, 2026-12-20. No-LLM evaluation: hoare 19/61, vcgen 19/61, lh 19/61, wp 5/61, graded by LHL's grader; the LLM evaluation is built and gated off by the license decision. See [[benchmarks]].
 
 ## M6 — Concurrency
 

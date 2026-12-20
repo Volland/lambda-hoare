@@ -1,0 +1,153 @@
+{
+  "benches": {
+    "absValA": {
+      "candidate": 0,
+      "ite": 1,
+      "seq": 0,
+      "unified": 0,
+      "whileDo": 0
+    },
+    "clamp": {
+      "candidate": 0,
+      "ite": 2,
+      "seq": 2,
+      "unified": 2,
+      "whileDo": 0
+    },
+    "collatz": {
+      "candidate": 0,
+      "ite": 1,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 1
+    },
+    "countUpDown": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 1
+    },
+    "divModB": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 1
+    },
+    "divSafeA": {
+      "candidate": 0,
+      "ite": 1,
+      "seq": 0,
+      "unified": 0,
+      "whileDo": 0
+    },
+    "factorial": {
+      "candidate": 0,
+      "ite": 0,
+      "probe": true,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 1
+    },
+    "firstTwoSum": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 0,
+      "unified": 0,
+      "whileDo": 0
+    },
+    "horner3": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 0,
+      "unified": 0,
+      "whileDo": 0
+    },
+    "isqrtA": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 1,
+      "unified": 1,
+      "whileDo": 1
+    },
+    "max3A": {
+      "candidate": 0,
+      "ite": 2,
+      "seq": 2,
+      "unified": 2,
+      "whileDo": 0
+    },
+    "mulByAdd": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 1
+    },
+    "nestedCountA": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 5,
+      "unified": 5,
+      "whileDo": 2
+    },
+    "oddSquares": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 1
+    },
+    "parityLoopA": {
+      "candidate": 0,
+      "ite": 1,
+      "seq": 4,
+      "unified": 4,
+      "whileDo": 1
+    },
+    "signOf": {
+      "candidate": 0,
+      "ite": 2,
+      "seq": 0,
+      "unified": 0,
+      "whileDo": 0
+    },
+    "sum01": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 1
+    },
+    "swapIdxA": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 2,
+      "unified": 2,
+      "whileDo": 0
+    },
+    "twoSpeeds": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 1
+    },
+    "upThenDown": {
+      "candidate": 0,
+      "ite": 0,
+      "seq": 3,
+      "unified": 3,
+      "whileDo": 2
+    }
+  },
+  "schema": "lh-m5-unif/1",
+  "totals": {
+    "candidate": 0,
+    "ite": 10,
+    "seq": 43,
+    "unified": 43,
+    "whileDo": 14
+  }
+}

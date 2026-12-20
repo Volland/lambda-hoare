@@ -412,10 +412,10 @@ lh.vc.proof (vc.all X _ F) P N0 N1 Ts (lx.lam X G) :- !,
   pi x\ lh.vc.proof (F x) P N0 N1 Ts (G x).
 lh.vc.proof (vc.ok _ V how.rfl F) P N0 N1 Ts Pf :- !, lh.vc.proof (F V) P N0 N1 Ts Pf.
 lh.vc.proof (vc.ok _ V how.obl F) P N0 N2 [pr N0 Tag|Ts]
-    (lx.ap [lx.t "LambdaHoare.Vcgen.okThen_of", lx.named "v" V, lx.nhole H, PF]) :- !,
+    (lx.ap [lx.t "LambdaHoare.Region.lh_okThen_of", lx.named "v" V, lx.nhole H, PF]) :- !,
   lh.vc.tag ["eval"|P] Tag, lh.vc.hole N0 H, N1 is N0 + 1, lh.vc.proof (F V) P N1 N2 Ts PF.
 lh.vc.proof (vc.ret E I N Pre Post F) P N0 N1 Ts
-    (lx.ap [lx.t "LambdaHoare.Vcgen.retThen_returning", lx.named "pre" (lx.t Pre),
+    (lx.ap [lx.t "LambdaHoare.Region.lh_retThen_returning", lx.named "pre" (lx.t Pre),
             lx.named "post" (lx.t Post), lx.named "i" I, lx.named "e" E, lx.t CP,
             lx.lam "v" (v\ lx.lamx "σe" (lx.lamx "he" (lx.lamx "hpost" (G v))))]) :- !,
   CP is "callpost" ^ {lh.i2s N},

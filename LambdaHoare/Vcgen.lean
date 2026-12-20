@@ -1,4 +1,5 @@
 import LambdaHoare.Proof
+import LambdaHoare.Region.Vcgen
 import LHL.Vcgen.VcgenHelpers
 
 /-!
@@ -18,32 +19,6 @@ LHL's own tactics: `vc_gen`, `vc_intros`, then `first | vc_arith | omega | simp_
 namespace LambdaHoare.Vcgen
 
 open Lean Meta Elab Tactic LambdaHoare.Proof LambdaHoare.Cert
-
-/-- `OkThen r k` from `r = .ok v` and `k v`. -/
-theorem okThen_of {α : Type} {r : Except LHL.Fault α} {k : α → Prop} {v : α} (h : r = .ok v)
-    (p : k v) : LHL.Vcgen.OkThen r k := by
-  subst h; exact p
-
-/-- An evaluation fact as `OkThen`, the form LHL's `vc_gen` rewrites. -/
-theorem eq_ok_of_okThen {α : Type} {r : Except LHL.Fault α} {v : α}
-    (h : LHL.Vcgen.OkThen r fun w => w = v) : r = .ok v := by
-  cases r with
-  | ok w => exact congrArg Except.ok h
-  | error _ => exact h.elim
-
-/-- `retThen e k` through a `returning` contract's postcondition: `e` returned some `v` (else
-    the postcondition is `False`), and `k v`. -/
-theorem retThen_returning {pre : LHL.InitialState → Prop}
-    {post : LHL.InitialState → Int → LHL.GlobalState → Prop} {i : LHL.InitialState}
-    {e : LHL.Exit} {k : Int → Prop} (h : (LHL.Contract.returning pre post).post i e)
-    (hk : ∀ v (σ : LHL.State), e = .ret (some v) σ → post i v σ.glob → k v) :
-    LHL.Vcgen.retThen e k := by
-  cases e with
-  | ok σ => exact h.elim
-  | ret mv σ =>
-    cases mv with
-    | none => exact h.elim
-    | some v => exact hk v σ rfl h
 
 register_option lh.discharge : Bool := {
   defValue := true
@@ -110,15 +85,6 @@ def vcgenMethod : Method where
   parts := fun _ => throwError "lh_vcgen: no parts"
   rule := vcjRule
 
-/-- Revert every hypothesis, for LHL's `vc_gen`/`vc_intros`. -/
-elab "lh_revert_all" : tactic => do
-  let g ← getMainGoal
-  let fvs ← g.withContext do
-    return (← getLCtx).foldl (init := #[]) fun acc d =>
-      if d.isImplementationDetail then acc else acc.push d.fvarId
-  let (_, g) ← g.revert fvs (preserveOrder := true)
-  replaceMainGoal [g]
-
 /-- The `Annots` the certificate gives `A` (every entry but `main`'s), and `main`'s invariants. -/
 def annotsOf (cert : Cert) : MetaM (Expr × Expr) := do
   let invTy := mkConst ``LHL.Vcgen.Inv
@@ -146,6 +112,8 @@ structure VcBody where
   goal : MVarId
   proc : String
   locals : Array Name := #[]
+  /-- With `lh.export`: the `let`, `change` and `refine` lines of this body, as source. -/
+  prep : Array String := #[]
   vcSrc : String := ""
   pfSrc : String := ""
   tags : Std.HashMap String String := {}
@@ -161,8 +129,13 @@ def prepareVc (cert : Cert) (g : MVarId) (proc : String) : MetaM (VcBody × Stri
   let a := inner.getAppArgs
   let mut gl := g
   let mut locals : Array Name := #[]
+  let rec_ ← recording
+  let mut prep : Array String := #[]
+  let letLine (g : MVarId) (n : Name) (ty v : Expr) : MetaM String := g.withContext do
+    return s!"let {n} : {← exprSrc ty} := {← exprSrc v}"
   for (n, i) in [(`lh_F, 0), (`lh_G, 1), (`lh_U, 2), (`lh_V, 3), (`lh_s0, 4), (`lh_Q, 5)] do
     let v := a[i]!
+    if rec_ then prep := prep.push (← gl.withContext do letLine gl n (← inferType v) v)
     let (g', _) ← gl.withContext do defineLocal gl n (← inferType v) v
     gl := g'; locals := locals.push n
   let mut invNames : Array String := #[]
@@ -171,6 +144,7 @@ def prepareVc (cert : Cert) (g : MVarId) (proc : String) : MetaM (VcBody × Stri
     let mut k := 0
     for inv in pc.invs do
       let n := Name.mkSimple s!"lh_inv_{idPart proc}_{k}"
+      if rec_ then prep := prep.push (← letLine gl n invTy inv)
       let (g', _) ← gl.withContext do defineLocal gl n invTy inv
       gl := g'; locals := locals.push n; invNames := invNames.push n.toString
       k := k + 1
@@ -181,7 +155,9 @@ def prepareVc (cert : Cert) (g : MVarId) (proc : String) : MetaM (VcBody × Stri
     | some pre, some post =>
       let pn := Name.mkSimple s!"lh_pre_{idPart pc.name}"
       let qn := Name.mkSimple s!"lh_post_{idPart pc.name}"
+      if rec_ then prep := prep.push (← gl.withContext do letLine gl pn (← inferType pre) pre)
       let (g1, _) ← gl.withContext do defineLocal gl pn (← inferType pre) pre
+      if rec_ then prep := prep.push (← g1.withContext do letLine g1 qn (← inferType post) post)
       let (g2, _) ← g1.withContext do defineLocal g1 qn (← inferType post) post
       gl := g2; locals := locals.push pn |>.push qn
       cinfos := cinfos.push s!"cinfo {strLit pc.name} {strLit pc.kind} {strLit pn.toString} {strLit qn.toString}"
@@ -189,7 +165,7 @@ def prepareVc (cert : Cert) (g : MVarId) (proc : String) : MetaM (VcBody × Stri
   let invs := ", ".intercalate (invNames.toList.map strLit)
   let query := s!"lh.vc.q \{\{LambdaHoare.Proof.auxProg}} {strLit proc} [{invs}] " ++
     s!"[{", ".intercalate cinfos.toList}] \"lh_Q\" {strLit (lh.vcgen.inject.get (← getOptions))} Vc Pf Tags NL"
-  return ({ goal := gl, proc, locals }, query)
+  return ({ goal := gl, proc, locals, prep }, query)
 
 /-- The heads `mismatchAt` stops reducing at: LHL's markers and the connectives. -/
 def stopHeads : List Name :=
@@ -257,7 +233,7 @@ partial def mismatchAt (path : List String) (a b : Expr) : MetaM (List String) :
 /-- Run the ELPI query of a body, check its conditions against `vcj`, elaborate the skeleton;
     returns the residual goals with their tags. -/
 unsafe def proveBody (cert : Cert) (prog : Expr) (b : VcBody) (query : String) :
-    TacticM (Array (MVarId × String)) := do
+    TacticM (Array (MVarId × String) × Array String) := do
   let aux := `LambdaHoare.Proof.auxProg
   let sol ← withoutModifyingEnv do
     addDecl (Declaration.defnDecl
@@ -301,9 +277,13 @@ unsafe def proveBody (cert : Cert) (prog : Expr) (b : VcBody) (query : String) :
     throwError "lh_vcgen: vc mismatch at {"/".intercalate (b.proc :: path)}: an ELPI clause of elpi/lh_vcgen.elpi disagrees with LHL.Vcgen.vcj (LHL/Vcgen/Vcgen.lean:L516); LHL wins"
   let g ← g.replaceTargetDefEq vcE
   setGoals [g]
+  let lines := #[s!"change {vcSrc}", s!"refine {pfSrc}"]
   let stx ← parseTerm pfSrc
   let mvs ← g.withContext do
     let (e, mvs) ← elabTermWithHoles stx vcE `lh_vcgen
+    if ← recording then
+      let e' ← instantiateMVars e
+      constsModify fun s => (e'.getUsedConstants ++ vcE.getUsedConstants).foldl (·.insert ·) s
     g.assign e
     pure mvs
   let mut out := #[]
@@ -312,32 +292,52 @@ unsafe def proveBody (cert : Cert) (prog : Expr) (b : VcBody) (query : String) :
     let tag := tags.getD n s!"{b.proc}.?"
     mv.setTag (tag.toName)
     out := out.push (mv, tag)
-  return out
+  return (out, lines)
 
 /-- Close a residual goal with LHL's VCGen tactics: the locals unfolded, every hypothesis
     reverted, `vc_gen`, `vc_intros`, then `first | vc_arith | omega | simp_all` on each goal left,
     then the `using` tactic. -/
-def closeVc (locals : Array Name) (own : Array Name) (g : MVarId) (usingTac? : Option Syntax) :
-    TacticM (Except String String) := do
+def vcPre (locals : Array Name) (own : Array Name) : String :=
   let lets := ", ".intercalate (locals.toList.map toString)
   let clr := " ".intercalate (locals.toList.reverse.map toString)
   let owns := ", ".intercalate (own.toList.map toString)
-  let pre := s!"((try apply LambdaHoare.Vcgen.eq_ok_of_okThen); (try simp only [{lets}] at *); (try clear {clr}); lh_revert_all; " ++
+  s!"((try apply LambdaHoare.Region.lh_eq_ok_of_okThen); (try simp only [{lets}] at *); (try clear {clr}); lh_revert_all; " ++
     s!"(try vc_gen [{owns}]); (try vc_intros); (try vc_entry))"
+
+/-- `closeVc` as one tactic for every residual goal of a body, for the export. -/
+def vcScript (locals own : Array Name) (usingTac? : Option Syntax) : CoreM String := do
+  let pre := vcPre locals own
+  let fin := "all_goals first | (vc_arith; done) | omega | simp_all"
+  let alts := [s!"(({pre}; {fin}); done)"]
+  let alts ← match usingTac? with
+    | some u => pure (alts ++ [s!"(({pre}; all_goals try (first | (vc_arith; done) | omega)); all_goals (({← usingSrc u}); done))"])
+    | none => pure alts
+  return s!"set_option linter.unusedSimpArgs false in all_goals first {String.join (alts.map (" | " ++ ·))}"
+
+def closeVc (locals : Array Name) (own : Array Name) (g : MVarId) (usingTac? : Option Syntax) :
+    TacticM (Except String String) := do
+  let pre := vcPre locals own
   let fin := "all_goals first | (vc_arith; done) | omega | simp_all"
   for (tac, label) in [(s!"{pre}; {fin}", "vc_arith | omega | simp_all")] do
     if ← closes g s!"set_option linter.unusedSimpArgs false in ({tac})" then return .ok label
   if let some u := usingTac? then
     let s ← saveState
+    let mut normalized := ""
     try
       setGoals [g]
       runTac s!"set_option linter.unusedSimpArgs false in ({pre}; all_goals try (first | (vc_arith; done) | omega))"
       for g' in ← getUnsolvedGoals do
+        normalized := toString (← ppGoal g')
         setGoals [g']
         evalTactic u
         unless (← getUnsolvedGoals).isEmpty do throwError "using: goals left"
       return .ok "using"
-    catch _ => s.restore
+    catch e =>
+      let msg ← match e with
+        | .internal id _ => pure s!"internal exception {← id.getName}"
+        | _ => e.toMessageData.toString
+      s.restore
+      trace[lh.proof] "using failed: {msg.take 3000}\n  on the goal after normalization:\n{normalized}"
   return .error (toString (← ppGoal g))
 
 -- @tg: implements:: [[openspec:lh-vcgen#lh_vcgen proves LHL.Vcgen.ProgramProvable]]
@@ -358,6 +358,8 @@ unsafe def run (certId? : Option Syntax) (usingTac? : Option Syntax) : TacticM U
   let (annE, invsE) ← annotsOf cert
   let annS ← Term.exprToSyntax annE
   let invsS ← Term.exprToSyntax invsE
+  let rec_ ← recording
+  let headSrc ← if rec_ then pure s!"refine LHL.Vcgen.ProgramProvable.intro ({← exprSrc annE}) ({← exprSrc invsE}) [] ?_ ?_" else pure ""
   evalTactic (← `(tactic| refine LHL.Vcgen.ProgramProvable.intro $annS $invsS [] ?_ ?_))
   let [gProcs, gMain] ← getGoals | throwError "lh_vcgen: unexpected goals after splitting"
   let mut todo : Array (MVarId × String) := #[]
@@ -365,11 +367,11 @@ unsafe def run (certId? : Option Syntax) (usingTac? : Option Syntax) : TacticM U
   setGoals [gProcs]
   runTac "intro x hx hfind"
   runTac "set_option linter.unusedSimpArgs false in simp only [List.mem_cons, List.not_mem_nil, or_false] at hx"
+  let mut caseLine := ""
   unless (← getGoals).isEmpty do
-    if others.size == 1 then
-      runTac "subst hx"
-    else
-      runTac s!"rcases hx with {" | ".intercalate (others.toList.map fun _ => "rfl")}"
+    caseLine := if others.size == 1 then "subst hx" else
+      s!"rcases hx with {" | ".intercalate (others.toList.map fun _ => "rfl")}"
+    runTac caseLine
   for (pc, gp) in others.zip (← getGoals).toArray do
     setGoals [gp]
     runTac "intro proc hp ⟨γ, vs⟩ hpre harity"
@@ -377,15 +379,18 @@ unsafe def run (certId? : Option Syntax) (usingTac? : Option Syntax) : TacticM U
     todo := todo.push (← getMainGoal, pc.name)
   setGoals [gMain]
   runTac "refine ⟨_, rfl, fun σ₀ hentry hpre => ?_⟩"
-  let gm ← entryLengths prog (← getMainGoal)
+  let (gm, haves) ← entryLengths prog (← getMainGoal)
   todo := todo.push (gm, "main")
   let own := ((← ownDefs tgt) ++ (← ownDefs annE) ++ (← ownDefs invsE) ++
     #[``LHL.Contract.returning, ``LHL.Contract.void]).toList.eraseDups.toArray
   let mut residuals : Array (MVarId × String × String × Array Name) := #[]
   let mut leaves := 0
+  let mut blocks : Array (String × Array String) := #[]
   for (bg, p) in todo do
     let (b, q) ← prepareVc cert bg p
-    let rs ← proveBody cert prog b q
+    let (rs, lines) ← proveBody cert prog b q
+    if rec_ then
+      blocks := blocks.push (p, b.prep ++ lines ++ #[← vcScript b.locals own usingTac?])
     leaves := leaves + rs.size
     for (r, tag) in rs do residuals := residuals.push (r, tag, p, b.locals)
   trace[lh.proof] "{residuals.size} residual goals: {", ".intercalate (residuals.toList.map (·.2.1))}"
@@ -401,6 +406,21 @@ unsafe def run (certId? : Option Syntax) (usingTac? : Option Syntax) : TacticM U
   trace[lh.proof] "{residuals.size} residual goals, {failed.size} not closed; closed by: {", ".intercalate (closedBy.toList.map fun (t, n) => s!"{t} {n}")}"
   unless failed.isEmpty do
     throwError (← failureMessage vcgenMethod usingTac? failed)
+  if rec_ then
+    let mut out : Array String := #[line 0 headSrc, line 0 "· intro x hx hfind",
+      line 2 "set_option linter.unusedSimpArgs false in simp only [List.mem_cons, List.not_mem_nil, or_false] at hx"]
+    unless caseLine.isEmpty do out := out.push (line 2 caseLine)
+    for (p, ls) in blocks do
+      if p == "main" then continue
+      out := out ++ #[line 2 "· intro proc hp ⟨γ, vs⟩ hpre harity", line 4 "cases hp"] ++ ls.map (line 4 ·)
+    out := out.push (line 0 "· refine ⟨_, rfl, fun σ₀ hentry hpre => ?_⟩")
+    out := out ++ haves.map (line 2 ·)
+    for (p, ls) in blocks do
+      if p == "main" then out := out ++ ls.map (line 2 ·)
+    scriptSet out
+    let mut cs : NameSet := ← constsGet
+    for n in own do cs := cs.insert n
+    constsModify fun _ => cs
   setGoals []
 
 /-- `lh_goal_tags`: the tags of the goals left (after `set_option lh.discharge false in lh_vcgen`). -/

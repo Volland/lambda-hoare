@@ -5,30 +5,6 @@ type: Decision
 
 Decisions proposed by the design of each OpenSpec change. None is accepted yet: each is accepted or rejected when its change is applied, then moved to [[decisions]].
 
-## Export prints scripts with explicit intermediate assertions
-
-Exported proofs are `refine` scripts that write the inferred intermediate assertions explicitly, re-elaborated under the task template's header.
-
-- motivated_by:: [[decisions#P1 evaluates both without and with an LLM]]
-
-Status: proposed, from `openspec/changes/m5-benchmarks/design.md`.
-
-## The lh arm is graded in the Hoare arm
-
-An `lh` certificate is turned into a proof by `lh_hoare` and graded against the Hoare task templates, so the `lh` arm is checked by Meta's own grader.
-
-- motivated_by:: [[decisions#P1 evaluates both without and with an LLM]]
-
-Status: proposed, from `openspec/changes/m5-benchmarks/design.md`.
-
-## Grading runs in LHL's container image
-
-Meta's grader sandbox (bwrap) is Linux-only and the owner's machine is macOS, so grading runs in the image built from LHL's `runner/Containerfile`.
-
-- motivated_by:: [[decisions#LLM runs inside a Pro subscription]]
-
-Status: proposed, from `openspec/changes/m5-benchmarks/design.md`.
-
 ## Preemption-bounded interleaving search
 
 Interleavings switch threads only at steps that touch shared state, with iterative deepening on the number of switches.

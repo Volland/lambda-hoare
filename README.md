@@ -74,6 +74,43 @@ A failed counterexample search never means the program is correct.
 Two papers are planned: **P1** on λProlog proof search over LHL (after M5), and **P2** on a safe-Rust
 semantics as an LF signature (after R4).
 
+## Benchmarks
+
+LHL's own grader checks λHoare's proofs. `lh_export` prints the proof as an LHL task region,
+which is re-elaborated in a fresh `lean` process under the template's header and graded by LHL's
+`lhl-check` in its arm. `bench/run_lhl_tasks.py` runs every step.
+
+**No-LLM evaluation** (`bench/results/M5-nollm.json`). The 61 positive Textbook tasks run in
+LHL's `wp`, `hoare` and `vcgen` arms, plus λHoare's `lh` arm (an `lh_hoare` proof graded in the
+`hoare` arm). Each task gets its committed certificate (`certs/textbook/`, mostly extracted from
+Meta's reference proofs) and λHoare's default automation. No LLM and no hand-written tactic is
+involved:
+
+| Arm | Solved (of 61) |
+|---|---|
+| `hoare` | 19 |
+| `vcgen` | 19 |
+| `lh` | 19 |
+| `wp` | 5 |
+
+A task counts as solved only when LHL's grader returns `pass`. An unsolved task says nothing
+about the program: the certificate plus the default closers found no proof. Three benches have
+no certificate (`mergeSortBU`, `quickSortIter`, `quickSortRec`). Every `R` of a `seq` in an
+`lh_hoare` proof was found by unification. Certificates hold no intermediate assertion
+(`bench/results/M5-unif.json`).
+
+**LLM evaluation.** It is not run. LHL's license limits this project to the no-LLM evaluation
+(see `tg.md/decisions.md`, *LHL's license limits P1 to the no-LLM evaluation*). The gate in `bench/run_lhl_tasks.py llm` refuses to
+start until that decision changes. The harness is built and tested against a fake `claude`, and it
+differs from Meta's in one way that matters:
+
+- The LLM runs use a **headless Claude Code** adapter (`bench/agent/`) on the owner's Pro plan,
+  with one Sonnet model and one sample per task, instead of LHL's `runner/lhlrun`.
+- The scope is the 61 positive Textbook tasks in four arms. Negatives and opsem cite Meta's
+  results and are not rerun.
+- Only comparisons between arms run through the same adapter are meaningful. Absolute pass rates
+  are **not comparable** with Meta's paper.
+
 ## Where to read
 
 | File | What it holds |

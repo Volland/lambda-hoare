@@ -284,7 +284,7 @@ Paper P1 reports a deterministic result with no LLM, and a same-model agent comp
 
 Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Budget settled by [[decisions#LLM runs inside a Pro subscription]].
 
-Without an LLM: certificates taken from Meta's reference proofs or written by hand; per method, the share of tasks solved, the certificate size against Meta's full proof, and the kernel heartbeats. With an LLM: a new arm `lh`, where the agent writes only a certificate and gets ELPI's failure reports; Meta's methods are rerun with the same Claude model through the same harness (see [[decisions#LLM runs inside a Pro subscription]], which replaced `lhlrun`), one sample per task as in the paper; measures are Meta's own (solved within k checker calls, tokens, seconds). Textbook-83 first, SVD-100 if the budget allows. An extra measure: how often higher-order unification infers the Hoare method's intermediate assertions unaided.
+Without an LLM: certificates taken from Meta's reference proofs or written by hand; per method, the share of tasks solved, the certificate size against Meta's full proof, and the kernel heartbeats. With an LLM: a new arm `lh`, where the agent writes only a certificate and gets ELPI's failure reports; Meta's methods are rerun with the same Claude model through the same harness (see [[decisions#LLM runs inside a Pro subscription]], which replaced `lhlrun`), one sample per task as in the paper; measures are Meta's own (solved within k checker calls, tokens, seconds). Textbook first (84 benches at the pin: 61 `ok`, 23 `not_ok`; the paper reports 83 and 60), SVD-100 if the budget allows. The LLM half is gated by [[decisions#LHL's license limits P1 to the no-LLM evaluation]]. An extra measure: how often higher-order unification infers the Hoare method's intermediate assertions unaided.
 
 <option id="deterministic-only" outcome="rejected">
 
@@ -951,4 +951,113 @@ Seven M4 scenarios and requirements were amended to the layers as built; no prog
 Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`openspec/changes/archive/2026-12-20-m4-vcgen-opsem/specs/`). On the `site` line, adopted from the first M4 run (`bb0d81d` on main) by the owner's decision of 2026-12-20.
 
 The opsem rules are named `SafeD.<rule>` with soundness `safe_of`, not `safe_<rule>`; `arrayMax`'s loop applies `SafeD.whileDo` once. The definitional-equality check runs in Lean (`isDefEq`), not `lean.defeq`. The "Invariant not inductive" example now uses a non-inductive invariant (`maxInv` and `m = a[0]`): dropping `m ∈ a`, as first written, leaves an inductive invariant that fails only at the exit. Evaluation facts are goals of their own (`<…>.eval`), and residual goals go through LHL's `vc_gen` and `vc_intros` first.
+
+## LHL's license limits P1 to the no-LLM evaluation
+
+LHL's `LICENSE` says it is not intended for use to "evaluate … ML models", so P1 reports only the no-LLM evaluation, which measures λHoare's tactics, not a model; the LLM evaluation stays built and gated.
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]]
+- motivated_by:: [[decisions#P1 evaluates both without and with an LLM]] {note: "narrows its scope"}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (HANDOVER §11; confirmed for the `site` line on 2026-12-20). `llm_evaluation: not-permitted`.
+
+`bench/run_lhl_tasks.py llm` reads this section: it starts only when the section is accepted and says `llm_evaluation: permitted`. The adapter, the `check` command and the queue are built and tested with a stand-in `claude` script, so the run can start as soon as Meta permits it; the owner may ask Meta and change the line above.
+
+<option id="ask-meta-first" outcome="deferred">
+
+Ask Meta whether evaluating a model through λHoare's harness on LHL's tasks is permitted, and run the LLM evaluation if it is.
+
+</option>
+
+<option id="run-llm-anyway" outcome="rejected">
+
+Run the LLM evaluation reading the clause as aimed at model development only: the clause names evaluation explicitly.
+
+</option>
+
+## Export prints scripts with explicit intermediate assertions
+
+`lh_export` prints a proof as the tactic script λHoare ran (preparation, one `refine` with ELPI's term and every intermediate assertion written out, each residual goal's tactic) and re-elaborates it under the template's header (D-M5-1).
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]] {note: "ELPI builds the derivation; export only prints it"}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M5 (`LambdaHoare/Export.lean`).
+
+The term is already Lean source printed by ELPI, so the script has one `refine` for the whole body rather than one per proof node; each node is still a named LHL rule with its arguments explicit. λHoare's helpers the script needs (the `lh_destruct` normalization, the VCGen evaluation lemmas, the certificate's assertions) are copied into the region as its own declarations, none `partial` or `unsafe` (check C6).
+
+<option id="pp-all-term" outcome="rejected">
+
+Printing the elaborated term with `pp.all`: it round-trips, but is unreadable, huge on evaluation facts, and breaks on auxiliary `match` terms.
+
+</option>
+
+<option id="exact-compiled" outcome="rejected">
+
+`exact` of a compiled λHoare constant: the region cannot import `LambdaHoare` (check C1).
+
+</option>
+
+<option id="elpi-in-region" outcome="rejected">
+
+Running λHoare's tactic inside the region: it needs `import Elpi`, which the template's header forbids.
+
+</option>
+
+## The lh arm is graded in the Hoare arm
+
+An `lh` attempt submits a certificate; its check runs `lh_hoare`, exports, and grades the region against the Hoare template, so the arm exercises unification of `HoareP`'s intermediate assertions (D-M5-2).
+
+- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {weight: primary}
+- motivated_by:: [[glossary#Intermediate assertion]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M5 (`bench/run_lhl_tasks.py`, `bench/agent/check.py`).
+
+Without an LLM, `lh` and `hoare` run the same tactic on the same certificate, so their solved sets coincide; `lh` adds the unification measure (`bench/results/M5-unif.json`).
+
+<option id="grade-in-vcgen" outcome="rejected">
+
+Grading `lh` in the VCGen arm: the agent would differ from Meta's VCGen agent only in who proves the conditions, and unification of `HoareP`'s assertions would not be exercised.
+
+</option>
+
+<option id="best-of-three" outcome="rejected">
+
+The best of Hoare, WP and VCGen per task: cherry-picking inflates `lh`.
+
+</option>
+
+## Grading runs LHL's grader unchanged
+
+Every verdict comes from LHL's own `lhl-elab`, `lhl-check` and comparator, built from the pinned clone and run on the spliced template; λHoare's own elaboration never counts (D-M5-3).
+
+- motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
+- motivated_by:: [[constraints#LHL is the only trusted semantics]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M5 (`bench/grader.py`, `bench/container.sh`).
+
+Deviation from design D-M5-3: the no-LLM evaluation runs the grader's executables natively, without `lhlrun`'s `bwrap` sandbox, which is Linux-only; the regions graded are λHoare's own exports, not untrusted agent output. The LLM evaluation, which grades agent output, must run the grader in the container built from `runner/Containerfile` (`bench/container.sh`).
+
+<option id="reimplement-sandbox" outcome="rejected">
+
+Re-implementing the sandbox on macOS: it would no longer be Meta's grader.
+
+</option>
+
+<option id="claude-in-container" outcome="rejected">
+
+Running Claude Code inside the container: the Pro login lives on the host.
+
+</option>
+
+## M5 scenarios amended to the built benchmark
+
+Ten M5 tasks and scenarios were amended to the benchmark as built; no program spec changed, no proof obligation was weakened, and only LHL's grader decides what is solved.
+
+- motivated_by:: [[decisions#Export prints scripts with explicit intermediate assertions]]
+- motivated_by:: [[decisions#LHL's license limits P1 to the no-LLM evaluation]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M5 (`openspec/changes/archive/2026-12-20-m5-benchmarks/`). On the `site` line, adopted from the first M5 run (`6cf5848` on main) by the owner's decision of 2026-12-20.
+
+The export prints the tactic script the driver ran (a `refine` per procedure body with every `R` written out, then the residual tactic), so no ELPI `lh.export.node` trace is needed; the Hoare steps are LHL's backward lemmas (`LHL.Hoare.seq_bw (R := …)`), not `HoareP.seq`. The round-trip runs in a fresh `lean` process. The failing-region and forbidden-constant scenarios are tested through the test-only option `lh.export.inject` (`break-refine`, `forbidden:<constant>`), since no built proof fails either way. In `M5-unif.json` only `seq_bw` needs an intermediate assertion (`ite_bw` and `while_bw` take none). The `lh` arm's no-LLM records copy the hoare arm's grade. Three `ok` benches (mergeSortBU, quickSortIter, quickSortRec) have no certificate yet and count as unsolved. The grader image is scripted (`bench/container.sh`) but not built, and the LLM pilot is not run: both serve only the gated LLM evaluation. `factorial`'s certificate leaves arithmetic on `fact` that the default closers miss, so its unification count comes from a probe (`bench/unif_probes.json`): the same certificate plus a residual `using` tactic. The probe is recorded with `"probe": true` and is never counted as solved. Export tests run with `Elab.async false`, and the recorded script is keyed per `lh_export` run, because Lean elaborates theorem bodies in parallel.
 
