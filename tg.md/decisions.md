@@ -1114,7 +1114,7 @@ M6's rely-guarantee half moved unchanged to `m6b-conc-rg`, a quicksort mutant th
 
 - motivated_by:: [[decisions#Preemption-bounded interleaving search]]
 
-Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the split is the owner's decision, first taken on main on 2026-12-17 and adopted for the `site` line on 2026-12-20). M6 (`openspec/changes/archive/2026-12-20-m6-concurrency/`, `openspec/changes/archive/2026-12-20-m6b-conc-rg/`, `openspec/changes/m6c-conc-search/`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the split is the owner's decision, first taken on main on 2026-12-17 and adopted for the `site` line on 2026-12-20). M6 (`openspec/changes/archive/2026-12-20-m6-concurrency/`, `openspec/changes/archive/2026-12-20-m6b-conc-rg/`, `openspec/changes/archive/2026-12-20-m6c-conc-search/`).
 
 The split moved RGCert, `lh_rg`, the `conc-rg` targets, D-M6-3, D-M6-4 and the requirements *Rely-guarantee certificate*, *Rely-guarantee proof terms* and *Concurrent benchmark proofs*. Meta's reference RG proofs are 1,118 lines (`parallelQuickSort`) and 2,727 (`gcCoarse`) over about 5,600 lines of lemmas, far more than the refutation half.
 
@@ -1172,6 +1172,29 @@ Without cuts, the middle assertion `lh_rg` infers before `UNLOCK m` is the weake
 <option id="ghost-stabilise" outcome="rejected">
 
 Strengthening each inferred assertion with the ghost facts the rely preserves: an open-ended inference that LHL's own proof does not need.
+
+</option>
+
+## Interleaving search scoped to a measured speedup
+
+M6c records a profiled speedup of the interleaving search and its baseline. Unaided discovery of the two unsafe GC mutators is deferred, and both stay refuted from given witnesses.
+
+- motivated_by:: [[decisions#Preemption-bounded interleaving search]]
+- motivated_by:: [[decisions#Concurrency witnesses replayed as Reach derivations]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the scope is the owner's decision, taken on main on 2026-12-17 and confirmed for the `site` line on 2026-12-20). M6c (`elpi/lh_conc_search.elpi`, `bench/results/M6c.json`).
+
+The visited key's liveness canonicalisation recomputed each `while tt` fixpoint per configuration: 70 ms of about 100 ms along the gcNoShade witness. It now computes each loop's live-in set once per search (21 ms). From the known gcNoShade entry state the search still expands about one configuration per 1.4 s and does not reach the witness in 900 s. That is three to four orders of magnitude short on lean-elpi.
+
+<option id="random-phase" outcome="rejected">
+
+A seeded random-schedule phase before the exhaustive one: each run still steps the interpreted mirror, and the witness needs a specific entry state, havoc values and preemption point.
+
+</option>
+
+<option id="native-engine" outcome="rejected">
+
+A compiled search engine outside ELPI: deferred until lean-elpi offers a faster engine, since the design keeps the search in ELPI.
 
 </option>
 

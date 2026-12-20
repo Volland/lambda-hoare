@@ -15,9 +15,14 @@ check of a `Reach` derivation; keep "not refuted" bounded and reported as such.
 
 ## Decisions
 
-To be taken when the change is applied; candidates: a seeded random-schedule phase (reproducible,
-the seed in the message), fuel deepening, guided entry states (the smallest graphs where a
-reachable node has one incoming edge), partial-order reduction.
+Taken when applied (2026-12-17). The profile showed the visited key's liveness canonicalisation at
+70 ms of about 100 ms per configuration: it recomputed each `while tt` fixpoint, which does not
+depend on the live-out set. It is now computed once per loop at setup (21 ms). From the known
+`gcNoShade` entry, the search still expands about one configuration per 1.4 s: the candidates (a
+seeded random-schedule phase, fuel deepening, guided entry states, partial-order reduction) cannot
+close three to four orders of magnitude on lean-elpi. By the owner's decision, the scenarios were
+amended to the measured speedup, and unaided discovery is deferred (decisions#Interleaving search
+scoped to a measured speedup).
 
 ## Risks / Trade-offs
 

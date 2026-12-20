@@ -2,6 +2,14 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## M6c — Measured interleaving search (`m6c-conc-search`), 2026-12-20
+
+- **Baseline** (`bench/results/M6c.json`): along the gcNoShade witness, the liveness canonicalisation took 70 ms of the visited key's time per configuration. It now computes each `while tt` loop's live-in set once at setup, which brings it to 21 ms (`elpi/lh_conc_search.elpi`).
+- From the known entry state, the search still expands about one configuration per 1.4 s and does not reach the witness in 900 s.
+- **Scope amended** (owner's decision): unaided discovery of the GC mutants is deferred. Both stay refuted from given witnesses, which the kernel checks like found ones.
+- **Tests**: `tests/ConcRefute.lean` gives the same results with the memo, and `bench/tests/test_m6c.py` checks the baseline.
+- Ported from the first M6c run (`75354de`, `caba1e0` on main) by the owner's decision of 2026-12-20, which confirms the amended scope. `bench/results/M6c.json` is the first run's measurement (2026-12-17); the memo's effect on results is checked again here by `tests/ConcRefute.lean`.
+
 ## M6b — Rely-guarantee proofs (`m6b-conc-rg`), 2026-12-20
 
 - **Certificates** (`LambdaHoare/Conc/Cert.lean`): `RGCert` holds the ghost type, table, rely, guarantee, precondition and entry ghost, then per-node annotations in pre-order:

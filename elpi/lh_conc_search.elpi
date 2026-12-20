@@ -98,6 +98,7 @@ lh.conc.lv.c (c.assume B) L L1 :- !, lh.conc.rd.b B L L1.
 lh.conc.lv.c (c.seq A B) L L2 :- !, lh.conc.lv.c B L L1, lh.conc.lv.c A L1 L2.
 lh.conc.lv.c (c.ite Bx A B) L L3 :- !,
   lh.conc.lv.c A L LA, lh.conc.lv.c B L LB, std.append LA LB L1, lh.conc.rd.b Bx L1 L2, lh.conc.norm L2 L3.
+lh.conc.lv.c (c.while b.tt C) _ L1 :- lh.conc.lv.tt.c C L0, !, L1 = L0.
 lh.conc.lv.c (c.while b.tt C) _ L1 :- !, lh.conc.lv.fix (x\ y\ lh.conc.lv.c C x y) [] L1.
 lh.conc.lv.c (c.while Bx C) L L2 :- !, lh.conc.rd.b Bx L L0, lh.conc.rd.c C L0 L1, lh.conc.norm L1 L2.
 lh.conc.lv.c _ _ L :- lh.conc.all.locals L.   % calls and returns
@@ -133,6 +134,7 @@ lh.conc.lv.cc (cc.basic C) L L1 :- !, lh.conc.lv.c C L L1.
 lh.conc.lv.cc (cc.seq A B) L L2 :- !, lh.conc.lv.cc B L L1, lh.conc.lv.cc A L1 L2.
 lh.conc.lv.cc (cc.ite Bx A B) L L3 :- !,
   lh.conc.lv.cc A L LA, lh.conc.lv.cc B L LB, std.append LA LB L1, lh.conc.rd.b Bx L1 L2, lh.conc.norm L2 L3.
+lh.conc.lv.cc (cc.while b.tt C) _ L1 :- lh.conc.lv.tt.cc C L0, !, L1 = L0.
 lh.conc.lv.cc (cc.while b.tt C) _ L1 :- !, lh.conc.lv.fix (x\ y\ lh.conc.lv.cc C x y) [] L1.
 lh.conc.lv.cc (cc.while Bx C) L L2 :- !, lh.conc.rd.b Bx L L0, lh.conc.rd.cc C L0 L1, lh.conc.norm L1 L2.
 lh.conc.lv.cc (cc.atomic C) L L1 :- !, lh.conc.lv.c C L L1.
@@ -141,6 +143,31 @@ lh.conc.lv.cc (cc.await Bx C) L L2 :- !, lh.conc.lv.c C L L1, lh.conc.rd.b Bx L1
 % the parent's again
 lh.conc.lv.cc (cc.par A B) L L3 :- !, lh.conc.lv.cc A L LA, lh.conc.lv.cc B [] LB, std.append LA LB L3.
 lh.conc.lv.cc _ _ L :- lh.conc.all.locals L.
+
+% The live-in set of a `while tt` loop does not depend on its live-out set, so it is computed once
+% per loop of the program, at setup, and looked up (lh.conc.lv.tt.c, lh.conc.lv.tt.cc) by every key.
+% Recomputing its fixpoint, nested loops included, took most of a key's time (m6c, task 1.1).
+/* @tg: implements:: [[openspec:lh-conc#Measured interleaving search]] */
+pred lh.conc.lv.tt.c i:lh.cmd, o:list string.
+pred lh.conc.lv.tt.cc i:lh.ccmd, o:list string.
+pred lh.conc.memo.cc i:lh.ccmd, i:list prop, o:list prop.
+lh.conc.memo.cc (cc.basic C) A A1 :- !, lh.conc.memo.c C A A1.
+lh.conc.memo.cc (cc.seq X Y) A A2 :- !, lh.conc.memo.cc X A A1, lh.conc.memo.cc Y A1 A2.
+lh.conc.memo.cc (cc.ite _ X Y) A A2 :- !, lh.conc.memo.cc X A A1, lh.conc.memo.cc Y A1 A2.
+lh.conc.memo.cc (cc.par X Y) A A2 :- !, lh.conc.memo.cc X A A1, lh.conc.memo.cc Y A1 A2.
+lh.conc.memo.cc (cc.while b.tt C) A [lh.conc.lv.tt.cc C L | A2] :- !,
+  lh.conc.memo.cc C A A1, A1 => lh.conc.lv.cc (cc.while b.tt C) [] L, A2 = A1.
+lh.conc.memo.cc (cc.while _ C) A A1 :- !, lh.conc.memo.cc C A A1.
+lh.conc.memo.cc (cc.atomic C) A A1 :- !, lh.conc.memo.c C A A1.
+lh.conc.memo.cc (cc.await _ C) A A1 :- !, lh.conc.memo.c C A A1.
+lh.conc.memo.cc _ A A.
+pred lh.conc.memo.c i:lh.cmd, i:list prop, o:list prop.
+lh.conc.memo.c (c.seq X Y) A A2 :- !, lh.conc.memo.c X A A1, lh.conc.memo.c Y A1 A2.
+lh.conc.memo.c (c.ite _ X Y) A A2 :- !, lh.conc.memo.c X A A1, lh.conc.memo.c Y A1 A2.
+lh.conc.memo.c (c.while b.tt C) A [lh.conc.lv.tt.c C L | A2] :- !,
+  lh.conc.memo.c C A A1, A1 => lh.conc.lv.c (c.while b.tt C) [] L, A2 = A1.
+lh.conc.memo.c (c.while _ C) A A1 :- !, lh.conc.memo.c C A A1.
+lh.conc.memo.c _ A A.
 
 % The canonical runtime term: dead locals of every `par` node set to 0; also the live-in set.
 pred lh.conc.canon.rt i:lh.rt, i:list string, o:lh.rt, o:list string.
@@ -583,7 +610,9 @@ lh.conc.setup P SpecT Prefix NH Seg Prog Ps Main HDom Dom W WC1 :-
   lh.conc.writes CP W,
   std.map W (x\ c\ c = lh.conc.written x) WC0,
   CP = cprog.mk _ _ _ Locs _, lh.conc.frees Main Frees,
-  WC = [lh.conc.all.locals Locs, lh.conc.segment Seg | WC0], std.append WC Frees WC1.
+  WC = [lh.conc.all.locals Locs, lh.conc.segment Seg | WC0],
+  (lh.conc.all.locals Locs => lh.conc.memo.cc Main [] Memo),
+  std.flatten [WC, Frees, Memo] WC1.
 
 pred lh.conc.hdr i:term, i:term, i:string, i:int, o:string.
 lh.conc.hdr P SpecT Prefix NH Out :-
