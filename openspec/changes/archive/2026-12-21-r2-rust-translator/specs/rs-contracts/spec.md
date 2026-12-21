@@ -38,7 +38,8 @@ Spec expressions SHALL be Rust expressions over the function's parameters, integ
 
 #### Scenario: Spec of get
 - **WHEN** the specs of `get` are translated
-- **THEN** `Spec/get.lean` defines `get.spec` with `pre := fun as => ∃ es i, as = [.shr (.v_array es), .val (.v_int .usize i)] ∧ i.toNat < es.len`
+- **THEN** `Spec/get.lean` defines `get.spec`, whose `pre` is a `match` on the arguments (so that `decide` evaluates it)
+- **AND** `rust/tests/Translate/Specs.lean` proves `get.spec.pre args ↔ ∃ es i, args = [.shr (.v_array es), .val (.v_int .usize i)] ∧ i.toNat < es.len`
 - **AND** the file elaborates against the export
 
 #### Scenario: old and the exit view of a mutable borrow

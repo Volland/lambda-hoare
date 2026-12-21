@@ -141,7 +141,7 @@ Rust contracts are `#[lh::requires(e)]` and `#[lh::ensures(e)]` attributes over 
 
 - motivated_by:: [[decisions#Charon front end with an ELPI translator]] {weight: primary, note: "specs share the image's variable mapping"}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn.
+Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. Amended in R2: the attributes are written `#[lh_spec::requires(..)]` and read from Charon's output ([[decisions#Contracts reach Charon as registered tool attributes]]); contracts become `Spec`s ([[decisions#Contracts read numbers through views in the statement file]]).
 
 A crate `lh-spec` makes the attributes compile with plain `rustc`. Attributes that expand to nothing are gone before Charon runs, so spike S5 chooses how specs reach the translator: a registered tool attribute that Charon keeps, an expansion into a marker item Charon extracts, or `cargo lh` reading the source with `syn`. The ELPI translator turns spec expressions into Lean assertions over the Rust image's state, with the same name mapping it uses for the code. Raw Lean is elaborated by Lean and never read by ELPI.
 
@@ -172,6 +172,8 @@ Specs may never reach Charon's output. Spike S5 tests the three routes; the `syn
 ## Rust scope is real crates
 
 The Rust sub-module verifies real safe-Rust crates: structs, enums, `Box`, references, generics and traits, for panic freedom and Prusti-style functional contracts.
+
+Amended in R2: generics and traits as monomorphic instances only ([[decisions#Generics through Charon's monomorphisation]]).
 
 - supersedes:: [[decisions#Rust scope is safe-subset panic freedom with contracts]] {reason: "user chose the wider scope"}
 
@@ -1274,7 +1276,7 @@ No rule for opaque calls: every such call would have no derivation, and `Safe` w
 
 ## A hand-written statement file joins the trust base
 
-`rust/LambdaHoareRust/Statement.lean`, at most 120 lines and reviewed, defines `Contract`, `ExtContract`, `EntryState`, `Safe`, `TraceOk` and `FnHolds` over the export (D-R1.5).
+`rust/LambdaHoareRust/Statement.lean`, at most 120 lines and reviewed, defines `Contract`, `ExtContract`, `EntryState`, `Safe`, `TraceOk` and `FnHolds` over the export (D-R1.5). Amended in R2: also the numeric views, at most 150 lines.
 
 - motivated_by:: [[constraints#Rust semantics is the exported signature]]
 
@@ -1292,3 +1294,111 @@ Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1. A lean-elpi defect,
 
 lean-elpi 0.4.6 stores `a <- b <- c` as the telescope `c → b → a`. Its mode checker reads that telescope front to back, so it checks `c` before `b`, while the search solves `b` before `c`. A clause that is mode-correct for the search is rejected (`call_body`), and the order the checker accepts makes the search loop on an unbound command.
 
+
+## Charon JSON becomes ELPI terms by one generic mapping
+
+`cargo lh` maps Charon's JSON to `j.*` ELPI terms (`j.obj`, `j.pr`, `j.arr`, `j.str`, `j.num`, `j.true`, `j.false`, `j.null`) knowing nothing of Charon's types; every constructor-specific choice is an ELPI clause (D-R2.1).
+
+- motivated_by:: [[decisions#Charon front end with an ELPI translator]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2 (`rust/crates/cargo-lh/src/jterm.rs`, `rust/elpi/lh_rs_translate.elpi`). Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
+
+Numbers keep their written digits (`serde_json` with `arbitrary_precision`), so `u128` constants above 2^64 survive, and object keys keep file order (`preserve_order`). A Charon format change then touches only `.elpi` clauses, whose `% <Enum::Variant> — <file>:<line>` headers name what moved.
+
+<option id="typed-model" outcome="rejected">
+
+A typed Rust model of Charon's AST with serde: moves translation logic into Rust and breaks on every Charon change.
+
+</option>
+
+<option id="charon-ml" outcome="rejected">
+
+Charon's OCaml library `charon-ml`: adds an OCaml toolchain.
+
+</option>
+
+## Unsupported constructs fail closed
+
+Every Charon constructor outside R1 has a refusal clause; a refused function gets no image and a diagnostic naming the constructor and span, and a JSON form with no clause is `unknown Charon form <key>` (D-R2.2).
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+- motivated_by:: [[decisions#Stuck states are faults]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2 (`rust/elpi/lh_rs_translate.elpi`, `scripts/check-rs-translator.py`). Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
+
+A refusal is a polymorphic poison term `lh.rs.bad Ctor Span` in the translated table. The host refuses the function when an entry reachable from it holds one, so a function that calls a refused function is refused too. Charon's `StatementKind::Borrowck` statements constrain only the borrow checker, so they become `s_nop` (`exec_nop` in the mirror), not a refusal.
+
+<option id="catch-all-nop" outcome="rejected">
+
+A catch-all clause mapping unknown statements to `Nop`: it would silently prove facts about a different program.
+
+</option>
+
+## Generics through Charon's monomorphisation
+
+`cargo lh` runs Charon with `--monomorphize`, so generic functions arrive as instances; an item that is still generic is refused with `generic item not monomorphised: <name>` (D-R2.3).
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+- motivated_by:: [[decisions#Rust scope is real crates]] {note: "amends it: generics and traits narrowed to monomorphic instances"}
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2. Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
+
+The semantics is untyped over values, so instances are what it can run. A generic function extracted as a root has no instance (the fixture `rust/tests/charon/r2_generic.llbc`). Calls with type arguments left and trait-method calls through a vtable are refused the same way.
+
+<option id="type-binders" outcome="rejected">
+
+Type binders in the signature: R1 has no type-level semantics, and trait resolution would move into the trusted base.
+
+</option>
+
+## Specs are read from source at Charon's spans
+
+`cargo lh` would parse the source with `syn` at each function's Charon span to find `lh::*` attributes that a proc macro had erased before Charon ran (D-R2.4).
+
+- motivated_by:: [[decisions#Prusti-style contracts with a Lean escape hatch]]
+
+Status: superseded, 2026-12-18, by [[decisions#Contracts reach Charon as registered tool attributes]]. Spike S5 showed that Charon keeps registered tool attributes, so contracts are read from `item_meta.attr_info`, by path. A function whose span Charon marks as generated from a macro is refused.
+
+## Contracts read numbers through views in the statement file
+
+A crate function's contract is `Statement.lean`'s `Spec` over `Arg` views; it reads numbers through `Num.toNat`, `Bits.toNat`, `Bits.toInt`, `Val.len` and `Val.nth`, structural definitions in the statement file (D-R2.5, amended).
+
+- motivated_by:: [[decisions#A hand-written statement file joins the trust base]]
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the views and the 150-line cap are the owner's decision; the owner reviews the extension at R2's end). R2. Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
+
+Specs then use ordinary `Int` arithmetic, which R3's provers handle well, and spec arithmetic is mathematical: Rust's `/` and `%` become `Int.tdiv` and `Int.tmod` (Lean's `/` on `Int` is Euclidean: -7 / 2 is -4 there and -3 in Rust). `rust/tests/Semantics.lean` checks the views on `i32` and `u32` boundaries.
+
+<option id="lf-judgments" outcome="rejected">
+
+Exported judgments `ValsLen`/`ValsNth` only, with bridge lemmas in R3: statements over relations are harder to read and to prove.
+
+</option>
+
+## ELPI runs in a compiled Lean executable
+
+`cargo lh` runs the ELPI translator and the contract translator through `lh-rs`, a `lean_exe` of the `rust/` Lake package that loads the `.elpi` files with lean-elpi's host API and prints one JSON line per function.
+
+- motivated_by:: [[decisions#Charon front end with an ELPI translator]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2 (`rust/LambdaHoareRust/Translate.lean`, `Main.lean`). Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
+
+The Elpi library is precompiled, so the executable links in minutes once and translates the s5 crate in 0.23 s. The same executable runs R1's interpreter over conformance batches (`lh-rs batch`), which replaces `#eval` under `lake env lean` (interpreted; about 10 hours for R1's full run).
+
+<option id="leanelpi-ffi" outcome="rejected">
+
+A Rust binding to lean-elpi (the design's "leanelpi binding"): a second FFI surface to maintain for no gain over a subprocess.
+
+</option>
+
+## Contracts are decidable and checked against Rust evaluators
+
+Each generated contract is a `match` on the arguments whose quantifier-free clauses are `Bool`s stated `= true`, so `decide` evaluates them; conformance compares each clause with a Rust evaluator that `cargo lh` emits from the same parsed spec.
+
+- motivated_by:: [[decisions#Prusti-style contracts with a Lean escape hatch]]
+- motivated_by:: [[constraints#Conformance runs with overflow checks]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2 (`rust/elpi/lh_rs_spec.elpi`, `rust/crates/cargo-lh/src/spec.rs`, `rust/tests/conformance/run.py`). Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
+
+The design had the `lh-spec` macro emit the evaluator. `cargo lh` emits it instead (`spec_eval.rs`), because it holds the parsed spec and the parameter types from Charon. Each checked clause is also emitted alone as a `Spec` (`Check.lean`), so a disagreement names the clause. `rust/tests/Translate/Specs.lean` proves the `match` form equal to the existential form the scenarios state. Quantified and `_lean` clauses are listed for review in `specs.md`.

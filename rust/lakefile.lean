@@ -12,6 +12,15 @@ require «lambda-hoare» from ".."
 
 @[default_target] lean_lib LambdaHoareRust
 
+/-- `lh-rs translate …` (R2's translator) and `lh-rs batch …` (R1's interpreter, compiled). -/
+lean_exe «lh-rs» where
+  root := `LambdaHoareRust.Main
+
+/-- R2's generated images and contracts (`cargo lh translate`, committed under `rust/out/`). -/
+lean_lib RustOut where
+  srcDir := "out"
+  globs := #[.submodules `s5_conformance]
+
 /-- Spike S6 (M0). Not a default target. -/
 lean_lib RustSpikes where
   srcDir := "spikes"
@@ -19,4 +28,4 @@ lean_lib RustSpikes where
 
 lean_lib RustTests where
   srcDir := "tests"
-  roots := #[`Images, `RunTests, `Certified, `Semantics, `Axioms]
+  roots := #[`Images, `RunTests, `Certified, `Semantics, `Axioms, `Translate.Clauses, `Translate.Specs]

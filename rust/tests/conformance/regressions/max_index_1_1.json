@@ -1,0 +1,6 @@
+{
+ "function": "max_index",
+ "input": [[1, 1]],
+ "expected": "returned 0",
+ "why": "equal elements: a spec translator that maps <= to < makes `xs[0] <= xs[result]` false here while Rust's is true (rs-contracts: A mistranslated comparison is caught)"
+}

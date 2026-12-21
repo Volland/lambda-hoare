@@ -1,0 +1,622 @@
+% λHoare R2: Charon LLBC (JSON, as `j.*` terms) to the LLBC syntax of rust/elpi/lh_rs_sig.elpi.
+/* @tg: implements:: [[openspec:rs-translator#One clause per Charon constructor]] */
+%
+% UNTRUSTED. `cargo lh translate` maps Charon's JSON to `j.*` terms knowing nothing of Charon
+% (decisions#Charon JSON becomes ELPI terms by one generic mapping); every decision about a Charon
+% constructor is a clause here, headed `% <Charon constructor> — <file>:<line>` (paths under
+% charon/src/ast/ at the pinned a6031c2). The output is checked twice outside this file: Lean
+% elaborates it against the export, and conformance runs it against rustc and Miri.
+%
+% A construct outside R1 does not fail the search: its clause yields `lh.rs.bad Ctor Span` in place
+% of the object, and the host reports every `lh.rs.bad` in the result and writes no image
+% (rs-translator#Unsupported constructs fail closed). Each predicate ends with an
+% `unknown Charon form` clause, so no form is ever mapped to some other statement.
+% The clauses are deterministic: the JSON key picks the clause, and the cut after the match only
+% prunes the fallback.
+
+
+% ==== JSON terms =================================================================================
+kind json type.
+kind jpr type.
+type j.obj list jpr -> json.
+type j.pr string -> json -> jpr.
+type j.arr list json -> json.
+type j.str string -> json.
+type j.num int -> json.
+type j.neg int -> json.
+type j.flt string -> json.
+type j.true json.
+type j.false json.
+type j.null json.
+
+% A refused or unknown construct: its Charon constructor (or message) and source span.
+type lh.rs.bad string -> string -> A.
+
+pred j.get i:list jpr, i:string, o:json.
+j.get [j.pr K V | _] K V :- !.
+j.get [_ | Fs] K V :- j.get Fs K V.
+
+pred j.at i:json, i:string, o:json.
+j.at (j.obj Fs) K V :- j.get Fs K V.
+
+% A hash-consed node (`{"Untagged": X}`, `--no-dedup-serialized-ast`) is X.
+pred j.un i:json, o:json.
+j.un (j.obj [j.pr "Untagged" X]) X :- !.
+j.un X X.
+
+% The key of an externally tagged enum value: `{"K": V}` or the unit variant `"K"`.
+pred j.key i:json, o:string.
+j.key (j.obj [j.pr K _]) K :- !.
+j.key (j.str K) K :- !.
+j.key _ "?".
+
+% ==== numbers, spans, refusals ===================================================================
+pred lh.rs.num i:int, o:llbc.num.
+lh.rs.num 0 llbc.z :- !.
+lh.rs.num N (llbc.s M) :- N > 0, N1 is N - 1, lh.rs.num N1 M.
+
+pred lh.rs.pow2 i:int, o:int.
+lh.rs.pow2 0 1 :- !.
+lh.rs.pow2 W P :- W1 is W - 1, lh.rs.pow2 W1 Q, P is Q * 2.
+
+% Little-endian bits (least significant first) of a value in [0, 2^W).
+pred lh.rs.bitsw i:int, i:int, o:llbc.bits.
+lh.rs.bitsw 0 _ llbc.bnil :- !.
+lh.rs.bitsw W N (llbc.bc B Bs) :-
+  D is N mod 2, lh.rs.bit D B, N1 is N div 2, W1 is W - 1, lh.rs.bitsw W1 N1 Bs.
+
+pred lh.rs.bit i:int, o:llbc.bit.
+lh.rs.bit 0 llbc.k0 :- !.
+lh.rs.bit 1 llbc.k1.
+
+% The W-bit two's-complement pattern of an integer (negative values wrap once).
+pred lh.rs.bits i:int, i:int, o:llbc.bits.
+lh.rs.bits W N Bs :- N < 0, !, lh.rs.pow2 W P, M is N + P, lh.rs.bitsw W M Bs.
+lh.rs.bits W N Bs :- lh.rs.bitsw W N Bs.
+
+% An integer written by Charon (`scalar_value_ser_de`: a decimal string) or as a JSON number.
+pred lh.rs.int i:json, o:int.
+lh.rs.int (j.str S) N :- !, N is string_to_int S.
+lh.rs.int (j.num N) N :- !.
+lh.rs.int (j.neg M) N :- N is 0 - M.
+
+% The span `file:line:col` of a Charon `Span`, or `?`.
+pred lh.rs.span i:json, o:string.
+lh.rs.span J S :- j.un J (j.obj Fs), j.get Fs "data" D, j.at D "file_id" (j.num F),
+  j.at D "beg" B, j.at B "line" (j.num L), j.at B "col" (j.num C), !,
+  S is int_to_string F ^ ":" ^ int_to_string L ^ ":" ^ int_to_string C.
+lh.rs.span _ "?".
+
+% The span of the statement being translated (innermost first), set by lh.rs.tr.stmt.
+pred lh.rs.cur-span o:string.
+lh.rs.cur-span "?".
+
+/* @tg: implements:: [[openspec:rs-translator#Unsupported constructs fail closed]] */
+pred lh.rs.refuse i:string, o:A.
+lh.rs.refuse C (lh.rs.bad C S) :- lh.rs.cur-span S, !.
+
+pred lh.rs.unknown i:string, i:json, o:A.
+lh.rs.unknown What J X :- j.key J K, M is "unknown Charon form " ^ What ^ "::" ^ K, lh.rs.refuse M X.
+
+% ==== integer types ==============================================================================
+pred lh.rs.ity i:json, o:llbc.ity, o:int.
+% IntegerTy::Signed / UIntTy — type_level (Signed(IntTy), Unsigned(UIntTy)); helper
+lh.rs.ity (j.obj [j.pr "Signed" (j.str T)]) I W :- !, lh.rs.ity-name T I W.
+lh.rs.ity (j.obj [j.pr "Unsigned" (j.str T)]) I W :- !, lh.rs.ity-name T I W.
+
+pred lh.rs.ity-name i:string, o:llbc.ity, o:int.
+lh.rs.ity-name "I8" llbc.i8 8.
+lh.rs.ity-name "I16" llbc.i16 16.
+lh.rs.ity-name "I32" llbc.i32 32.
+lh.rs.ity-name "I64" llbc.i64 64.
+lh.rs.ity-name "I128" llbc.i128 128.
+lh.rs.ity-name "Isize" llbc.isize 64.
+lh.rs.ity-name "U8" llbc.u8 8.
+lh.rs.ity-name "U16" llbc.u16 16.
+lh.rs.ity-name "U32" llbc.u32 32.
+lh.rs.ity-name "U64" llbc.u64 64.
+lh.rs.ity-name "U128" llbc.u128 128.
+lh.rs.ity-name "Usize" llbc.usize 64.
+
+% The integer type of a `Ty` (`{"Scalar": {"Integer": …}}`), if it is one — helper
+pred lh.rs.ty-ity i:json, o:llbc.ity.
+lh.rs.ty-ity J I :- j.un J (j.obj [j.pr "Scalar" S]), j.at S "Integer" T, lh.rs.ity T I _.
+
+% The integer type of local N of the function being translated (set by lh.rs.tr.decl).
+pred lh.rs.local-ity i:int, o:llbc.ity.
+
+% ==== places =====================================================================================
+pred lh.rs.tr.place i:json, o:llbc.place.
+lh.rs.tr.place (j.obj Fs) P :- j.get Fs "kind" K, !, lh.rs.tr.pkind K P.
+lh.rs.tr.place J X :- lh.rs.unknown "Place" J X.
+
+pred lh.rs.tr.pkind i:json, o:llbc.place.
+% PlaceKind::Local — bodies/places.rs:21
+lh.rs.tr.pkind (j.obj [j.pr "Local" (j.num N)]) (llbc.pl_local U) :- !, lh.rs.num N U.
+% PlaceKind::Projection — bodies/places.rs:23
+lh.rs.tr.pkind (j.obj [j.pr "Projection" (j.arr [JP, E])]) P :- !,
+  lh.rs.tr.place JP Q, lh.rs.tr.proj E Q P.
+% PlaceKind::Global — bodies/places.rs:26 — refused (statics are outside R1)
+lh.rs.tr.pkind (j.obj [j.pr "Global" _]) X :- !, lh.rs.refuse "PlaceKind::Global" X.
+lh.rs.tr.pkind J X :- lh.rs.unknown "PlaceKind" J X.
+
+pred lh.rs.tr.proj i:json, i:llbc.place, o:llbc.place.
+% ProjectionElem::Deref — bodies/places.rs:35
+lh.rs.tr.proj (j.str "Deref") Q (llbc.pl_deref Q) :- !.
+% ProjectionElem::Field — bodies/places.rs:37: variant (null for structs and tuples), field
+lh.rs.tr.proj (j.obj [j.pr "Field" (j.arr [V, j.num F])]) Q (llbc.pl_field Q VU FU) :- !,
+  lh.rs.variant V VU, lh.rs.num F FU.
+% ProjectionElem::PtrMetadata — bodies/places.rs:44
+lh.rs.tr.proj (j.str "PtrMetadata") Q (llbc.pl_meta Q) :- !.
+% ProjectionElem::Index — bodies/places.rs:49: the offset is a local, counted from the start
+lh.rs.tr.proj (j.obj [j.pr "Index" I]) Q P :- !, lh.rs.tr.index I Q P.
+% ProjectionElem::Subslice — bodies/places.rs:56 — refused (slice patterns are outside R1)
+lh.rs.tr.proj (j.obj [j.pr "Subslice" _]) _ X :- !, lh.rs.refuse "ProjectionElem::Subslice" X.
+% ProjectionElem::Offset — bodies/places.rs:70 — refused (slice patterns are outside R1)
+lh.rs.tr.proj (j.obj [j.pr "Offset" _]) _ X :- !, lh.rs.refuse "ProjectionElem::Offset" X.
+lh.rs.tr.proj J _ X :- lh.rs.unknown "ProjectionElem" J X.
+
+pred lh.rs.tr.index i:json, i:llbc.place, o:llbc.place.
+lh.rs.tr.index (j.obj Fs) Q (llbc.pl_index Q U) :- j.get Fs "from_end" j.false,
+  j.get Fs "offset" O, lh.rs.op-local O N, !, lh.rs.num N U.
+lh.rs.tr.index _ _ X :- lh.rs.refuse "ProjectionElem::Index (offset not a local, or from the end)" X.
+
+% The local an operand reads, when it reads a plain local — helper
+pred lh.rs.op-local i:json, o:int.
+lh.rs.op-local (j.obj [j.pr "Copy" (j.arr [P | _])]) N :- !, j.at P "kind" (j.obj [j.pr "Local" (j.num N)]).
+lh.rs.op-local (j.obj [j.pr "Read" P]) N :- !, j.at P "kind" (j.obj [j.pr "Local" (j.num N)]).
+lh.rs.op-local (j.obj [j.pr "Move" P]) N :- j.at P "kind" (j.obj [j.pr "Local" (j.num N)]).
+
+% A variant id, or null for a struct or tuple (variant z) — helper
+pred lh.rs.variant i:json, o:llbc.num.
+lh.rs.variant j.null llbc.z :- !.
+lh.rs.variant (j.num N) U :- lh.rs.num N U.
+
+% ==== operands and constants =====================================================================
+pred lh.rs.tr.operand i:json, o:llbc.operand.
+% Operand::Copy — bodies/expressions.rs:81: the place and the proof it is Copy
+lh.rs.tr.operand (j.obj [j.pr "Copy" (j.arr [P | _])]) (llbc.op_copy Q) :- !, lh.rs.tr.place P Q.
+% Operand::Read — bodies/expressions.rs:87
+lh.rs.tr.operand (j.obj [j.pr "Read" P]) (llbc.op_read Q) :- !, lh.rs.tr.place P Q.
+% Operand::Move — bodies/expressions.rs:89
+lh.rs.tr.operand (j.obj [j.pr "Move" P]) (llbc.op_move Q) :- !, lh.rs.tr.place P Q.
+% Operand::Const — bodies/expressions.rs:92
+lh.rs.tr.operand (j.obj [j.pr "Const" C]) (llbc.op_const V) :- !, lh.rs.tr.const C V.
+lh.rs.tr.operand J X :- lh.rs.unknown "Operand" J X.
+
+pred lh.rs.tr.ops i:list json, o:llbc.ops.
+lh.rs.tr.ops [] llbc.ops_nil.
+lh.rs.tr.ops [J | Js] (llbc.ops_cons O Os) :- lh.rs.tr.operand J O, lh.rs.tr.ops Js Os.
+
+pred lh.rs.tr.const i:json, o:llbc.val.
+lh.rs.tr.const J V :- j.un J (j.obj Fs), j.get Fs "kind" K, !, lh.rs.tr.ckind K V.
+lh.rs.tr.const J X :- lh.rs.unknown "ConstantExpr" J X.
+
+pred lh.rs.tr.ckind i:json, o:llbc.val.
+% ConstantExprKind::Bool — bodies/values.rs:32
+lh.rs.tr.ckind (j.obj [j.pr "Bool" j.false]) (llbc.v_bool llbc.k0) :- !.
+lh.rs.tr.ckind (j.obj [j.pr "Bool" j.true]) (llbc.v_bool llbc.k1) :- !.
+% ConstantExprKind::Integer — bodies/values.rs:35, IntegerValue::Unsigned (:218) / Signed (:219)
+lh.rs.tr.ckind (j.obj [j.pr "Integer" (j.obj [j.pr Sg (j.arr [T, N])])]) (llbc.v_int I B) :-
+  lh.rs.ity (j.obj [j.pr Sg T]) I W, !, lh.rs.int N Z, lh.rs.bits W Z B.
+% ConstantExprKind::Adt — bodies/values.rs:44: variant (null for structs), fields
+lh.rs.tr.ckind (j.obj [j.pr "Adt" (j.arr [V, j.arr Fs])]) (llbc.v_adt VU L) :- !,
+  lh.rs.variant V VU, lh.rs.tr.consts Fs L.
+% ConstantExprKind::Char, Float, Array, Ref, Ptr, Str, ByteStr, FnDef, FnPtr, Cast, PtrNoProvenance, ExternSymbol, TypeId, RawMemory, Opaque, TraitConst, Var, Discriminant, Call, Repeat, SizeOf, AlignOf, OffsetOf — bodies/values.rs — refused
+lh.rs.tr.ckind J X :- j.key J K, M is "ConstantExprKind::" ^ K, lh.rs.refuse M X.
+
+pred lh.rs.tr.consts i:list json, o:llbc.val.
+lh.rs.tr.consts [] llbc.v_nil.
+lh.rs.tr.consts [J | Js] (llbc.v_cons V Vs) :- lh.rs.tr.const J V, lh.rs.tr.consts Js Vs.
+
+% ==== binary and unary operators =================================================================
+pred lh.rs.tr.om i:json, o:llbc.om.
+% OverflowMode::Panic — bodies/expressions.rs:112
+lh.rs.tr.om (j.str "Panic") llbc.om_panic :- !.
+% OverflowMode::UB — bodies/expressions.rs:115
+lh.rs.tr.om (j.str "UB") llbc.om_ub :- !.
+% OverflowMode::Wrap — bodies/expressions.rs:118
+lh.rs.tr.om (j.str "Wrap") llbc.om_wrap :- !.
+lh.rs.tr.om J X :- lh.rs.unknown "OverflowMode" J X.
+
+pred lh.rs.tr.binop i:json, o:llbc.binop.
+% BinOp::BitXor — bodies/expressions.rs:128
+lh.rs.tr.binop (j.str "BitXor") llbc.bo_xor :- !.
+% BinOp::BitAnd — bodies/expressions.rs:129
+lh.rs.tr.binop (j.str "BitAnd") llbc.bo_and :- !.
+% BinOp::BitOr — bodies/expressions.rs:130
+lh.rs.tr.binop (j.str "BitOr") llbc.bo_or :- !.
+% BinOp::Eq — bodies/expressions.rs:131
+lh.rs.tr.binop (j.str "Eq") llbc.bo_eq :- !.
+% BinOp::Lt — bodies/expressions.rs:132
+lh.rs.tr.binop (j.str "Lt") llbc.bo_lt :- !.
+% BinOp::Le — bodies/expressions.rs:133
+lh.rs.tr.binop (j.str "Le") llbc.bo_le :- !.
+% BinOp::Ne — bodies/expressions.rs:134
+lh.rs.tr.binop (j.str "Ne") llbc.bo_ne :- !.
+% BinOp::Ge — bodies/expressions.rs:135
+lh.rs.tr.binop (j.str "Ge") llbc.bo_ge :- !.
+% BinOp::Gt — bodies/expressions.rs:136
+lh.rs.tr.binop (j.str "Gt") llbc.bo_gt :- !.
+% BinOp::Add — bodies/expressions.rs:137
+lh.rs.tr.binop (j.obj [j.pr "Add" M]) (llbc.bo_add O) :- !, lh.rs.tr.om M O.
+% BinOp::Sub — bodies/expressions.rs:138
+lh.rs.tr.binop (j.obj [j.pr "Sub" M]) (llbc.bo_sub O) :- !, lh.rs.tr.om M O.
+% BinOp::Mul — bodies/expressions.rs:139
+lh.rs.tr.binop (j.obj [j.pr "Mul" M]) (llbc.bo_mul O) :- !, lh.rs.tr.om M O.
+% BinOp::Div — bodies/expressions.rs:140
+lh.rs.tr.binop (j.obj [j.pr "Div" M]) (llbc.bo_div O) :- !, lh.rs.tr.om M O.
+% BinOp::Rem — bodies/expressions.rs:141
+lh.rs.tr.binop (j.obj [j.pr "Rem" M]) (llbc.bo_rem O) :- !, lh.rs.tr.om M O.
+% BinOp::Shl — bodies/expressions.rs:143
+lh.rs.tr.binop (j.obj [j.pr "Shl" M]) (llbc.bo_shl O) :- !, lh.rs.tr.om M O.
+% BinOp::Shr — bodies/expressions.rs:145
+lh.rs.tr.binop (j.obj [j.pr "Shr" M]) (llbc.bo_shr O) :- !, lh.rs.tr.om M O.
+% BinOp::Cmp — bodies/expressions.rs:147 — refused (yields core::cmp::Ordering)
+lh.rs.tr.binop (j.str "Cmp") X :- !, lh.rs.refuse "BinOp::Cmp" X.
+% BinOp::Offset — bodies/expressions.rs — refused (pointer arithmetic)
+lh.rs.tr.binop (j.str "Offset") X :- !, lh.rs.refuse "BinOp::Offset" X.
+lh.rs.tr.binop J X :- lh.rs.unknown "BinOp" J X.
+
+pred lh.rs.tr.unop i:json, o:llbc.unop.
+% UnOp::Not — bodies/expressions.rs:156
+lh.rs.tr.unop (j.str "Not") llbc.uo_not :- !.
+% UnOp::Neg — bodies/expressions.rs:159
+lh.rs.tr.unop (j.obj [j.pr "Neg" M]) (llbc.uo_neg O) :- !, lh.rs.tr.om M O.
+% UnOp::Cast — bodies/expressions.rs:161
+lh.rs.tr.unop (j.obj [j.pr "Cast" C]) U :- !, lh.rs.tr.cast C U.
+% UnOp::VTableLookup — bodies/expressions.rs:165 — refused (trait objects are outside R1)
+lh.rs.tr.unop (j.obj [j.pr "VTableLookup" _]) X :- !, lh.rs.refuse "UnOp::VTableLookup" X.
+lh.rs.tr.unop J X :- lh.rs.unknown "UnOp" J X.
+
+pred lh.rs.tr.cast i:json, o:llbc.unop.
+% CastKind::Scalar — bodies/expressions.rs:176: to an integer type
+lh.rs.tr.cast (j.obj [j.pr "Scalar" (j.obj [j.pr "Integer" T])]) (llbc.uo_cast I) :- lh.rs.ity T I _, !.
+lh.rs.tr.cast (j.obj [j.pr "Scalar" _]) X :- !, lh.rs.refuse "CastKind::Scalar (to a non-integer type)" X.
+% CastKind::RawPtr — bodies/expressions.rs:178 — refused
+% CastKind::PtrExposeProvenance — bodies/expressions.rs:182 — refused
+% CastKind::PtrWithExposedProvenance — bodies/expressions.rs:185 — refused
+% CastKind::FnDefToFnPtr — bodies/expressions.rs:187 — refused
+% CastKind::FnPtrToUnsafe — bodies/expressions.rs:189 — refused
+% CastKind::Subtype — bodies/expressions.rs:191 — refused
+% CastKind::Unsize — bodies/expressions.rs:197 — refused
+% CastKind::Transmute — bodies/expressions.rs:200 — refused
+% CastKind::BoxDerefTransmute — bodies/expressions.rs:203 — refused
+% CastKind::Concretize — bodies/expressions.rs:218 — refused
+lh.rs.tr.cast J X :- j.key J K, M is "CastKind::" ^ K, lh.rs.refuse M X.
+
+% ==== rvalues ====================================================================================
+% The destination is passed along: Rvalue::Discriminant takes its integer type from it.
+pred lh.rs.tr.rvalue i:json, i:json, o:llbc.rvalue.
+% Rvalue::Use — bodies/expressions.rs:16 (the retag flag does not change the value)
+lh.rs.tr.rvalue _ (j.obj [j.pr "Use" (j.arr [O | _])]) (llbc.rv_use Op) :- !, lh.rs.tr.operand O Op.
+% Rvalue::Ref — bodies/expressions.rs:20: the place and the borrow kind
+lh.rs.tr.rvalue _ (j.obj [j.pr "Ref" R]) (llbc.rv_ref P K) :- !,
+  j.at R "place" JP, j.at R "kind" JK, lh.rs.tr.place JP P, lh.rs.tr.bk JK K.
+% Rvalue::RawPtr — bodies/expressions.rs:29 — refused
+lh.rs.tr.rvalue _ (j.obj [j.pr "RawPtr" _]) X :- !, lh.rs.refuse "Rvalue::RawPtr" X.
+% Rvalue::BinaryOp — bodies/expressions.rs:35
+lh.rs.tr.rvalue _ (j.obj [j.pr "BinaryOp" (j.arr [B, X, Y])]) (llbc.rv_bin Op A C) :- !,
+  lh.rs.tr.binop B Op, lh.rs.tr.operand X A, lh.rs.tr.operand Y C.
+% Rvalue::UnaryOp — bodies/expressions.rs:37
+lh.rs.tr.rvalue _ (j.obj [j.pr "UnaryOp" (j.arr [U, X])]) (llbc.rv_un Op A) :- !,
+  lh.rs.tr.unop U Op, lh.rs.tr.operand X A.
+% Rvalue::NullaryOp — bodies/expressions.rs:39 — refused (type layout is outside R1)
+lh.rs.tr.rvalue _ (j.obj [j.pr "NullaryOp" _]) X :- !, lh.rs.refuse "Rvalue::NullaryOp" X.
+% Rvalue::Discriminant — bodies/expressions.rs:44: read into an integer local, whose type it takes
+lh.rs.tr.rvalue D (j.obj [j.pr "Discriminant" P]) (llbc.rv_discr Q I) :-
+  j.at D "kind" (j.obj [j.pr "Local" (j.num N)]), lh.rs.local-ity N I, !, lh.rs.tr.place P Q.
+lh.rs.tr.rvalue _ (j.obj [j.pr "Discriminant" _]) X :- !,
+  lh.rs.refuse "Rvalue::Discriminant (into a place that is not an integer local)" X.
+% Rvalue::Aggregate — bodies/expressions.rs:63
+lh.rs.tr.rvalue _ (j.obj [j.pr "Aggregate" (j.arr [K, j.arr Os])]) R :- !, lh.rs.tr.agg K Os R.
+% Rvalue::Repeat — bodies/expressions.rs:65: the operand and a constant count
+lh.rs.tr.rvalue _ (j.obj [j.pr "Repeat" R]) (llbc.rv_repeat Op U) :-
+  j.at R "operand" O, j.at R "count" C, lh.rs.const-int C N, !,
+  lh.rs.tr.operand O Op, lh.rs.num N U.
+lh.rs.tr.rvalue _ (j.obj [j.pr "Repeat" _]) X :- !, lh.rs.refuse "Rvalue::Repeat (count not a constant)" X.
+lh.rs.tr.rvalue _ J X :- lh.rs.unknown "Rvalue" J X.
+
+% The value of an integer constant — helper
+pred lh.rs.const-int i:json, o:int.
+lh.rs.const-int C N :- j.un C (j.obj Fs), j.get Fs "kind" (j.obj [j.pr "Integer" (j.obj [j.pr _ (j.arr [_, V])])]),
+  lh.rs.int V N.
+
+pred lh.rs.tr.bk i:json, o:llbc.bk.
+% BorrowKind::Shared — bodies/expressions.rs:237
+lh.rs.tr.bk (j.str "Shared") llbc.bk_shr :- !.
+% BorrowKind::Mut — bodies/expressions.rs:238
+lh.rs.tr.bk (j.str "Mut") llbc.bk_mut :- !.
+% BorrowKind::TwoPhaseMut — bodies/expressions.rs:241
+lh.rs.tr.bk (j.str "TwoPhaseMut") llbc.bk_mut :- !.
+% BorrowKind::Shallow — bodies/expressions.rs:246
+lh.rs.tr.bk (j.str "Shallow") llbc.bk_shr :- !.
+% BorrowKind::UniqueImmutable — bodies/expressions.rs:259
+lh.rs.tr.bk (j.str "UniqueImmutable") llbc.bk_shr :- !.
+lh.rs.tr.bk J X :- lh.rs.unknown "BorrowKind" J X.
+
+pred lh.rs.tr.agg i:json, i:list json, o:llbc.rvalue.
+% AggregateKind::Adt — bodies/expressions.rs:327: variant (null for structs), no union field
+lh.rs.tr.agg (j.obj [j.pr "Adt" (j.arr [_, V, j.null])]) Os (llbc.rv_adt VU L) :- !,
+  lh.rs.variant V VU, lh.rs.tr.ops Os L.
+lh.rs.tr.agg (j.obj [j.pr "Adt" _]) _ X :- !, lh.rs.refuse "AggregateKind::Adt (a union)" X.
+% AggregateKind::Array — bodies/expressions.rs:333
+lh.rs.tr.agg (j.obj [j.pr "Array" _]) Os (llbc.rv_array L) :- !, lh.rs.tr.ops Os L.
+% AggregateKind::RawPtr — bodies/expressions.rs:336 — refused
+lh.rs.tr.agg (j.obj [j.pr "RawPtr" _]) _ X :- !, lh.rs.refuse "AggregateKind::RawPtr" X.
+lh.rs.tr.agg J _ X :- lh.rs.unknown "AggregateKind" J X.
+
+% ==== statements =================================================================================
+pred lh.rs.tr.block i:json, o:llbc.stmt.
+lh.rs.tr.block (j.obj Fs) S :- j.get Fs "statements" (j.arr L), !, lh.rs.tr.stmts L S.
+lh.rs.tr.block J X :- lh.rs.unknown "Block" J X.
+
+% A block's statements in order: s_seq, with s_nop for the empty block — helper
+pred lh.rs.tr.stmts i:list json, o:llbc.stmt.
+lh.rs.tr.stmts [] llbc.s_nop :- !.
+lh.rs.tr.stmts [J] S :- !, lh.rs.tr.stmt J S.
+lh.rs.tr.stmts [J | Js] (llbc.s_seq S R) :- lh.rs.tr.stmt J S, lh.rs.tr.stmts Js R.
+
+pred lh.rs.tr.stmt i:json, o:llbc.stmt.
+lh.rs.tr.stmt (j.obj Fs) S :- j.get Fs "kind" K, !,
+  (j.get Fs "span" Sp, !, lh.rs.span Sp Str ; Str = "?"),
+  (lh.rs.cur-span Str :- !) => lh.rs.tr.kind K S.
+lh.rs.tr.stmt J X :- lh.rs.unknown "Statement" J X.
+
+pred lh.rs.tr.kind i:json, o:llbc.stmt.
+% StatementKind::Assign — bodies/structured.rs:54
+lh.rs.tr.kind (j.obj [j.pr "Assign" (j.arr [JP, JR])]) (llbc.s_assign P R) :- !,
+  lh.rs.tr.place JP P, lh.rs.tr.rvalue JP JR R.
+% StatementKind::SetDiscriminant — bodies/structured.rs:56 — refused (not emitted for safe code)
+lh.rs.tr.kind (j.obj [j.pr "SetDiscriminant" _]) X :- !, lh.rs.refuse "StatementKind::SetDiscriminant" X.
+% StatementKind::StorageLive — bodies/structured.rs:61
+lh.rs.tr.kind (j.obj [j.pr "StorageLive" (j.num N)]) (llbc.s_live U) :- !, lh.rs.num N U.
+% StatementKind::StorageDead — bodies/structured.rs:66
+lh.rs.tr.kind (j.obj [j.pr "StorageDead" (j.num N)]) (llbc.s_dead U) :- !, lh.rs.num N U.
+% StatementKind::PlaceMention — bodies/structured.rs:70
+lh.rs.tr.kind (j.obj [j.pr "PlaceMention" P]) (llbc.s_mention Q) :- !, lh.rs.tr.place P Q.
+% StatementKind::Borrowck — bodies/structured.rs:72: borrow-checking only, a no-op at runtime (bodies.rs:252)
+% BorrowckStatement::FakeRead — bodies.rs:257
+% BorrowckStatement::SetType — bodies.rs:260
+% BorrowckStatement::SetOutlives — bodies.rs:262
+lh.rs.tr.kind (j.obj [j.pr "Borrowck" _]) llbc.s_nop :- !.
+% StatementKind::Drop — bodies/structured.rs:78
+lh.rs.tr.kind (j.obj [j.pr "Drop" D]) (llbc.s_drop Q) :- !, j.at D "place" P, lh.rs.tr.place P Q.
+% StatementKind::DropEmptyBox — bodies/structured.rs:89
+lh.rs.tr.kind (j.obj [j.pr "DropEmptyBox" D]) (llbc.s_drop Q) :- !, j.at D "place" P, lh.rs.tr.place P Q.
+% StatementKind::Assert — bodies/structured.rs:93: condition, expected value, check kind; a failure panics
+lh.rs.tr.kind (j.obj [j.pr "Assert" A]) S :- !, lh.rs.tr.assert A S.
+% StatementKind::InlineAsm — bodies/structured.rs:99 — refused (outside safe Rust)
+lh.rs.tr.kind (j.obj [j.pr "InlineAsm" _]) X :- !, lh.rs.refuse "StatementKind::InlineAsm" X.
+% StatementKind::Call — bodies/structured.rs:108 (the unwind block is not run: a panic ends the run)
+lh.rs.tr.kind (j.obj [j.pr "Call" C]) S :- !, lh.rs.tr.call C S.
+% StatementKind::Switch — bodies/structured.rs:113
+lh.rs.tr.kind (j.obj [j.pr "Switch" W]) S :- !, lh.rs.tr.switch W S.
+% StatementKind::Loop — bodies/structured.rs:118
+lh.rs.tr.kind (j.obj [j.pr "Loop" B]) (llbc.s_loop S) :- !, lh.rs.tr.block B S.
+% StatementKind::Break — bodies/structured.rs:124
+lh.rs.tr.kind (j.obj [j.pr "Break" (j.num N)]) (llbc.s_break U) :- !, lh.rs.num N U.
+% StatementKind::Continue — bodies/structured.rs:130
+lh.rs.tr.kind (j.obj [j.pr "Continue" (j.num N)]) (llbc.s_continue U) :- !, lh.rs.num N U.
+% StatementKind::Panic — bodies/structured.rs:133
+lh.rs.tr.kind (j.obj [j.pr "Panic" _]) llbc.s_panic :- !.
+% StatementKind::UnwindTerminate — bodies/structured.rs:139 — refused (unwinding is outside R1)
+lh.rs.tr.kind (j.obj [j.pr "UnwindTerminate" _]) X :- !, lh.rs.refuse "StatementKind::UnwindTerminate" X.
+% StatementKind::UnwindResume — bodies/structured.rs:141 — refused (unwinding is outside R1)
+lh.rs.tr.kind (j.str "UnwindResume") X :- !, lh.rs.refuse "StatementKind::UnwindResume" X.
+% StatementKind::Return — bodies/structured.rs:143
+lh.rs.tr.kind (j.str "Return") llbc.s_return :- !.
+% StatementKind::UndefinedBehavior — bodies/structured.rs:145
+lh.rs.tr.kind (j.str "UndefinedBehavior") llbc.s_ub :- !.
+% StatementKind::Nop — bodies/structured.rs:147
+lh.rs.tr.kind (j.str "Nop") llbc.s_nop :- !.
+lh.rs.tr.kind J X :- lh.rs.unknown "StatementKind" J X.
+
+% ---- Assert --------------------------------------------------------------------------------------
+pred lh.rs.tr.assert i:json, o:llbc.stmt.
+% AbortKind::Panic — bodies.rs:276: the only failure R1 has
+lh.rs.tr.assert A (llbc.s_assert Op B K) :- j.at A "on_failure" (j.str "Panic"), !,
+  j.at A "assert" X, j.at X "cond" C, j.at X "expected" E, j.at X "check_kind" CK,
+  lh.rs.tr.operand C Op, lh.rs.tr.expected E B, lh.rs.tr.check CK K.
+% AbortKind::UndefinedBehavior — bodies.rs:278 — refused (an assumption)
+% AbortKind::UnwindTerminate — bodies.rs:280 — refused (unwinding is outside R1)
+lh.rs.tr.assert A X :- j.at A "on_failure" F, j.key F K, M is "AbortKind::" ^ K, lh.rs.refuse M X.
+
+pred lh.rs.tr.expected i:json, o:llbc.bit.
+lh.rs.tr.expected j.true llbc.k1 :- !.
+lh.rs.tr.expected j.false llbc.k0.
+
+pred lh.rs.tr.check i:json, o:llbc.faultKind.
+% no check kind (an assertion of the program): an explicit panic — helper
+lh.rs.tr.check j.null llbc.fk_explicit :- !.
+% BuiltinAssertKind::BoundsCheck — bodies.rs:351
+lh.rs.tr.check (j.obj [j.pr "BoundsCheck" _]) llbc.fk_bounds :- !.
+% BuiltinAssertKind::Overflow — bodies.rs:352
+lh.rs.tr.check (j.obj [j.pr "Overflow" _]) llbc.fk_overflow :- !.
+% BuiltinAssertKind::OverflowNeg — bodies.rs:353
+lh.rs.tr.check (j.obj [j.pr "OverflowNeg" _]) llbc.fk_neg_overflow :- !.
+% BuiltinAssertKind::DivisionByZero — bodies.rs:354
+lh.rs.tr.check (j.obj [j.pr "DivisionByZero" _]) llbc.fk_div_zero :- !.
+% BuiltinAssertKind::RemainderByZero — bodies.rs:355
+lh.rs.tr.check (j.obj [j.pr "RemainderByZero" _]) llbc.fk_rem_zero :- !.
+% BuiltinAssertKind::MisalignedPointerDereference — bodies.rs:356 — refused
+% BuiltinAssertKind::NullPointerDereference — bodies.rs:357 — refused
+% BuiltinAssertKind::NullReferenceCreated — bodies.rs:358 — refused
+% BuiltinAssertKind::InvalidEnumConstruction — bodies.rs:359 — refused
+% BuiltinAssertKind::ResumedAfterReturn — bodies.rs:360 — refused
+% BuiltinAssertKind::ResumedAfterPanic — bodies.rs:361 — refused
+% BuiltinAssertKind::ResumedAfterDrop — bodies.rs:362 — refused
+lh.rs.tr.check J X :- j.key J K, M is "BuiltinAssertKind::" ^ K, lh.rs.refuse M X.
+
+% ---- Call ----------------------------------------------------------------------------------------
+pred lh.rs.tr.call i:json, o:llbc.stmt.
+lh.rs.tr.call C (llbc.s_call G Os D) :- j.at C "call" K, j.at K "func" F, j.at K "args" (j.arr As), j.at C "dest" P, !,
+  lh.rs.tr.fnop F G, lh.rs.tr.ops As Os, lh.rs.tr.place P D.
+lh.rs.tr.call J X :- lh.rs.unknown "Call" J X.
+
+pred lh.rs.tr.fnop i:json, o:llbc.num.
+% FnOperand::Regular — bodies.rs:212, FnPtrKind::Fun — items/item_ids.rs:109: a function id, no type arguments
+lh.rs.tr.fnop (j.obj [j.pr "Regular" R]) G :- j.at R "kind" (j.obj [j.pr "Fun" Id]), !,
+  j.at R "generics" Gs, lh.rs.tr.funid Id Gs G.
+% FnPtrKind::Trait — items/item_ids.rs:112 — refused (a trait method left after monomorphisation)
+lh.rs.tr.fnop (j.obj [j.pr "Regular" _]) X :- !, lh.rs.refuse "generic item not monomorphised: trait method call" X.
+% FnOperand::Dynamic — bodies.rs:214 — refused (dynamic calls are outside R1)
+lh.rs.tr.fnop (j.obj [j.pr "Dynamic" _]) X :- !, lh.rs.refuse "FnOperand::Dynamic" X.
+lh.rs.tr.fnop J X :- lh.rs.unknown "FnOperand" J X.
+
+% FunId::Regular (a declaration id) and FunId::Builtin (a builtin by name) — helper
+pred lh.rs.tr.funid i:json, i:json, o:llbc.num.
+lh.rs.tr.funid _ Gs X :- j.at Gs "types" (j.arr [_ | _]), !,
+  lh.rs.refuse "generic item not monomorphised: call with type arguments" X.
+lh.rs.tr.funid (j.num N) _ G :- !, lh.rs.num N G.
+lh.rs.tr.funid (j.obj [j.pr "Regular" (j.num N)]) _ G :- !, lh.rs.num N G.
+lh.rs.tr.funid J _ X :- lh.rs.unknown "FunId" J X.
+
+% ---- Switch --------------------------------------------------------------------------------------
+pred lh.rs.tr.switch i:json, o:llbc.stmt.
+lh.rs.tr.switch W S :- j.at W "data" D, j.at W "branches" (j.arr Bs), j.at D "scrutinee" Sc,
+  j.at D "branches" (j.arr Cs), j.at D "fallback" F, !, lh.rs.tr.cases Cs Bs F Cases, lh.rs.tr.scrut Sc Cases S.
+lh.rs.tr.switch J X :- lh.rs.unknown "Switch" J X.
+
+pred lh.rs.tr.scrut i:json, i:llbc.stmt, o:llbc.stmt.
+% SwitchScrutinee::Value — bodies.rs:181
+lh.rs.tr.scrut (j.obj [j.pr "Value" O]) Cases (llbc.s_switch Op Cases) :- !, lh.rs.tr.operand O Op.
+% SwitchScrutinee::Discriminant — bodies.rs:183 — refused (Charon writes its cases as variant ids, not integers)
+lh.rs.tr.scrut (j.obj [j.pr "Discriminant" _]) _ X :- !, lh.rs.refuse "SwitchScrutinee::Discriminant" X.
+lh.rs.tr.scrut J _ X :- lh.rs.unknown "SwitchScrutinee" J X.
+
+% The cases in order: one s_case per value (values sharing a branch repeat its block), then the
+% fallback block or s_nomatch — helper
+pred lh.rs.tr.cases i:list json, i:list json, i:json, o:llbc.stmt.
+lh.rs.tr.cases [] _ j.null llbc.s_nomatch :- !.
+lh.rs.tr.cases [] Bs (j.num F) (llbc.s_default S) :- !, lh.rs.nth F Bs B, lh.rs.tr.block B S.
+lh.rs.tr.cases [j.arr [C, j.num I] | Cs] Bs F (llbc.s_case V S R) :- !,
+  lh.rs.tr.const C V, lh.rs.nth I Bs B, lh.rs.tr.block B S, lh.rs.tr.cases Cs Bs F R.
+lh.rs.tr.cases [J | _] _ _ X :- lh.rs.unknown "SwitchData" J X.
+
+pred lh.rs.nth i:int, i:list A, o:A.
+lh.rs.nth 0 [X | _] X :- !.
+lh.rs.nth N [_ | Xs] X :- N > 0, M is N - 1, lh.rs.nth M Xs X.
+
+% ==== declarations and the function table ========================================================
+% The function table of a crate: every function declaration in `fun_decls`, by its id. A local
+% function with a body is translated; a function of another crate is a builtin when its path names
+% one, and opaque (answered by the trace) otherwise.
+pred lh.rs.tr.table i:json, o:llbc.fntable.
+lh.rs.tr.table Crate T :- j.at Crate "fun_decls" (j.arr Ds), !, lh.rs.tr.decls Ds T.
+lh.rs.tr.table J X :- lh.rs.unknown "TranslatedCrate" J X.
+
+pred lh.rs.tr.decls i:list json, o:llbc.fntable.
+lh.rs.tr.decls [] llbc.ft_nil.
+lh.rs.tr.decls [j.null | Ds] T :- !, lh.rs.tr.decls Ds T.
+lh.rs.tr.decls [D | Ds] T :- lh.rs.tr.decls Ds R, lh.rs.tr.decl D R T.
+
+pred lh.rs.tr.decl i:json, i:llbc.fntable, o:llbc.fntable.
+lh.rs.tr.decl (j.obj [j.pr "Ok" D]) R T :- !, lh.rs.tr.fun D R T.
+lh.rs.tr.decl (j.obj [j.pr "Err" _]) R (llbc.ft_body X llbc.z llbc.s_nop R) :- !,
+  lh.rs.refuse "a function Charon could not translate" X.
+lh.rs.tr.decl D R T :- lh.rs.tr.fun D R T.
+
+pred lh.rs.tr.fun i:json, i:llbc.fntable, o:llbc.fntable.
+% A refused declaration keeps its place in the table, with its body refused, so the host can tell
+% which functions reach it.
+lh.rs.tr.fun D R (llbc.ft_body G llbc.z (lh.rs.bad M Sp) R) :- j.at D "generics" Gs,
+  j.at Gs "types" (j.arr [_ | _]), !, lh.rs.fun-name D Nm, j.at D "def_id" (j.num Id), lh.rs.num Id G,
+  M is "generic item not monomorphised: " ^ Nm, lh.rs.fun-span D Sp.
+lh.rs.tr.fun D R (llbc.ft_body G NL S R) :- j.at D "item_meta" Me, j.at Me "is_local" j.true,
+  j.at D "body" (j.obj [j.pr "Structured" B]), !, j.at D "def_id" (j.num Id), lh.rs.num Id G,
+  j.at B "locals" Ls, j.at Ls "locals" (j.arr L), lh.rs.length L N, lh.rs.num N NL,
+  lh.rs.locals-ity L Hyps, j.at B "body" Blk, lh.rs.fun-span D Sp,
+  (lh.rs.cur-span Sp :- !) => Hyps => lh.rs.tr.block Blk S.
+lh.rs.tr.fun D R (llbc.ft_body G llbc.z (lh.rs.bad M Sp) R) :- j.at D "item_meta" Me,
+  j.at Me "is_local" j.true, !, lh.rs.fun-name D Nm, j.at D "def_id" (j.num Id), lh.rs.num Id G,
+  M is "a local function without a structured body: " ^ Nm, lh.rs.fun-span D Sp.
+lh.rs.tr.fun D R (llbc.ft_builtin G B R) :- lh.rs.fun-path D P, lh.rs.builtin P B, !,
+  j.at D "def_id" (j.num Id), lh.rs.num Id G.
+lh.rs.tr.fun D R (llbc.ft_opaque G R) :- j.at D "def_id" (j.num Id), lh.rs.num Id G.
+
+% The integer types of a body's locals, as `lh.rs.local-ity` facts — helper
+pred lh.rs.locals-ity i:list json, o:list prop.
+lh.rs.locals-ity [] [].
+lh.rs.locals-ity [L | Ls] [lh.rs.local-ity N I | Hs] :- j.at L "index" (j.num N), j.at L "ty" T,
+  lh.rs.ty-ity T I, !, lh.rs.locals-ity Ls Hs.
+lh.rs.locals-ity [_ | Ls] Hs :- lh.rs.locals-ity Ls Hs.
+
+pred lh.rs.length i:list A, o:int.
+lh.rs.length [] 0.
+lh.rs.length [_ | Xs] N :- lh.rs.length Xs M, N is M + 1.
+
+pred lh.rs.fun-span i:json, o:string.
+lh.rs.fun-span D S :- j.at D "item_meta" Me, j.at Me "span" Sp, !, lh.rs.span Sp S.
+lh.rs.fun-span _ "?".
+
+% The identifiers of a declaration's name path, outermost first (impl blocks and instantiations
+% are skipped) — helper
+pred lh.rs.fun-path i:json, o:list string.
+lh.rs.fun-path D P :- j.at D "item_meta" Me, j.at Me "name" N, lh.rs.path N [] P.
+
+pred lh.rs.path i:json, i:list string, o:list string.
+lh.rs.path j.null Acc Acc :- !.
+lh.rs.path J Acc P :- j.un J (j.obj Fs), j.get Fs "parent" Pa, j.get Fs "elem" E, !,
+  (E = j.obj [j.pr "Ident" (j.arr [j.str S | _])], !, Acc1 = [S | Acc] ; Acc1 = Acc),
+  lh.rs.path Pa Acc1 P.
+lh.rs.path (j.arr Es) Acc P :- lh.rs.elems Es Acc P.
+
+% Older Charon names: a list of path elements — helper
+pred lh.rs.elems i:list json, i:list string, o:list string.
+lh.rs.elems [] Acc P :- lh.rs.rev Acc [] P.
+lh.rs.elems [j.obj [j.pr "Ident" (j.arr [j.str S | _])] | Es] Acc P :- !, lh.rs.elems Es [S | Acc] P.
+lh.rs.elems [_ | Es] Acc P :- lh.rs.elems Es Acc P.
+
+pred lh.rs.rev i:list A, i:list A, o:list A.
+lh.rs.rev [] A A.
+lh.rs.rev [X | Xs] A R :- lh.rs.rev Xs [X | A] R.
+
+pred lh.rs.fun-name i:json, o:string.
+lh.rs.fun-name D S :- lh.rs.fun-path D P, lh.rs.join P S.
+
+pred lh.rs.join i:list string, o:string.
+lh.rs.join [] "".
+lh.rs.join [X] X :- !.
+lh.rs.join [X | Xs] S :- lh.rs.join Xs T, S is X ^ "::" ^ T.
+
+% Builtins by path: the functions the signature implements (lh_rs_sig.elpi, `bi`) — helper
+pred lh.rs.builtin i:list string, o:llbc.bi.
+lh.rs.builtin ["core", "num", "wrapping_add"] llbc.bi_wadd.
+lh.rs.builtin ["core", "num", "wrapping_sub"] llbc.bi_wsub.
+lh.rs.builtin ["core", "num", "wrapping_mul"] llbc.bi_wmul.
+lh.rs.builtin ["core", "intrinsics", "add_with_overflow"] llbc.bi_addo.
+lh.rs.builtin ["core", "intrinsics", "sub_with_overflow"] llbc.bi_subo.
+lh.rs.builtin ["core", "intrinsics", "mul_with_overflow"] llbc.bi_mulo.
+lh.rs.builtin ["core", "slice", "len"] llbc.bi_len.
+lh.rs.builtin ["alloc", "boxed", "new"] llbc.bi_box_new.
+
+% ==== entry points for the host ==================================================================
+% The id and argument count of the crate's local function whose path ends in Name (or equals it).
+pred lh.rs.fn-id i:json, i:string, o:int, o:int.
+lh.rs.fn-id Crate Name Id A :- j.at Crate "fun_decls" (j.arr Ds), lh.rs.find Ds Name D, !,
+  j.at D "def_id" (j.num Id), j.at D "body" (j.obj [j.pr "Structured" B]),
+  j.at B "locals" Ls, j.at Ls "arg_count" (j.num A).
+
+pred lh.rs.find i:list json, i:string, o:json.
+lh.rs.find [J | _] Name D :- (J = j.obj [j.pr "Ok" D] ; J = j.obj [j.pr _ _], D = J),
+  j.at D "item_meta" Me, j.at Me "is_local" j.true, lh.rs.fun-path D P, lh.rs.names P Name, !.
+lh.rs.find [_ | Js] Name D :- lh.rs.find Js Name D.
+
+% Name is the full path or its last identifier — helper
+pred lh.rs.names i:list string, i:string.
+lh.rs.names P Name :- lh.rs.join P Name, !.
+lh.rs.names P Name :- lh.rs.rev P [] [Name | _].
+
+% The local functions of the crate, as (path, id) — for `cargo lh translate` without `--fn`.
+pred lh.rs.local-fns i:json, o:list string.
+lh.rs.local-fns Crate Ns :- j.at Crate "fun_decls" (j.arr Ds), lh.rs.locals Ds Ns.
+
+pred lh.rs.locals i:list json, o:list string.
+lh.rs.locals [] [].
+lh.rs.locals [j.obj [j.pr "Ok" D] | Js] [N | Ns] :- j.at D "item_meta" Me, j.at Me "is_local" j.true,
+  j.at D "body" (j.obj [j.pr "Structured" _]), !, lh.rs.fun-name D N, lh.rs.locals Js Ns.
+lh.rs.locals [_ | Js] Ns :- lh.rs.locals Js Ns.
+
+% The crate, as written by `cargo lh translate` (one fact).
+pred lh.rs.in.crate o:json.

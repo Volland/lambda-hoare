@@ -9,7 +9,7 @@ The untrusted path from a Cargo crate to its Rust image: the pinned Charon run, 
 
 #### Scenario: Extract the S5 crate
 - **WHEN** `cargo lh extract` runs in `rust/examples/s5`
-- **THEN** it writes `target/lh/s5.llbc` and prints the pinned Charon version and the functions extracted (`sum_slice`, `get_or_zero`, `incr`)
+- **THEN** it writes `target/lh/s5_conformance.llbc` and prints the pinned Charon version and the functions extracted (`sum_slice`, `get_or_zero`, `incr`)
 
 #### Scenario: Wrong Charon version is refused
 - **WHEN** `cargo lh translate` is given an LLBC file whose `charon_version` is not the pin
@@ -49,7 +49,7 @@ A construct outside R1 SHALL stop translation of its function with an `unsupport
 
 #### Scenario: Image of incr elaborates
 - **WHEN** `cargo lh translate --fn incr` runs on `rust/examples/s5`
-- **THEN** `rust/out/s5/Image/incr.lean` elaborates and two runs produce byte-identical files
+- **THEN** `rust/out/s5_conformance/Image/incr.lean` elaborates and two runs produce byte-identical files
 
 ### Requirement: Translation conformance
 Every translated function listed in `lh.toml` SHALL pass R1's differential conformance against `rustc` and Miri. On a disagreement the reference wins: the fix changes translator clauses (or R1's signature, with review), and the failing input is added as a regression test.
@@ -59,7 +59,7 @@ Every translated function listed in `lh.toml` SHALL pass R1's differential confo
 - **THEN** all inputs agree, and the report names the image files used
 
 #### Scenario: Reference wins against a translator bug
-- **WHEN** the clause for `BinOp::Sub` is mistakenly mapped to `binop_add` and conformance runs `fn mid(lo: usize, hi: usize) -> usize { lo + (hi - lo) / 2 }`
+- **WHEN** the clause for checked subtraction is mistakenly mapped to addition (with overflow checks on, Charon 0.1.343 emits `hi - lo` as a call to `core::intrinsics::sub_with_overflow`, translated to `bi_subo`), and conformance runs `fn mid(lo: usize, hi: usize) -> usize { lo + (hi - lo) / 2 }`
 - **THEN** conformance fails on an input such as `lo = 1, hi = 3`, printing `rustc: returned 2` and the `lh` outcome
 - **AND** the fix edits `lh_rs_translate.elpi` and adds that input under `rust/tests/conformance/regressions/`
 

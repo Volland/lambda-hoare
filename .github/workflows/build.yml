@@ -47,8 +47,7 @@ jobs:
         working-directory: rust
         run: |
           cargo fmt --check
-          cargo clippy --workspace -- -D warnings
-          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
       - name: committed LLBC
         run: python3 rust/tests/charon/check_s5.py
       - uses: leanprover/lean-action@v1
@@ -63,3 +62,9 @@ jobs:
           python3 -I scripts/check-rs-mirror.py
           python3 -I scripts/test-check-rs-mirror.py --export
           python3 -I rust/tests/conformance/test_conformance.py
+      - name: translator and contracts (R2)
+        run: |
+          (cd rust && lake build lh-rs && cargo test --workspace)
+          python3 -I scripts/gen-rs-printer.py --check
+          python3 -I scripts/check-rs-translator.py
+          python3 -I scripts/check-rs-translator.py --self-test

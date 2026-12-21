@@ -1,0 +1,136 @@
+{
+  "incr": {
+    "path": "s5_conformance::incr",
+    "params": [
+      {
+        "name": "x",
+        "kind": "mut u32"
+      }
+    ],
+    "ret": "unit",
+    "clauses": [
+      {
+        "attr": "lh::requires",
+        "text": "*x < 100",
+        "post": false,
+        "checked": true
+      },
+      {
+        "attr": "lh::ensures",
+        "text": "*x == old(*x) + 1",
+        "post": true,
+        "checked": true
+      }
+    ]
+  },
+  "get": {
+    "path": "s5_conformance::get",
+    "params": [
+      {
+        "name": "xs",
+        "kind": "slice u32"
+      },
+      {
+        "name": "i",
+        "kind": "int usize"
+      }
+    ],
+    "ret": "int u32",
+    "clauses": [
+      {
+        "attr": "lh::requires",
+        "text": "i < xs.len()",
+        "post": false,
+        "checked": true
+      },
+      {
+        "attr": "lh::ensures",
+        "text": "result == xs[i]",
+        "post": true,
+        "checked": true
+      }
+    ]
+  },
+  "get_or_zero": {
+    "path": "s5_conformance::get_or_zero",
+    "params": [
+      {
+        "name": "o",
+        "kind": "other"
+      }
+    ],
+    "ret": "int u32",
+    "clauses": [
+      {
+        "attr": "lh::ensures_lean",
+        "text": "o = .v_adt .z .v_nil → result = .v_int .u32 (bitsN 32 0)",
+        "post": true,
+        "checked": false
+      }
+    ]
+  },
+  "div": {
+    "path": "s5_conformance::div",
+    "params": [
+      {
+        "name": "a",
+        "kind": "int i32"
+      },
+      {
+        "name": "b",
+        "kind": "int i32"
+      }
+    ],
+    "ret": "int i32",
+    "clauses": [
+      {
+        "attr": "lh::requires",
+        "text": "b != 0 && !(a == i32::MIN && b == -1)",
+        "post": false,
+        "checked": true
+      },
+      {
+        "attr": "lh::ensures",
+        "text": "result == a / b",
+        "post": true,
+        "checked": true
+      }
+    ]
+  },
+  "max_index": {
+    "path": "s5_conformance::max_index",
+    "params": [
+      {
+        "name": "xs",
+        "kind": "slice i32"
+      }
+    ],
+    "ret": "int usize",
+    "clauses": [
+      {
+        "attr": "lh::requires",
+        "text": "xs.len() > 0",
+        "post": false,
+        "checked": true
+      },
+      {
+        "attr": "lh::ensures",
+        "text": "forall(|j: usize| j < xs.len() ==> xs[j] <= xs[result])",
+        "post": true,
+        "checked": false
+      },
+      {
+        "attr": "lh::ensures",
+        "text": "xs[0] <= xs[result]",
+        "post": true,
+        "checked": true
+      },
+      {
+        "attr": "lh::ensures",
+        "text": "result < xs.len()",
+        "post": true,
+        "checked": true
+      }
+    ]
+  }
+}

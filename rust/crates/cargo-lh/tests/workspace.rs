@@ -3,6 +3,7 @@
 use std::path::Path;
 
 // @tg: verifies:: [[openspec:lh-workspace#Rust sub-package skeleton#Empty Cargo workspace checks]]
+// @tg: verifies:: [[openspec:rs-translator#cargo lh command line#Crate hygiene]]
 #[test]
 fn every_crate_root_forbids_unsafe() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");

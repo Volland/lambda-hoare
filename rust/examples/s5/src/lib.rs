@@ -3,7 +3,15 @@
 //! functions R1's specs run (`div`, `w`, `sh`, `neg`, `bump`, `unbox`, `get`, `push2`). Each is
 //! run natively with overflow checks, under Miri, and through `#lh_rs_run`; the results must
 //! agree, panics included.
+//!
+//! From R2 some carry contracts (`lh_spec::requires`/`ensures`), which `cargo lh translate` turns
+//! into `rust/out/s5_conformance/Spec/<f>.lean`; R1's conformance does not read them.
 #![forbid(unsafe_code)]
+// Contracts reach Charon as the registered tool attribute `lh::…` (decisions#Contracts reach Charon).
+#![cfg_attr(lh_verify, feature(register_tool))]
+#![cfg_attr(lh_verify, register_tool(lh))]
+
+use lh_spec::{ensures, ensures_lean, requires};
 
 /// Spike S5: a loop over a slice.
 pub fn sum(xs: &[u32]) -> u32 {
@@ -34,6 +42,8 @@ pub fn bump_ref(x: &mut i32) {
 }
 
 /// Signed division: panics on a zero divisor and on `i32::MIN / -1`.
+#[requires(b != 0 && !(a == i32::MIN && b == -1))]
+#[ensures(result == a / b)]
 pub fn div(a: i32, b: i32) -> i32 {
     a / b
 }
@@ -70,6 +80,8 @@ pub fn unbox(b: Box<(u8, u8)>) -> u8 {
 }
 
 /// Indexing: panics when `i` is out of bounds.
+#[requires(i < xs.len())]
+#[ensures(result == xs[i])]
 pub fn get(xs: &[u32], i: usize) -> u32 {
     xs[i]
 }
@@ -91,6 +103,7 @@ pub fn sum_slice(xs: &[u32]) -> u32 {
     clippy::manual_unwrap_or,
     reason = "the match on the discriminant is what R1's semantics tests"
 )]
+#[ensures_lean("o = .v_adt .z .v_nil → result = .v_int .u32 (bitsN 32 0)")]
 pub fn get_or_zero(o: Option<u32>) -> u32 {
     match o {
         Some(x) => x,
@@ -99,6 +112,8 @@ pub fn get_or_zero(o: Option<u32>) -> u32 {
 }
 
 /// An update through `&mut`: panics at `u32::MAX`.
+#[requires(*x < 100)]
+#[ensures(*x == old(*x) + 1)]
 pub fn incr(x: &mut u32) {
     *x += 1;
 }
@@ -106,6 +121,33 @@ pub fn incr(x: &mut u32) {
 /// An opaque `std` call (`Vec::push`), answered by the trace in R1's semantics.
 pub fn push2(v: &mut Vec<u32>) {
     v.push(2);
+}
+
+/// The index of the first largest element (0 for an empty slice, which the contract excludes).
+#[requires(xs.len() > 0)]
+#[ensures(result < xs.len())]
+#[ensures(xs[0] <= xs[result])]
+#[ensures(forall(|j: usize| j < xs.len() ==> xs[j] <= xs[result]))]
+pub fn max_index(xs: &[i32]) -> usize {
+    let mut m = 0;
+    let mut i = 1;
+    while i < xs.len() {
+        if xs[i] > xs[m] {
+            m = i;
+        }
+        i += 1;
+    }
+    m
+}
+
+/// The midpoint without overflow; panics when `hi < lo` (`BinOp::Sub`, R2's translator mutation test).
+pub fn mid(lo: usize, hi: usize) -> usize {
+    lo + (hi - lo) / 2
+}
+
+/// A `u128` constant above `u64::MAX` (two 64-bit words in Charon's output).
+pub fn big(a: u128) -> u128 {
+    a.wrapping_add(18_446_744_073_709_551_621)
 }
 
 #[cfg(test)]
@@ -137,6 +179,10 @@ mod tests {
         let mut v = vec![1];
         push2(&mut v);
         assert_eq!(v, [1, 2]);
+        assert_eq!(max_index(&[1, 3, 3, 2]), 1);
+        assert_eq!(max_index(&[]), 0);
+        assert_eq!(big(1), 18_446_744_073_709_551_622);
+        assert_eq!(mid(1, 3), 2);
     }
 
     #[test]
@@ -150,5 +196,6 @@ mod tests {
         assert!(catch_unwind(|| unbox(Box::new((200, 100)))).is_err());
         assert!(catch_unwind(|| sum_slice(&[u32::MAX, 1])).is_err());
         assert!(catch_unwind(|| incr(&mut std::hint::black_box(u32::MAX))).is_err());
+        assert!(catch_unwind(|| mid(3, std::hint::black_box(1))).is_err());
     }
 }

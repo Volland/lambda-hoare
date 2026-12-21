@@ -154,8 +154,15 @@ ELPI clauses translating Charon's LLBC JSON, the `cargo lh` driver and the `lh-s
 
 - cites:: [[decisions#Charon front end with an ELPI translator]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Prusti-style contracts with a Lean escape hatch]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Contracts reach Charon as registered tool attributes]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Charon JSON becomes ELPI terms by one generic mapping]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Unsupported constructs fail closed]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Generics through Charon's monomorphisation]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Contracts read numbers through views in the statement file]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#ELPI runs in a compiled Lean executable]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Contracts are decidable and checked against Rust evaluators]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/r2-rust-translator/`, Track B. Status: proposed.
+OpenSpec change `openspec/changes/archive/2026-12-21-r2-rust-translator/`, Track B. Status: archived, 2026-12-21 (adopted from main's run of 2026-12-18). `cargo lh` translates the eight functions of `rust/examples/s5` and refuses the fixtures' inline assembly, still-generic item and bad specs. Conformance on seed 0 agrees on 1712 of 1712 inputs on the translated images (rustc, Miri), and 1765 of 1765 spec-clause checks agree between Rust and Lean, which is not a proof of adequacy. The owner reviews the `Statement.lean` extension. See [[rust-translator]].
 
 ## R3 — Rust proof rules
 

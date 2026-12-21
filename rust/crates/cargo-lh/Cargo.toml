@@ -1,9 +1,25 @@
 [package]
 name = "cargo-lh"
-description = "λHoare's cargo front end: Charon → ELPI translator → Lean theorems (safe Rust)."
+description = "λHoare's cargo front end: Charon → ELPI translator → Lean images and contracts (safe Rust)."
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+
+[lib]
+name = "cargo_lh"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cargo-lh"
+path = "src/main.rs"
+
+[dependencies]
+# arbitrary_precision: integers above 2^64 (u128 constants) are kept exactly;
+# preserve_order: object keys stay in file order (rs-translator#Lossless JSON terms).
+serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
+syn = { version = "2", features = ["full", "extra-traits"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+thiserror = "2"
 
 [lints]
 workspace = true

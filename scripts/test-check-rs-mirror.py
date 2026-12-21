@@ -42,7 +42,7 @@ def main() -> int:
         ok &= check("ERROR StatementKind::Continue" in out, "and names StatementKind::Continue as uncovered")
     # @tg: verifies:: [[openspec:rs-semantics#Statement file#Statement file is small and self-contained]]
     stmt = (ROOT / "rust" / "LambdaHoareRust" / "Statement.lean").read_text()
-    ok &= check(stmt.count("\n") <= 120, f"Statement.lean has {stmt.count(chr(10))} lines (at most 120)")
+    ok &= check(stmt.count("\n") <= 150, f"Statement.lean has {stmt.count(chr(10))} lines (at most 150)")
     imports = re.findall(r"^import (\S+)", stmt, re.M)
     ok &= check(imports == ["LambdaHoareRust.Llbc"], f"Statement.lean imports only LambdaHoareRust.Llbc ({imports})")
     if "--export" in sys.argv:
