@@ -2,6 +2,19 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## R1b — LLBC metatheory (`r1b-llbc-metatheory`), 2026-12-21
+
+- **Determinism**: `Llbc.exec_deterministic` (no axioms). `scripts/gen-exec-facts.py` runs a groundness mode analysis of the signature (224 judgments moded, 203 with outputs) and generates `rust/LambdaHoareRust/Det.lean`: one uniqueness theorem per judgment reachable from `exec`. They are proved per mutual block by the export's recursors (`det_rec`) and an inversion tactic (`det_tac`, `DetTac.lean`), in about 8 s.
+- **Interpreter**: the same script generates `ExecFn.lean`, a proof-carrying interpreter with one function per judgment. `exec? fuel F s st` drops the derivation, and `exec?_sound` follows. `exec? 10` on a call of `f() { loop { break 3 } }` gives `some (o_fault f_stuck)`.
+- **Statement theorems** (`rust/tests/Semantics.lean`):
+  - `get_in_safe`: `Safe` for `get` on `[1, 2]` with `i = 1`.
+  - `push2_holds`: `FnHolds` for `push2` under the test contract of `vec_push`, for every trace and every `Vec<u32>`, proved by `inv_tac` over a symbolic vector.
+  - Both depend on `propext` only.
+- **Finding**: with any `Val` as element, `push2` can end in `co_fault f_stuck` (vector `[v_mloan 0]`). `push2Spec` now admits `u32` elements only, by the owner's decision.
+- **Split**: totality of `exec?` on loop-free code, totality of the expression judgments and the missing-fault-rule mutation test move to a new change, R1c.
+- Not refuted ≠ correct: these theorems are about programs under our semantics, which is conformance-tested against rustc and Miri.
+- Ported from the first R1b run (`b800121`, `a90582f` on main) by the owner's decision of 2026-12-20, which adopts the split of totality into `r1c-llbc-totality` (proposed here), the generated proof-carrying `exec?` and push2's `Vec<u32>` precondition. Every check was rerun here.
+
 ## R2 — Translator and contracts (`r2-rust-translator`), 2026-12-21
 
 - **`cargo lh`** (`rust/crates/cargo-lh`, stable Rust, `#![forbid(unsafe_code)]`) has three commands:

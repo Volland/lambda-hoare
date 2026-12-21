@@ -141,12 +141,20 @@ OpenSpec change `openspec/changes/archive/2026-12-20-r1-llbc-semantics/`, Track 
 
 ## R1b — LLBC metatheory
 
-Determinism of `Exec`, a fuel-indexed `exec?` proved sound, totality of the expression judgments, and the positive statement theorems (`Safe` for `get`, `push2_holds`), split out of R1.
+Determinism of `Exec`, a fuel-indexed `exec?` proved sound, and the positive statement theorems (`Safe` for `get`, `push2_holds`), split out of R1.
 
 - cites:: [[decisions#Stuck states are faults]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#LF premises are written in search order]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/r1b-llbc-metatheory/`, Track B. Status: proposed, 2026-12-17.
+OpenSpec change `openspec/changes/archive/2026-12-21-r1b-llbc-metatheory/`, Track B. Status: archived, 2026-12-21 (adopted from main's run of 2026-12-18). Totality moved to R1c and push2's precondition was narrowed to `Vec<u32>`, both by the owner's decision. See [[decisions#Uniqueness by recursors and a mode analysis]] and [[decisions#exec? is a generated proof-carrying interpreter]].
+
+## R1c — LLBC totality
+
+Totality of `exec?` on loop-free code and of the expression judgments, and the missing-fault-rule mutation test, moved out of R1b.
+
+- cites:: [[decisions#Stuck states are faults]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/r1c-llbc-totality/`, Track B. Status: proposed, 2026-12-18.
 
 ## R2 — Translator and contracts
 

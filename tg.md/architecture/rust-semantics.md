@@ -40,3 +40,12 @@ The decisions behind them: [[decisions#Calls without a body read an external tra
 - defines:: [[openspec:rs-conformance#Differential conformance against rustc and Miri]]
 
 Agreement on the drawn inputs is not a proof of adequacy. A theorem is about the program under this semantics.
+
+## Metatheory
+
+Every judgment reachable from `exec` has a uniqueness theorem in the generated `Det.lean`, which gives `exec_deterministic`. The generated `ExecFn.lean` is a proof-carrying interpreter behind `exec?` and `exec?_sound`.
+
+- defines:: [[openspec:rs-semantics#Exec is deterministic and fuel-adequate]]
+- defines:: [[openspec:rs-semantics#Safe, TraceOk and FnHolds]]
+
+The decisions: [[decisions#Uniqueness by recursors and a mode analysis]], [[decisions#exec? is a generated proof-carrying interpreter]], [[decisions#push2's specification is over Vec<u32>]]. `inv_tac` (`DetTac.lean`) inverts a call over symbolic data, as in `push2_holds`. Totality is R1c's.
