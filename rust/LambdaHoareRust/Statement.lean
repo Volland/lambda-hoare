@@ -94,6 +94,80 @@ def Arg.lender (i : Nat) : Arg → Val
   | .mut _ => .v_mloan (num i)
   | .shr v => .v_sloan (.ns_cons (num i) .ns_nil) v
 
+/-- The width of a bit string. -/
+def Llbc.Bits.len : Bits → Nat
+  | .bnil => 0
+  | .bc _ bs => bs.len + 1
+
+/-- The sum of a list value's integer elements, as numbers (`sum_slice`'s contract). -/
+def Llbc.Val.sumNat : Val → Nat
+  | .v_cons (.v_int _ b) vs => b.toNat + vs.sumNat
+  | .v_cons _ vs => vs.sumNat
+  | _ => 0
+
+/-- The width of an integer type, in bits (`isize`/`usize`: 64, the pinned target). -/
+def Llbc.Ity.width : Ity → Nat
+  | .i8 | .u8 => 8
+  | .i16 | .u16 => 16
+  | .i32 | .u32 => 32
+  | .i64 | .u64 | .isize | .usize => 64
+  | .i128 | .u128 => 128
+
+/-- The Rust types a generated precondition requires of the arguments
+(decisions#Generated preconditions carry the argument types), as the translator reads them from
+Charon's signature. `any`: a type the translator does not describe, no constraint. -/
+inductive Ty where
+  | any
+  | int (t : Ity)
+  | bool
+  | unit
+  /-- `[T]`: a list of `T` values (`v_array`). -/
+  | slice (t : Ty)
+  /-- A struct or enum: per variant, in order, its field types (`v_adt variant fields`). -/
+  | adt (variants : List (List Ty))
+
+mutual
+/-- `v` is a value of type `t`: an integer of its type's width, a slice of values of the element
+type, an `adt` value of one of the variants with fields of their types. -/
+def Llbc.Val.HasTy : Val → Ty → Prop
+  | _, .any => True
+  | .v_int t b, .int t' => t = t' ∧ b.len = t'.width
+  | .v_bool _, .bool => True
+  | .v_adt .z .v_nil, .unit => True
+  | .v_array es, .slice t => Llbc.Val.AllTy es t
+  | .v_adt n fs, .adt vs => Llbc.Val.VariantTy fs n vs
+  | _, _ => False
+/-- Every element of a list value has type `t`. -/
+def Llbc.Val.AllTy : Val → Ty → Prop
+  | .v_nil, _ => True
+  | .v_cons v vs, t => v.HasTy t ∧ Llbc.Val.AllTy vs t
+  | _, _ => False
+/-- The fields `fs` of variant `n` have the types `vs` lists for it. -/
+def Llbc.Val.VariantTy : Val → Num → List (List Ty) → Prop
+  | fs, .z, ts :: _ => Llbc.Val.FieldsTy fs ts
+  | fs, .s n, _ :: vs => Llbc.Val.VariantTy fs n vs
+  | _, _, [] => False
+/-- A list value of fields with the types `ts`, one each. -/
+def Llbc.Val.FieldsTy : Val → List Ty → Prop
+  | .v_nil, [] => True
+  | .v_cons v vs, t :: ts => v.HasTy t ∧ Llbc.Val.FieldsTy vs ts
+  | _, _ => False
+end
+
+/-- How a parameter is passed, with the type of its value (`&T`, `&mut T`: the type behind). -/
+inductive ArgTy where
+  | val (t : Ty)
+  | shr (t : Ty)
+  | mut (t : Ty)
+
+/-- The arguments have the parameters' types, one each. -/
+def ArgsTy : List Arg → List ArgTy → Prop
+  | [], [] => True
+  | .val v :: as, .val t :: ts => v.HasTy t ∧ ArgsTy as ts
+  | .shr v :: as, .shr t :: ts => v.HasTy t ∧ ArgsTy as ts
+  | .mut v :: as, .mut t :: ts => v.HasTy t ∧ ArgsTy as ts
+  | _, _ => False
+
 /-- The argument list value of a call. -/
 def argsOf (as : List Arg) : Val :=
   vlist ((List.range as.length).zip as |>.map fun (i, a) => a.value i)

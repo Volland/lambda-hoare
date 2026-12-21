@@ -53,11 +53,11 @@ The Rust WP calculus is written in Lean and proved sound against the exported se
 
 Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
 
-## Functional evaluators proved equal to the relations
+## Rust WP premises are the exported relations
 
-Functional evaluators used by proofs are proved equal to the exported relations.
+The Rust WP's premises are the exported relations, inverted symbolically by `rs_inv`, with forward facts for bit arithmetic; no second, functional copy of the semantics. Amended on 2026-12-21 from functional evaluators.
 
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
+- motivated_by:: [[decisions#Uniqueness by recursors and a mode analysis]]
 
 Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
 
@@ -70,9 +70,9 @@ Rust certificates, `RsAnnots`, have the shape of LHL's `Annots` without cuts: pe
 
 Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
 
-## Symbolic values are eigenvariables
+## ELPI plans Rust proofs over symbolic states
 
-In Rust proofs, symbolic values are eigenvariables (`pi`) inside states of concrete shape.
+In Rust proofs, ELPI answers a plan, Lean runs it, and symbolic values are free variables in states of concrete shape, split by the arguments' types. Amended on 2026-12-21 from `pi` eigenvariables in ELPI-built terms.
 
 - motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
 

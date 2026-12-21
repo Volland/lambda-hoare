@@ -6,11 +6,11 @@ Track B, milestone **R3**. Depends on `r2-rust-translator` (images and contracts
 
 ## What Changes
 
-- `rust/LambdaHoareRust/Proof/Eval.lean`: structural Lean functions `readPlace?`, `writePlace?`, `endLoan?` and `evalRvalue?`, each proved equal to its exported relation (for example `evalRvalue?_iff`), so that `rfl`/`simp` close evaluation facts.
+- Premises over the exported relations, inverted symbolically by `rs_inv` (over R1b's `inv_tac`), with forward facts for bit arithmetic (`Proof/Arith.lean`, `Div.lean`) closed by `rs_arith`. (Amended 2026-12-21: functional evaluators were the original plan.)
 - `rust/LambdaHoareRust/Proof/Wp.lean`: `inductive Wp (F) (Γ : Contracts) (ext : ExtContracts) : Llbc.Stmt → (Llbc.Outcome → Prop) → Llbc.St → Prop` and `WpBlock`, one rule per LLBC statement form. They mirror LHL's `WpD`: `cons` takes `M` as `WpD.seq` does (`LHL/WP/WP.lean:127`), `loop` takes an invariant as `WpD.whileDo` does (`:142`), and `call` goes by contract as `WpD.call` does (`:151`). An `opaque` rule uses the assumed contract `ext` gives the callee.
 - Soundness: `Wp.sound`, `WpBlock.sound` and `fnProvable_holds : FnProvable ext … → FnHolds ext …`.
 - Certificates: `LambdaHoare.Rust.Cert.RsAnnots := List (Nat × FnAnn)`. `FnAnn` has `spec` and `invs` (no cuts, as in Track A), mirroring `LHL.Vcgen.ProcAnn`/`Annots` (`LHL/Vcgen/Vcgen.lean:224`, `:232`). Loops are numbered in pre-order, and candidate lists are tried by backtracking.
-- `rust/elpi/lh_rs_proof.elpi`: one clause per `Wp`/`WpBlock` constructor, emitting that constructor with `{{ }}` quotations. Symbolic values are `pi` eigenvariables, and residual goals go to `all_goals (first | omega | simp_all | decide)`.
+- `rust/elpi/lh_rs_proof.elpi`: one clause per `Wp`/`WpCases` constructor, answering a plan that `lh_rs_wp` runs in Lean; each `Wp.seq` assertion is found by Lean's higher-order pattern unification. (Amended 2026-12-21: ELPI emitting `{{ }}` terms with `pi` eigenvariables was the original plan.)
 - Tactic `lh_rs_wp cert := c`, which proves `FnHolds ext prog f spec`, with `ext` the assumed contracts. Structured errors name the rule, goal, certificate entry and doc anchor.
 - Case examples: `sum_slice`, `get`, `get_or_zero`, `incr`, `max_index` and `mid`, all proved and axiom-clean.
 
@@ -27,12 +27,12 @@ Track B, milestone **R3**. Depends on `r2-rust-translator` (images and contracts
 - [[decisions#Safe Rust with std as contract hypotheses]]
 - [[constraints#Rust semantics is the exported signature]]
 
-design.md proposes four decisions: a WP judgment proved sound rather than exported, functional evaluators tied to the relations, a Rust certificate type shaped like `Annots`, and symbolic values as eigenvariables with shape-concrete states.
+design.md proposes four decisions: a WP judgment proved sound rather than exported, premises over the exported relations inverted symbolically, a Rust certificate type shaped like `Annots`, and symbolic values as free variables in shape-concrete states, with ELPI planning the proof (the second and fourth amended on 2026-12-21).
 
 ## Impact
 
 - tg.md: `changes#R3 — Rust proof rules`, `glossary#Intermediate assertion`, `glossary#Certificate` (Track B analogue), `decisions#Certificates are LHL Annots in Lean files`.
-- Requirements added: [[openspec:rs-proof#WP rules over LLBC]], [[openspec:rs-proof#Soundness against the export]], [[openspec:rs-proof#Evaluators agree with the relations]], [[openspec:rs-proof#Rust certificates]], [[openspec:rs-proof#Proof terms built in ELPI]], [[openspec:rs-proof#lh_rs_wp tactic]], [[openspec:rs-proof#Certificate search]].
+- Requirements added: [[openspec:rs-proof#WP rules over LLBC]], [[openspec:rs-proof#Soundness against the export]], [[openspec:rs-proof#Relational premises inverted symbolically]], [[openspec:rs-proof#Rust certificates]], [[openspec:rs-proof#Proof plans built in ELPI]], [[openspec:rs-proof#lh_rs_wp tactic]], [[openspec:rs-proof#Certificate search]].
 - Code: `rust/LambdaHoareRust/Proof/`, `rust/LambdaHoareRust/Cert.lean`, `rust/elpi/lh_rs_proof.elpi`, `rust/certs/`, `rust/tests/Proof/`.
 
 ## Out of scope

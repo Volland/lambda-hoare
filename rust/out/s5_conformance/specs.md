@@ -30,6 +30,20 @@ post := fun args r fs => match args, r, fs with
     | _, _, _ => False
 ```
 
+## `s5_conformance::sum_slice`
+
+- **review**: `lh::requires_lean(match xs with | .v_array es => es.len < 1000 ∧ ∀ j, j < es.len → ∃ b, es.nth j = some (.v_int .u32 b) ∧ b.toNat < 1000 | _ => False)`
+- **review**: `lh::ensures_lean(match xs, result with | .v_array es, .v_int .u32 b => b.toNat = es.sumNat | _, _ => False)`
+
+```lean
+pre := fun args => match args with
+    | [a_xs] => let xs : Val := (match a_xs with | .val v | .mut v | .shr v => v); (match xs with | .v_array es => es.len < 1000 ∧ ∀ j, j < es.len → ∃ b, es.nth j = some (.v_int .u32 b) ∧ b.toNat < 1000 | _ => False)
+    | _ => False
+post := fun args r fs => match args, r, fs with
+    | [a_xs], r, List.nil => let xs : Val := (match a_xs with | .val v | .mut v | .shr v => v); let result : Val := r; (match xs, result with | .v_array es, .v_int .u32 b => b.toNat = es.sumNat | _, _ => False)
+    | _, _, _ => False
+```
+
 ## `s5_conformance::get_or_zero`
 
 - **review**: `lh::ensures_lean(o = .v_adt .z .v_nil → result = .v_int .u32 (bitsN 32 0))`
@@ -70,5 +84,19 @@ pre := fun args => match args with
     | _ => False
 post := fun args r fs => match args, r, fs with
     | [.shr (.v_array es_xs)], (.v_int .usize rb), List.nil => (∀ j : Int, (0 ≤ j ∧ j < 18446744073709551616) → ((!decide (j < (Int.ofNat (Val.len es_xs))) || (match Val.nth es_xs (Int.toNat j) with | some (.v_int .i32 e0) => (match Val.nth es_xs (Int.toNat (Int.ofNat (Bits.toNat rb))) with | some (.v_int .i32 e1) => decide ((Bits.toInt e0) ≤ (Bits.toInt e1)) | _ => false) | _ => false))) = true) ∧ ((match Val.nth es_xs (Int.toNat (0 : Int)) with | some (.v_int .i32 e0) => (match Val.nth es_xs (Int.toNat (Int.ofNat (Bits.toNat rb))) with | some (.v_int .i32 e1) => decide ((Bits.toInt e0) ≤ (Bits.toInt e1)) | _ => false) | _ => false)) = true ∧ (decide ((Int.ofNat (Bits.toNat rb)) < (Int.ofNat (Val.len es_xs)))) = true
+    | _, _, _ => False
+```
+
+## `s5_conformance::mid`
+
+- checked: `lh::requires(lo <= hi)`
+- checked: `lh::ensures(result == lo + (hi - lo) / 2)`
+
+```lean
+pre := fun args => match args with
+    | [.val (.v_int .usize b_lo), .val (.v_int .usize b_hi)] => (decide ((Int.ofNat (Bits.toNat b_lo)) ≤ (Int.ofNat (Bits.toNat b_hi)))) = true
+    | _ => False
+post := fun args r fs => match args, r, fs with
+    | [.val (.v_int .usize b_lo), .val (.v_int .usize b_hi)], (.v_int .usize rb), List.nil => (decide ((Int.ofNat (Bits.toNat rb)) = ((Int.ofNat (Bits.toNat b_lo)) + (Int.tdiv ((Int.ofNat (Bits.toNat b_hi)) - (Int.ofNat (Bits.toNat b_lo))) (2 : Int))))) = true
     | _, _, _ => False
 ```

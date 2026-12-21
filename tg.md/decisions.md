@@ -1440,3 +1440,20 @@ Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn. R1b (`rust/tests/Semant
 
 ELPI found the counterexample: with the vector `[v_mloan 0]` and a `TraceOk` trace the call ends in `co_fault f_stuck`. The owner chose to narrow the precondition rather than prove a weaker post; the counterexample is kept as a regression note next to the spec.
 
+
+## Generated preconditions carry the argument types
+
+A generated contract's `pre` begins with `ArgsTy args ts`, the parameters' Rust types read from Charon's signature and defined in `Statement.lean` (`Ty`, `ArgTy`, `Val.HasTy`), so a contract never admits an argument the type rules out.
+
+- motivated_by:: [[decisions#push2's specification is over Vec<u32>]]
+- motivated_by:: [[decisions#Contracts read numbers through views in the statement file]]
+
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn (the extension of the trust base and its cap of 220 lines are the owner's decision). R3 (`rust/LambdaHoareRust/Statement.lean`, `rust/elpi/lh_rs_spec.elpi`). From the first R3 run's work in progress (`1f2c5f2` on main).
+
+Without the types a precondition such as `x < 100` for `incr(x: &mut u32)` admits a `v_int` of any width, or a value of another kind, on which the body faults: the theorem would be false, as `push2`'s was over arbitrary `Val`s. The statement file grows from 139 to 213 lines: the types, `Bits.len`, `Ity.width` (64 bits for `isize`/`usize`, the pinned target) and `Val.sumNat` for `sum_slice`'s contract.
+
+<option id="untrusted-types" outcome="rejected">
+
+The types in an untrusted file the contracts import: the meaning of a theorem's statement would then rest on code outside the trust base.
+
+</option>

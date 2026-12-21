@@ -51,6 +51,30 @@
       }
     ]
   },
+  "sum_slice": {
+    "path": "s5_conformance::sum_slice",
+    "params": [
+      {
+        "name": "xs",
+        "kind": "slice u32"
+      }
+    ],
+    "ret": "int u32",
+    "clauses": [
+      {
+        "attr": "lh::requires_lean",
+        "text": "match xs with | .v_array es => es.len < 1000 ∧ ∀ j, j < es.len → ∃ b, es.nth j = some (.v_int .u32 b) ∧ b.toNat < 1000 | _ => False",
+        "post": false,
+        "checked": false
+      },
+      {
+        "attr": "lh::ensures_lean",
+        "text": "match xs, result with | .v_array es, .v_int .u32 b => b.toNat = es.sumNat | _, _ => False",
+        "post": true,
+        "checked": false
+      }
+    ]
+  },
   "get_or_zero": {
     "path": "s5_conformance::get_or_zero",
     "params": [
@@ -128,6 +152,34 @@
       {
         "attr": "lh::ensures",
         "text": "result < xs.len()",
+        "post": true,
+        "checked": true
+      }
+    ]
+  },
+  "mid": {
+    "path": "s5_conformance::mid",
+    "params": [
+      {
+        "name": "lo",
+        "kind": "int usize"
+      },
+      {
+        "name": "hi",
+        "kind": "int usize"
+      }
+    ],
+    "ret": "int usize",
+    "clauses": [
+      {
+        "attr": "lh::requires",
+        "text": "lo <= hi",
+        "post": false,
+        "checked": true
+      },
+      {
+        "attr": "lh::ensures",
+        "text": "result == lo + (hi - lo) / 2",
         "post": true,
         "checked": true
       }

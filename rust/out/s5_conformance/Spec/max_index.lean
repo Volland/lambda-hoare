@@ -14,9 +14,10 @@ set_option linter.unusedVariables false
   lh::ensures(result < xs.len())
 -/
 @[reducible] def max_index.spec : LambdaHoare.Rust.Spec where
-  pre := fun args => match args with
+  pre := fun args => ArgsTy args [(.shr (.slice (.int .i32)))] ∧
+    (fun args => match args with
     | [.shr (.v_array es_xs)] => (decide ((Int.ofNat (Val.len es_xs)) > (0 : Int))) = true
-    | _ => False
+    | _ => False) args
   post := fun args r fs => match args, r, fs with
     | [.shr (.v_array es_xs)], (.v_int .usize rb), List.nil => (∀ j : Int, (0 ≤ j ∧ j < 18446744073709551616) → ((!decide (j < (Int.ofNat (Val.len es_xs))) || (match Val.nth es_xs (Int.toNat j) with | some (.v_int .i32 e0) => (match Val.nth es_xs (Int.toNat (Int.ofNat (Bits.toNat rb))) with | some (.v_int .i32 e1) => decide ((Bits.toInt e0) ≤ (Bits.toInt e1)) | _ => false) | _ => false))) = true) ∧ ((match Val.nth es_xs (Int.toNat (0 : Int)) with | some (.v_int .i32 e0) => (match Val.nth es_xs (Int.toNat (Int.ofNat (Bits.toNat rb))) with | some (.v_int .i32 e1) => decide ((Bits.toInt e0) ≤ (Bits.toInt e1)) | _ => false) | _ => false)) = true ∧ (decide ((Int.ofNat (Bits.toNat rb)) < (Int.ofNat (Val.len es_xs)))) = true
     | _, _, _ => False

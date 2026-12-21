@@ -29,16 +29,16 @@ The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → (∀ f
 - **WHEN** `rust/tests/Axioms.lean` runs `#print axioms LambdaHoare.Rust.Proof.fnProvable_holds` under `#guard_msgs`
 - **THEN** the output lists at most `propext`, `Classical.choice` and `Quot.sound`
 
-### Requirement: Evaluators agree with the relations
-`Proof/Eval.lean` SHALL define `readPlace?`, `writePlace?`, `endLoan?`, `evalOperand?` and `evalRvalue?` by structural recursion, and prove for each an iff lemma with its `Llbc` relation (for example `evalRvalue?_iff`). It SHALL use no well-founded recursion, `implemented_by` or `native_decide`.
+### Requirement: Relational premises inverted symbolically
+`Wp`'s leaf rules SHALL state their premises over the exported relations (`Eval_rv`, `Write`, `Callk`, …), as inversions of their `exec` clauses. `rs_inv` SHALL invert them on states whose payloads are free variables, never unfolding the bit-arithmetic judgments; their facts SHALL come from forward lemmas in `Proof/Arith.lean` and `Proof/Div.lean`. It SHALL use no well-founded recursion, `implemented_by` or `native_decide`.
 
-#### Scenario: Evaluation fact closes by rfl
-- **WHEN** `rust/tests/Proof/Eval.lean` checks `evalRvalue? F (rv_binop (bo_add om_panic) (op_const (v_int .u32 41)) (op_const (v_int .u32 1))) st = some (.ok (.r_val (v_int .u32 42)))` by `rfl`
-- **THEN** it elaborates, and `evalRvalue?_iff` turns it into an `Llbc.EvalRvalue` derivation
+#### Scenario: A symbolic addition is inverted
+- **WHEN** `lh_rs_wp` proves `incr`, whose `*x + 1` is evaluated on a free `u32` payload
+- **THEN** the `Iadd` premise is closed from `Proof/Arith.lean`'s facts, without unfolding `Iadd` bit by bit
 
-#### Scenario: Evaluator lemmas are axiom-clean
-- **WHEN** `#print axioms LambdaHoare.Rust.Proof.evalRvalue?_iff` runs under `#guard_msgs`
-- **THEN** it lists at most `propext`, `Classical.choice` and `Quot.sound`
+#### Scenario: Arithmetic facts are axiom-clean
+- **WHEN** `#print axioms` runs under `#guard_msgs` on the forward lemmas `lh_rs_wp` uses
+- **THEN** each lists at most `propext`, `Classical.choice` and `Quot.sound`
 
 ### Requirement: Rust certificates
 `rust/LambdaHoareRust/Cert.lean` SHALL define `RsInv := Llbc.St → Llbc.St → Prop`, `FnAnn` (`spec`, `invs`; no cuts, as in Track A's `lh-certificates`), `RsAnnots := List (Nat × FnAnn)` and `RsCandidates`, mirroring `LHL.Vcgen.ProcAnn` and `Annots`. Loops and switches SHALL be numbered in pre-order per function. Certificates SHALL be Lean files under `rust/certs/` and SHALL contain no intermediate assertion.
@@ -47,8 +47,8 @@ The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → (∀ f
 - **WHEN** `rust/certs/sum_slice.lean` is read for `fn sum_slice(xs: &[u32]) -> u32` (a `while i < xs.len()` loop accumulating `s += xs[i]`), with `#[lh::requires(forall(|j: usize| j < xs.len() ==> xs[j] < 1000))]` and `#[lh::requires(xs.len() < 1000)]`
 - **THEN** it holds `sum_slice.spec` and exactly one `RsInv`, stating `i ≤ len`, `s = Σ_{j<i} xs[j]` and `s < 1000 * i`
 
-### Requirement: Proof terms built in ELPI
-`rust/elpi/lh_rs_proof.elpi` SHALL have one clause per `Wp`/`WpBlock` constructor, headed `% Wp.<rule> — Proof/Wp.lean:L<n>`, emitting that constructor via `{{ }}` and checking it with `lean.infer`. Each `WpBlock.cons` assertion `M` SHALL be found by higher-order pattern unification at an eigenstate, symbolic values SHALL be `pi` eigenvariables, and only residual goals SHALL go to Lean tactics.
+### Requirement: Proof plans built in ELPI
+`rust/elpi/lh_rs_proof.elpi` SHALL have one clause per `Wp`/`WpCases` constructor, headed `% Wp.<rule> — Proof/Wp.lean:L<n>`, answering a plan: the rule for each statement, loops numbered in pre-order for their invariants. Lean SHALL run the plan; each `Wp.seq` assertion `M` SHALL be found by higher-order pattern unification when the rule is applied, and only the rules' premises SHALL go to Lean tactics.
 
 #### Scenario: No intermediate assertion in any certificate
 - **WHEN** `get`, `get_or_zero`, `incr`, `mid`, `sum_slice` and `max_index` are proved

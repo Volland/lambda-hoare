@@ -54,3 +54,13 @@ pub fn max_index__2(xs: &[i128], result: i128) -> bool {
 pub fn max_index__3(xs: &[i128], result: i128) -> bool {
     cmp(Some(result), Some(xs.len() as i128), |a, b| a < b)
 }
+
+/// `lh::requires(lo <= hi)`
+pub fn mid__0(lo: i128, hi: i128) -> bool {
+    cmp(Some(lo), Some(hi), |a, b| a <= b)
+}
+
+/// `lh::ensures(result == lo + (hi - lo) / 2)`
+pub fn mid__1(lo: i128, hi: i128, result: i128) -> bool {
+    cmp(Some(result), arith(Some(lo), arith(arith(Some(hi), Some(lo), |a, b| a - b), Some(2i128), |a, b| if b == 0 { 0 } else { a / b }), |a, b| a + b), |a, b| a == b)
+}

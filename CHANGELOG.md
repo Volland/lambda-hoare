@@ -2,6 +2,15 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## R3 — Rust proof rules (`r3-rust-proof-rules`), in progress
+
+- **Ported** from the first R3 run's work in progress (`06f98c8`..`7e49f77` on main), by the owner's decision of 2026-12-21, which also sets the route and the trust-base extension below.
+- **WP over LLBC** (`Proof/Wp.lean`): one rule per statement form, premises over the exported relations; `Wp.sound` and `fnProvable_holds` prove it against `Exec` (`[propext]`).
+- **`lh_rs_wp`**: ELPI (`rust/elpi/lh_rs_proof.elpi`) plans the rules, Lean runs the plan; `rs_inv` inverts premises symbolically and `rs_arith` closes bit arithmetic from forward facts. Proved: `incr`, `get_or_zero`, `mid`.
+- **Typed preconditions** (owner's decision): `Statement.lean` gains `Ty`, `ArgTy`, `Val.HasTy`, `ArgsTy`, `Bits.len`, `Ity.width` and `Val.sumNat` (213 lines, cap raised to 220), and every generated `pre` begins with `ArgsTy`.
+- **Amended**: D-R3.2 (relations, not functional evaluators) and D-R3.4 (ELPI plans, Lean builds the term), with the `rs-proof` requirements that follow them; R1c's fuel bound (depth and state size).
+- Open: `get`, loops (`sum_slice`, `max_index`), certificates and their search, the proof mirror, docs.
+
 ## R1b — LLBC metatheory (`r1b-llbc-metatheory`), 2026-12-21
 
 - **Determinism**: `Llbc.exec_deterministic` (no axioms). `scripts/gen-exec-facts.py` runs a groundness mode analysis of the signature (224 judgments moded, 203 with outputs) and generates `rust/LambdaHoareRust/Det.lean`: one uniqueness theorem per judgment reachable from `exec`. They are proved per mutual block by the export's recursors (`det_rec`) and an inversion tactic (`det_tac`, `DetTac.lean`), in about 8 s.

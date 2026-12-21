@@ -42,16 +42,18 @@ Aeneas's symbolic semantics (Ho, Fromherz and Protzenko, ICFP 2024) runs LLBC on
 
 **Reasons:** proof rules are untrusted ([[constraints#Rust semantics is the exported signature]]), and soundness carries them, as `programProvable_iff_holds` does for LHL. Edges: `motivated_by:: [[constraints#Rust semantics is the exported signature]]` and `motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]`.
 
-### D-R3.2 Functional evaluators are proved equal to the exported relations (new)
+### D-R3.2 Wp premises are the exported relations, inverted symbolically (amended 2026-12-21)
 
-**Choice:** `Proof/Eval.lean` defines `readPlace?`, `writePlace?`, `endLoan?`, `evalOperand?` and `evalRvalue?` by structural recursion, returning `Option (Except Fault …)`. Each comes with an iff lemma against its `Llbc` relation. `Wp` rules state their premises with these functions, so evaluation facts close by `rfl` or `simp only [evalRvalue?, …]`.
+**Choice:** `Wp`'s leaf rules state their premises over the export's own relations (`Eval_rv`, `Write`, `Callk`, …), each the inversion of its `exec` clause. `rs_inv` (`Proof/Inv.lean`, over R1b's `inv_tac`) inverts them on states whose payloads are free variables. The bit-arithmetic judgments (`Iadd`, `Cmpu`, `Udiv`, …) are never inverted, since that unfolds bit by bit; their facts come from forward lemmas (`Proof/Arith.lean`, `Div.lean`) closed by `rs_arith`.
+
+**Amended** by the owner's decision of 2026-12-21, adopting the first R3 run's route. The original choice was functional evaluators (`Proof/Eval.lean`) with iff lemmas, premises closed by `rfl`. The first run found that R1b's uniqueness lemmas and `inv_tac` already invert every judgment reachable from `exec`, so evaluators would duplicate the signature, while `rfl` does not apply to symbolic payloads anyway.
 
 **Rejected:**
 
-- Premises over the relations, closed by `lf_certify` sub-derivations. That builds bigger terms and needs no symbolic reasoning.
+- Functional evaluators proved equal to the relations (the original choice): a second copy of the semantics, about 200 constructors, for facts `inv_tac` already gives.
 - Well-founded definitions: they do not reduce in the kernel (`tg.md/lean-practices.md` item 7).
 
-**Reasons:** LHL's own rules use `evalExpr` (a function) for this reason. Edge: `motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]` (evaluation facts by `rfl`).
+**Reasons:** one definition of each judgment, the exported one. Edge: `motivated_by:: [[decisions#Uniqueness by recursors and a mode analysis]]`.
 
 ### D-R3.3 Rust certificates have the shape of LHL `Annots` (new; realizes the Track B analogue)
 
@@ -74,14 +76,17 @@ Loops and switches are numbered in pre-order per function, as in LHL's VCGen. `R
 
 **Reasons:** the `lh` agent writes the same kind of object on both tracks. Edge: `motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]`.
 
-### D-R3.4 Symbolic values are eigenvariables in states of concrete shape (new)
+### D-R3.4 Symbolic values are free variables in states of concrete shape (amended 2026-12-21)
 
-**Choice:** ELPI walks the image with a state term whose frames, loan ids and value constructors are concrete. Its integer payloads and array contents are `pi`-bound eigenvariables, which become Lean `∀` binders in the emitted term. Calls replace the callee by its contract: the callee's `&mut` exit views are fresh eigenvariables constrained by `post`. Opaque calls do the same with the assumed contract for the trace head (R4). Loop heads abstract every payload not fixed by the invariant.
+**Choice:** the planner (`rust/elpi/lh_rs_proof.elpi`) walks the image and answers a plan: the `Wp` rule for each statement and the loops' pre-order numbers. Lean runs it on the goal `FnProvable`. Argument payloads are Lean free variables, split by their types (`ArgsTy`) into states of concrete shape: frames, loan ids and value constructors concrete, integer bits and slice contents symbolic. Each `Wp.seq` assertion `M` is found by higher-order pattern unification when `Wp.seq` is applied.
+
+**Amended** by the owner's decision of 2026-12-21: ELPI plans and Lean builds the term, instead of ELPI emitting `{{ }}` terms with `pi` eigenvariables. Lean's own unifier already solves `M` as ELPI would, and the residual goals need Lean's context anyway.
 
 **Rejected:**
 
 - Aeneas region abstractions and borrow-graph joins. They are needed only for loops that carry reborrows, which are out of scope.
 - Fully symbolic states (an unknown frame shape): every evaluation fact would then need case splits.
+- ELPI building the whole term (the original choice): two unifiers for one job.
 
 **Reasons:** safe Rust's loan structure at each program point is known statically. It is what the borrow checker accepted. Edge: `motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]`.
 

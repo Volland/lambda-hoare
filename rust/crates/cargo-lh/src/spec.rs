@@ -50,6 +50,8 @@ pub struct FnSpec {
     pub params: Vec<(String, Value)>,
     pub ret: Value,
     pub clauses: Vec<Clause>,
+    /// The parameters' types as Lean `ArgTy` terms, for the precondition's typing conjunct.
+    pub tys: Vec<String>,
     /// Charon marks the item's span as generated from a macro (`generated_from_span`).
     pub from_macro: bool,
 }
@@ -133,6 +135,12 @@ pub fn collect(llbc: &Value) -> Vec<FnSpec> {
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
+        let types = llbc
+            .pointer("/translated/type_decls")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let tys = inputs.iter().map(|t| arg_ty(t, &types)).collect();
         let params = names.into_iter().zip(inputs).collect();
         let ret = d
             .pointer("/signature/output")
@@ -149,6 +157,7 @@ pub fn collect(llbc: &Value) -> Vec<FnSpec> {
             params,
             ret,
             clauses,
+            tys,
             from_macro,
         });
     }
@@ -754,6 +763,80 @@ pub fn input(f: &FnSpec) -> Result<String, Vec<Diagnostic>> {
     ))
 }
 
+/// A parameter's Lean `ArgTy` (decisions#Generated preconditions carry the argument types): how it
+/// is passed, and the type of its value (behind `&`/`&mut`).
+// @tg: implements:: [[openspec:rs-contracts#Preconditions carry the argument types]]
+pub fn arg_ty(ty: &Value, types: &[Value]) -> String {
+    let ty = ty.get("Untagged").unwrap_or(ty);
+    if let Some(r) = ty.get("Ref").and_then(Value::as_array) {
+        let inner = r.get(1).unwrap_or(&Value::Null);
+        let mutable = r.get(2).and_then(Value::as_str) == Some("Mut");
+        let kind = if mutable { "mut" } else { "shr" };
+        return format!("(.{kind} {})", lean_ty(inner, types, 4));
+    }
+    format!("(.val {})", lean_ty(ty, types, 4))
+}
+
+/// A Charon type as a Lean `Ty`: integers, `bool`, `()`, slices, and structs and enums (through
+/// their declarations, `depth` levels deep); `.any` for every other type.
+fn lean_ty(ty: &Value, types: &[Value], depth: usize) -> String {
+    let ty = ty.get("Untagged").unwrap_or(ty);
+    if let Some(i) = ty.pointer("/Scalar/Integer")
+        && let Some(n) = i
+            .get("Signed")
+            .or_else(|| i.get("Unsigned"))
+            .and_then(Value::as_str)
+    {
+        return format!("(.int .{})", n.to_lowercase());
+    }
+    if ty.pointer("/Scalar") == Some(&Value::String("Bool".into())) {
+        return ".bool".into();
+    }
+    if let Some(e) = ty.pointer("/Slice/0") {
+        return format!("(.slice {})", lean_ty(e, types, depth));
+    }
+    if let Some(a) = ty.get("Adt") {
+        if a.get("builtin") == Some(&Value::String("Tuple".into())) {
+            let empty = a
+                .pointer("/generics/types")
+                .and_then(Value::as_array)
+                .is_some_and(Vec::is_empty);
+            return if empty { ".unit".into() } else { ".any".into() };
+        }
+        if depth == 0 || !a.get("builtin").is_none_or(Value::is_null) {
+            return ".any".into();
+        }
+        let id = a.get("id").and_then(Value::as_u64);
+        let decl = types.iter().filter_map(|d| {
+            let d = d.get("Ok").unwrap_or(d);
+            (d.get("def_id").and_then(Value::as_u64) == id).then_some(d)
+        });
+        if let Some(d) = decl.into_iter().next() {
+            let field = |f: &Value| lean_ty(f.get("ty").unwrap_or(&Value::Null), types, depth - 1);
+            let fields = |fs: &Value| {
+                let fs: Vec<String> = fs.as_array().into_iter().flatten().map(field).collect();
+                // A bare `[]` does not parse after the export's notations.
+                if fs.is_empty() {
+                    "List.nil".to_string()
+                } else {
+                    format!("[{}]", fs.join(", "))
+                }
+            };
+            if let Some(fs) = d.pointer("/kind/Struct") {
+                return format!("(.adt [{}])", fields(fs));
+            }
+            if let Some(vs) = d.pointer("/kind/Enum").and_then(Value::as_array) {
+                let vs: Vec<String> = vs
+                    .iter()
+                    .map(|v| fields(v.get("fields").unwrap_or(&Value::Null)))
+                    .collect();
+                return format!("(.adt [{}])", vs.join(", "));
+            }
+        }
+    }
+    ".any".into()
+}
+
 /// The generated Lean file of a function's spec.
 pub fn spec_file(krate: &str, f: &FnSpec, pre: &str, post: &str) -> String {
     let short = f.func.rsplit("::").next().unwrap_or(&f.func);
@@ -771,10 +854,15 @@ pub fn spec_file(krate: &str, f: &FnSpec, pre: &str, post: &str) -> String {
          -- The patterns bind every argument's variables, used or not.\n\
          set_option linter.unusedVariables false\n\n\
          /-- The contract of `{func}`, from\n{src}\n-/\n\
-         @[reducible] def {short}.spec : LambdaHoare.Rust.Spec where\n  pre := {pre}\n  post := {post}\n\n\
+         @[reducible] def {short}.spec : LambdaHoare.Rust.Spec where\n  pre := fun args => ArgsTy args {tys} ∧\n    ({pre}) args\n  post := {post}\n\n\
          end LambdaHoare.Rust.Out.{krate}\n",
         func = f.func,
         src = src.join("\n"),
+        tys = if f.tys.is_empty() {
+            "List.nil".to_string()
+        } else {
+            format!("[{}]", f.tys.join(", "))
+        },
     )
 }
 

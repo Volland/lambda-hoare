@@ -1,59 +1,55 @@
 ## 1. Before code
 
-- [ ] 1.1 Read M3's shared proof machinery (side-condition collection, candidate backtracking, residual tactic) and S3's kernel timings; reuse its ELPI modules rather than copying them
-- [ ] 1.2 Record D-R3.1 to D-R3.4 as `type: Decision` sections in `tg.md/decisions.md` with `motivated_by::` edges as in the design. Add to [[decisions#Certificates are LHL Annots in Lean files]] a note on the Track B type `RsAnnots`.
+- [x] 1.1 Read M3's shared proof machinery (side-condition collection, candidate backtracking, residual tactic) and S3's kernel timings; reuse its ELPI modules rather than copying them
+- [ ] 1.2 Record D-R3.1, D-R3.3 and the route's amended D-R3.2 and D-R3.4 as `type: Decision` sections in `tg.md/decisions.md` with `motivated_by::` edges as in the design, and the owner's decision *Generated preconditions carry the argument types*. Add to [[decisions#Certificates are LHL Annots in Lean files]] a note on the Track B type `RsAnnots`.
+- [x] 1.3 Port the first R3 run's work in progress (`06f98c8`..`7e49f77` on main); amend the design, the delta specs (`rs-proof`, `rs-semantics` *Statement file*, `rs-contracts`) and these tasks to its route, by the owner's decision of 2026-12-21
 
-## 2. Lean: evaluators and rules
+## 2. Lean: rules and soundness
 
-- [ ] 2.1 `rust/LambdaHoareRust/Proof/Eval.lean`: `readPlace?`, `writePlace?`, `endLoan?`, `evalOperand?`, `evalRvalue?` by structural recursion; `-- @tg: implements:: [[openspec:rs-proof#Evaluators agree with the relations]]`
-- [ ] 2.2 Iff lemmas against `Llbc.ReadPlace`, `WritePlace`, `EndLoan`, `EvalRvalue` (half a day each for the last two)
-- [ ] 2.3 `rust/LambdaHoareRust/Proof/Wp.lean`: `onOk`, `onLoop`, `Contracts`, `Valid`, `FnProvable`, `Wp`, `WpBlock`; `-- @tg: implements:: [[openspec:rs-proof#WP rules over LLBC]]`
-- [ ] 2.4 `Proof/WpSound.lean`: inversion lemmas for `Exec`; soundness of `assign`, `assert_ok`, `nop`/`storage`/`drop`, `cons`
-- [ ] 2.5 Soundness of `switch_hit`, `switch_fallback`, `break`, `continue`, `ret`
-- [ ] 2.6 Soundness of `loop` (by induction on the `Exec` derivation of the loop)
-- [ ] 2.7 Soundness of `call` (with `Valid`, recursion) and `opaque` (with `TraceOk`); `fnProvable_holds`; `-- @tg: implements:: [[openspec:rs-proof#Soundness against the export]]`
-- [ ] 2.8 `rust/LambdaHoareRust/Cert.lean`: `RsInv`, `FnAnn`, `RsAnnots`, `RsCandidates`, view helpers `LocalIs`, `DerefIs`, `ArrayAt`, and pre-order numbering; `-- @tg: implements:: [[openspec:rs-proof#Rust certificates]]`
+- [x] 2.1 `Statement.lean`: `Ty`, `ArgTy`, `Val.HasTy`, `ArgsTy`, `Bits.len`, `Ity.width`, `Val.sumNat` (owner-reviewed trust-base extension, at most 220 lines); the translator writes `ArgsTy` into every generated `pre`
+- [x] 2.2 `rust/LambdaHoareRust/Proof/Wp.lean`: `Good`, `onOk`, `onLoop`, `CallSpec`, `Contracts`, `Valid`, `Wp`, `WpCases`, premises over the exported relations; `-- @tg: implements:: [[openspec:rs-proof#WP rules over LLBC]]`
+- [x] 2.3 `Proof/WpSound.lean`: `Wp.sound` for every rule (loop by induction on `Exec`, call with `Valid`, `call_rel` with `TraceOk`), `FnProvable`, `fnProvable_holds`; `-- @tg: implements:: [[openspec:rs-proof#Soundness against the export]]`
+- [x] 2.4 `Proof/Inv.lean` (`rs_inv`), `Proof/Arith.lean`, `Proof/Div.lean`, `Proof/ArithTac.lean` (`rs_arith`), `Proof/Index.lean`: symbolic inversion with the bit-arithmetic judgments kept and their forward facts; `-- @tg: implements:: [[openspec:rs-proof#Relational premises inverted symbolically]]`
+- [ ] 2.5 `rust/LambdaHoareRust/Cert.lean`: `RsInv`, `FnAnn`, `RsAnnots`, `RsCandidates`, view helpers, pre-order numbering; `-- @tg: implements:: [[openspec:rs-proof#Rust certificates]]`
 
-## 3. ELPI proof builder
+## 3. ELPI planner
 
-- [ ] 3.1 `rust/elpi/lh_rs_proof.elpi`: `pred` declarations; eigenstate construction from R2 images (concrete shape, symbolic payloads)
-- [ ] 3.2 Clauses for `WpBlock.cons`/`nil`, `Wp.assign`, `Wp.assert_ok`, `Wp.nop`/`storage`/`drop`, with `M` by pattern unification; `% @tg: implements:: [[openspec:rs-proof#Proof terms built in ELPI]]`
-- [ ] 3.3 Clauses for `switch_*`, `loop` (invariant from the certificate by pre-order index), `break`, `continue`, `ret`
-- [ ] 3.4 Clauses for `call` (contract from `Γ`, fresh exit views) and `opaque` (the callee's contract in `ext`; no premise for `o_env`)
-- [ ] 3.4a Opaque-call tests: `-- @tg: verifies:: [[openspec:rs-proof#Opaque-call rule#No contract, no rule]]`, `-- @tg: verifies:: [[openspec:rs-proof#Opaque-call rule#A contract that admits panics blocks the proof]]`
-- [ ] 3.5 Candidate backtracking with depth and time budget, and failure reports; `% @tg: implements:: [[openspec:rs-proof#Certificate search]]`
+- [x] 3.1 `rust/elpi/lh_rs_proof.elpi`: one clause per `Wp`/`WpCases` constructor answering a plan, loops numbered in pre-order; `% @tg: implements:: [[openspec:rs-proof#Proof plans built in ELPI]]`
+- [ ] 3.2 Opaque-call tests: `-- @tg: verifies:: [[openspec:rs-proof#Opaque-call rule#No contract, no rule]]`, `-- @tg: verifies:: [[openspec:rs-proof#Opaque-call rule#A contract that admits panics blocks the proof]]`
+- [ ] 3.3 Candidate backtracking with depth and time budget, and failure reports; `% @tg: implements:: [[openspec:rs-proof#Certificate search]]`
 
 ## 4. Tactic
 
-- [ ] 4.1 `rust/LambdaHoareRust/Proof/Tactic.lean`: `lh_rs_wp cert := c`, residual goals `all_goals (first | omega | simp_all | decide)`, structured errors `{rule, goal, cert_entry, doc}`; `-- @tg: implements:: [[openspec:rs-proof#lh_rs_wp tactic]]`
-- [ ] 4.2 `scripts/check-rs-mirror.py --proof`: `Wp` constructors against R1 statement forms and against `lh_rs_proof.elpi` headers
+- [x] 4.1 `Proof/Tactic.lean`, `Proof/Plan.lean`: `lh_rs_wp` runs the plan, `M` by unification at `Wp.seq`, premises by `rs_inv`/`rs_arith`, typed argument splits, outcomes judged by the spec; `-- @tg: implements:: [[openspec:rs-proof#lh_rs_wp tactic]]`
+- [ ] 4.2 `Wp.loop` in the tactic: the invariant from the certificate by pre-order index; `lh_rs_wp cert := c`; structured errors naming the rule, the statement and the certificate entry
+- [ ] 4.3 `scripts/check-rs-mirror.py --proof`: `Wp` constructors against `exec`'s statement forms and against `lh_rs_proof.elpi` headers
 
 ## 5. Certificates and examples
 
-- [ ] 5.1 Add `mid` and `max_index` (with specs) to `rust/examples/s5`; regenerate images with `cargo lh translate`
-- [ ] 5.2 `rust/certs/{get,get_or_zero,incr,mid,sum_slice,max_index}.lean`; candidate file for `max_index`
+- [x] 5.1 Add `mid` and `max_index` (with specs) to `rust/examples/s5`; regenerate images with `cargo lh translate`
+- [ ] 5.2 `rust/certs/{sum_slice,max_index}.lean` (loop invariants); candidate file for `max_index`
 
 ## 6. Tests
 
-- [ ] 6.1 `# @tg: verifies:: [[openspec:rs-proof#WP rules over LLBC#One rule per statement form]]` (mirror script test)
-- [ ] 6.2 `-- @tg: verifies:: [[openspec:rs-proof#Soundness against the export#Soundness is axiom-clean]]`
-- [ ] 6.3 `rust/tests/Proof/Eval.lean`: `-- @tg: verifies:: [[openspec:rs-proof#Evaluators agree with the relations#Evaluation fact closes by rfl]]`, `-- @tg: verifies:: [[openspec:rs-proof#Evaluators agree with the relations#Evaluator lemmas are axiom-clean]]`
-- [ ] 6.4 `-- @tg: verifies:: [[openspec:rs-proof#Rust certificates#Certificate of sum_slice has one invariant]]`
-- [ ] 6.5 `-- @tg: verifies:: [[openspec:rs-proof#Proof terms built in ELPI#No intermediate assertion in any certificate]]`, `# @tg: verifies:: [[openspec:rs-proof#Proof terms built in ELPI#Clause coverage]]`
-- [ ] 6.6 `rust/tests/Proof/Examples.lean`: `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#incr is proved]]`, `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Overflow is not provable away]]` (`#guard_msgs` on the error), `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]`
+- [x] 6.1 `incr`, `get_or_zero`, `mid` proved by `lh_rs_wp` (`rust/tests/Proof/Examples.lean`)
+- [ ] 6.2 `get`, `sum_slice`, `max_index` proved; `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]`
+- [ ] 6.3 `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Overflow is not provable away]]` (`#guard_msgs` on the error)
+- [ ] 6.4 `# @tg: verifies:: [[openspec:rs-proof#WP rules over LLBC#One rule per statement form]]` (mirror script test); `# @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#Clause coverage]]`
+- [ ] 6.5 `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#A symbolic addition is inverted]]`, `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#Arithmetic facts are axiom-clean]]`
+- [ ] 6.6 `-- @tg: verifies:: [[openspec:rs-proof#Rust certificates#Certificate of sum_slice has one invariant]]`, `-- @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#No intermediate assertion in any certificate]]`
 - [ ] 6.7 `-- @tg: verifies:: [[openspec:rs-proof#Certificate search#Second candidate invariant succeeds]]`, `-- @tg: verifies:: [[openspec:rs-proof#Certificate search#No candidate works]]`
-- [ ] 6.8 `rust/tests/Axioms.lean`: `#print axioms` under `#guard_msgs` for `Wp.sound`, `WpBlock.sound`, `fnProvable_holds`, every evaluator iff lemma and the six `*_holds` theorems
+- [ ] 6.8 `rust/tests/Axioms.lean`: `#print axioms` under `#guard_msgs` for `Wp.sound`, `fnProvable_holds`, the arithmetic facts and the six `*_holds` theorems; `-- @tg: verifies:: [[openspec:rs-proof#Soundness against the export#Soundness is axiom-clean]]`
 
 ## 7. Docs and graph
 
-- [ ] 7.1 `rust/docs/proof.md`: rules, the certificate format, view helpers, a worked `sum_slice` invariant, and error anchors (`#assert`, `#loop-guard`, `#call-pre`)
-- [ ] 7.2 Add a `tg.md/rust-proof.md` section explaining `rs-proof`, with `openspec: [rs-proof]` in its frontmatter
-- [ ] 7.3 Update `changes#R3 — Rust proof rules` in `tg.md/changes.md`: status `applied`, `cites::` edges for the decisions realized, including D-R3.x
+- [ ] 7.1 `rust/docs/proof.md`: rules, the plan, the certificate format, view helpers, a worked `sum_slice` invariant, and error anchors
+- [ ] 7.2 Add a `tg.md/architecture/rust-proof.md` section explaining `rs-proof`, with `openspec: [rs-proof]` in its frontmatter
+- [ ] 7.3 Update `changes#R3 — Rust proof rules` in `tg.md/changes.md` with `cites::` edges for the decisions realized
 - [ ] 7.4 Record the measurements in `bench/results/R3.json`
 
 ## 8. Validation
 
-- [ ] 8.1 `lake build` and `lake test` in `rust/` and at the root; `lake env lean` on each new file alone, in seconds
-- [ ] 8.2 `python3 -I scripts/check-rs-mirror.py --proof`; `cargo test` and `cargo clippy -- -D warnings` in `rust/crates`
+- [ ] 8.1 `lake build` and `lake test` in `rust/` and at the root
+- [ ] 8.2 `python3 -I scripts/check-rs-mirror.py --proof`; `cargo test` and `cargo clippy -- -D warnings` in `rust/`
 - [ ] 8.3 `openspec validate r3-rust-proof-rules --strict`, `tg check`, `tg ontology check`, `tg trace rs-proof --gaps`; close every gap
 - [ ] 8.4 `CHANGELOG.md` entry: rules, soundness, the six theorems with the axiom audit output, and measurements

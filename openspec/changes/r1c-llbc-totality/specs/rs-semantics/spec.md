@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Exec is total on loop-free code
-The project SHALL prove `exec?_loopfree_total`: for a statement with no `s_loop` and no `s_call`, `exec? n F s st` is `some o` for every `n` above a bound computed from the statement's depth. A missing `exec` rule then shows up as `none` on loop-free code. The theorem SHALL be axiom-clean.
+The project SHALL prove `exec?_loopfree_total`: for a statement with no `s_loop` and no `s_call`, `exec? n F s st` is `some o` for every `n` above a bound computed from the statement's depth and the state's size. Helper judgments SHALL run on the same fuel as `exec?`, not on a fixed constant. A missing `exec` rule then shows up as `none` on loop-free code. The theorem SHALL be axiom-clean.
 
 #### Scenario: Loop-free totality is axiom-clean
 - **WHEN** `rust/tests/Axioms.lean` runs `#print axioms LambdaHoare.Rust.Llbc.exec?_loopfree_total` under `#guard_msgs`

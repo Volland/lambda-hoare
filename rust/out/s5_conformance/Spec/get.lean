@@ -12,9 +12,10 @@ set_option linter.unusedVariables false
   lh::ensures(result == xs[i])
 -/
 @[reducible] def get.spec : LambdaHoare.Rust.Spec where
-  pre := fun args => match args with
+  pre := fun args => ArgsTy args [(.shr (.slice (.int .u32))), (.val (.int .usize))] ∧
+    (fun args => match args with
     | [.shr (.v_array es_xs), .val (.v_int .usize b_i)] => (decide ((Int.ofNat (Bits.toNat b_i)) < (Int.ofNat (Val.len es_xs)))) = true
-    | _ => False
+    | _ => False) args
   post := fun args r fs => match args, r, fs with
     | [.shr (.v_array es_xs), .val (.v_int .usize b_i)], (.v_int .u32 rb), List.nil => ((match Val.nth es_xs (Int.toNat (Int.ofNat (Bits.toNat b_i))) with | some (.v_int .u32 e0) => decide ((Int.ofNat (Bits.toNat rb)) = (Int.ofNat (Bits.toNat e0))) | _ => false)) = true
     | _, _, _ => False

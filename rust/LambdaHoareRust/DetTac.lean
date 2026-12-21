@@ -23,17 +23,31 @@ applied when its conclusion is already in the context or is made of trivial equa
 applies, it also inverts a hypothesis whose other cases are refuted by a short search (at most
 three single-case inversions of the hypotheses each case adds, or a forward lemma proving
 `False`). It leaves the goals it cannot close. Inversions that failed once are cached by their
-type. `inv_on J` inverts the first hypothesis of judgment `J`, keeping every case. Setting the
+type, and the option `lh.inv.keep` names judgments it never inverts. `inv_on J` inverts the first hypothesis of judgment `J`, keeping every case. Setting the
 environment variable `LH_DET_TRACE` prints each inversion `inv_tac` makes.
 -/
 
 namespace LambdaHoare.Rust.Det
 open Lean Meta Elab Tactic
 
+/-- Judgments `inv_tac` never inverts beyond a refutation, by name, comma-separated: those whose
+inversion on symbolic arguments unfolds without end (bit arithmetic), and whose facts come from
+forward lemmas instead. -/
+register_option lh.inv.keep : String := {
+  defValue := ""
+  descr := "judgments inv_tac does not invert (comma-separated full names)"
+}
+
+/-- Whether `inv_tac` may invert a hypothesis of judgment `n`. -/
+def invertible (n : Name) : MetaM Bool := do
+  let keep : String := (← getOptions).get `lh.inv.keep ""
+  if keep.isEmpty then return true
+  return !(keep.splitOn ",").any (fun s => s.toName == n)
+
 /-- Whether `ty` is an equation with distinct sides, or a conjunction with one among its parts. -/
 partial def informative (ty : Expr) : MetaM Bool := do
   let ty ← instantiateMVars ty
-  if let some (_, a, b) := ty.eq? then return !(← isDefEq a b)
+  if let some (_, a, b) := ty.eq? then return !(← withReducible (isDefEq a b))
   if ty.isAppOfArity ``And 2 then
     return (← informative ty.appFn!.appArg!) || (← informative ty.appArg!)
   return false
@@ -45,6 +59,10 @@ def useEq (g : MVarId) (pf : Expr) : MetaM (Option (List MVarId)) := do
     g.assign (← mkFalseElim (← g.getType) pf)
     return some []
   unless ← informative (← inferType pf) do return none
+  -- a numeric fact is kept as it is, for `omega`: `cases` on it would unfold arithmetic
+  if (← inferType pf).find? (fun e => e.isConstOf ``Nat || e.isConstOf ``Int) |>.isSome then
+    let (_, g) ← g.note `harith pf
+    return some [g]
   let saved ← saveState
   try
     let (fv, g) ← g.note `hdet pf
@@ -63,9 +81,19 @@ def indicesFixed (ty : Expr) : MetaM Bool := do
     let a ← whnfR a
     return a.getAppFn.isConst && (← isConstructorApp a)
 
+/-- Whether two propositions can be the same judgment: same head constant (or a non-constant head). A
+cheap filter before `isDefEq`, which may unfold definitions at length. -/
+def sameHead (a b : Expr) : MetaM Bool := do
+  let a ← instantiateMVars a
+  let b ← instantiateMVars b
+  let fa := a.getAppFn
+  let fb := b.getAppFn
+  if fa.isConst && fb.isConst then return fa.constName! == fb.constName!
+  return true
+
 /-- A conjunction of equations whose sides are already equal. -/
 partial def trivialConcl (ty : Expr) : MetaM Bool := do
-  if ty.isAppOfArity ``Eq 3 then return ← isDefEq ty.appFn!.appArg! ty.appArg!
+  if ty.isAppOfArity ``Eq 3 then return ← withReducible (isDefEq ty.appFn!.appArg! ty.appArg!)
   if ty.isAppOfArity ``And 2 then
     return (← trivialConcl ty.appFn!.appArg!) && (← trivialConcl ty.appArg!)
   if ty.isConstOf ``True then return true
@@ -86,6 +114,7 @@ partial def step (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr)))
         -- the first propositional premise takes `h`, the others any hypothesis that fits
         let props ← ms.filterM fun m => do isProp (← inferType m)
         let some m0 := props[0]? | saved.restore; continue
+        unless ← sameHead (← inferType m0) h.type do saved.restore; continue
         unless ← isDefEq (← inferType m0) h.type do saved.restore; continue
         m0.mvarId!.assign h.toExpr
         let mut ok := true
@@ -93,7 +122,7 @@ partial def step (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr)))
           let mty ← instantiateMVars (← inferType m)
           let mut found := false
           for h' in hyps do
-            if ← isDefEq mty h'.type then
+            if (← sameHead mty h'.type) && (← isDefEq mty h'.type) then
               m.mvarId!.assign h'.toExpr; found := true; break
           unless found do ok := false; break
         unless ok do saved.restore; continue
@@ -103,7 +132,9 @@ partial def step (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr)))
         if ty.isConstOf ``False then
           g.assign (← mkFalseElim (← g.getType) pf)
           return some []
-        let dup ← hyps.anyM fun d => do isDefEq (← instantiateMVars d.type) ty
+        let dup ← hyps.anyM fun d => do
+          let dt ← instantiateMVars d.type
+          return (← sameHead dt ty) && (← withReducible (isDefEq dt ty))
         if dup then saved.restore; continue
         -- a conclusion made of trivial equations says nothing
         if ← trivialConcl ty then saved.restore; continue
@@ -174,6 +205,7 @@ partial def step (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr)))
     let ty ← instantiateMVars h.type
     if ty.getAppFn.isConst && (← isProp ty) && (← indicesFixed ty) then
       if let some (.inductInfo _) := (← getEnv).find? ty.getAppFn.constName! then
+        unless ← invertible ty.getAppFn.constName! do continue
         if (← cache.get).contains (depth, ty) then continue
         let saved ← saveState
         try
@@ -245,6 +277,7 @@ partial def chase (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))
         unless (← instantiateMVars concl).isConstOf ``False do saved.restore; continue
         let props ← ms.filterM fun m => do isProp (← inferType m)
         let some m0 := props[0]? | saved.restore; continue
+        unless ← sameHead (← inferType m0) h.type do saved.restore; continue
         unless ← isDefEq (← inferType m0) h.type do saved.restore; continue
         m0.mvarId!.assign h.toExpr
         let mut ok := true
@@ -252,7 +285,7 @@ partial def chase (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))
           let mty ← instantiateMVars (← inferType m)
           let mut found := false
           for h' in all do
-            if ← isDefEq mty h'.type then
+            if (← sameHead mty h'.type) && (← isDefEq mty h'.type) then
               m.mvarId!.assign h'.toExpr; found := true; break
           unless found do ok := false; break
         unless ok do saved.restore; continue
@@ -265,6 +298,7 @@ partial def chase (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))
     let ty ← instantiateMVars h.type
     unless ty.getAppFn.isConst && (← isProp ty) do continue
     let some (.inductInfo _) := (← getEnv).find? ty.getAppFn.constName! | continue
+    unless ← invertible ty.getAppFn.constName! do continue
     unless ← indicesFixed ty do continue
     let saved ← saveState
     try

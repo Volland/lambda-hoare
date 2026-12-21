@@ -79,4 +79,20 @@ set_option linter.unusedVariables false
     | [.shr (.v_array es_xs)], (.v_int .usize rb), List.nil => (decide ((Int.ofNat (Bits.toNat rb)) < (Int.ofNat (Val.len es_xs)))) = true
     | _, _, _ => False
 
+@[reducible] def mid.check0 : LambdaHoare.Rust.Spec where
+  pre := fun args => match args with
+    | [.val (.v_int .usize b_lo), .val (.v_int .usize b_hi)] => (decide ((Int.ofNat (Bits.toNat b_lo)) ≤ (Int.ofNat (Bits.toNat b_hi)))) = true
+    | _ => False
+  post := fun args r fs => match args, r, fs with
+    | [.val (.v_int .usize b_lo), .val (.v_int .usize b_hi)], (.v_int .usize rb), List.nil => True
+    | _, _, _ => False
+
+@[reducible] def mid.check1 : LambdaHoare.Rust.Spec where
+  pre := fun args => match args with
+    | [.val (.v_int .usize b_lo), .val (.v_int .usize b_hi)] => True
+    | _ => False
+  post := fun args r fs => match args, r, fs with
+    | [.val (.v_int .usize b_lo), .val (.v_int .usize b_hi)], (.v_int .usize rb), List.nil => (decide ((Int.ofNat (Bits.toNat rb)) = ((Int.ofNat (Bits.toNat b_lo)) + (Int.tdiv ((Int.ofNat (Bits.toNat b_hi)) - (Int.ofNat (Bits.toNat b_lo))) (2 : Int))))) = true
+    | _, _, _ => False
+
 end LambdaHoare.Rust.Out.s5_conformance
