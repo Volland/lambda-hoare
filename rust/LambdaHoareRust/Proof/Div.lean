@@ -38,6 +38,60 @@ theorem Unsnoc.spec {a i : Bits} {l : Bit} (h : Unsnoc a i l) :
     rw [h2, Nat.pow_succ]
     cases L <;> (try simp only [Bit.val_k0, Bit.val_k1, Nat.mul_zero, Nat.mul_one, Nat.add_zero]) <;> omega
 
+/-! Signed comparisons: `Cmpi .sg_s` flips the top bits (`Flipmsb`) and compares unsigned, which
+orders the two's-complement values (`Bits.toInt`). -/
+
+/-- `toInt` of a cell followed by another: twice the rest, plus the bit. -/
+theorem Bits.toInt_bc_bc (x y : Bit) (A : Bits) :
+    (Bits.bc x (.bc y A)).toInt = 2 * (Bits.bc y A).toInt + (x.val : Int) := by
+  cases x <;> simp [Bits.toInt, Bit.val]
+
+/-- `Unsnoc` on the two's-complement value: the low bits, less the top bit's weight. -/
+theorem Unsnoc.toInt {a i : Bits} {m : Bit} (h : Unsnoc a i m) :
+    a.toInt = (i.toNat : Int) - 2 ^ i.len * (m.val : Int) := by
+  induction h with
+  | @unsnoc_one x => cases x <;> simp [Bits.toInt, Bit.val]
+  | @unsnoc_more X Y A I L _ ih =>
+    rw [Bits.toInt_bc_bc, ih]
+    clear ih
+    simp only [Bits.toNat_bc, Bits.len_bc, Nat.pow_succ]
+    push_cast
+    cases X <;> cases L <;> simp only [Bit.val_k0, Bit.val_k1] <;> push_cast <;> omega
+
+/-- Flipping the top bit: the unsigned value is the signed one plus `2^(w-1)`. -/
+theorem Flipmsb.spec {a r : Bits} (h : Flipmsb a r) :
+    r.len = a.len ∧ (r.toNat : Int) = a.toInt + 2 ^ (a.len - 1) := by
+  cases h with
+  | flipmsb_def hs hn hu =>
+    obtain ⟨u1, -⟩ := hu.spec
+    have u3 := hu.toInt
+    obtain ⟨s1, s2⟩ := hs.spec
+    refine ⟨by omega, ?_⟩
+    rw [s2, u3, u1, Nat.add_sub_cancel]
+    clear s2 u3
+    push_cast
+    cases hn <;> simp only [Bit.val_k0, Bit.val_k1] <;> push_cast <;> omega
+
+/-- A signed comparison compares the two's-complement values. -/
+theorem Cmpi.s_spec {a b : Bits} {o : Cmp3} (h : Cmpi .sg_s a b o) :
+    a.len = b.len ∧ (o = .c3_lt → a.toInt < b.toInt) ∧ (o = .c3_eq → a.toInt = b.toInt) ∧
+      (o = .c3_gt → b.toInt < a.toInt) := by
+  cases h with
+  | cmpi_s hc hb ha =>
+    obtain ⟨l, h1, h2, h3⟩ := hc.spec
+    obtain ⟨la, ea⟩ := ha.spec
+    obtain ⟨lb, eb⟩ := hb.spec
+    have hl : a.len = b.len := by omega
+    rw [hl] at ea
+    refine ⟨hl, fun e => ?_, fun e => ?_, fun e => ?_⟩
+    · have := h1 e; omega
+    · have := h2 e; omega
+    · have := h3 e; omega
+
+theorem Cmpi.s_lt {a b : Bits} (h : Cmpi .sg_s a b .c3_lt) : a.toInt < b.toInt := h.s_spec.2.1 rfl
+theorem Cmpi.s_eq {a b : Bits} (h : Cmpi .sg_s a b .c3_eq) : a.toInt = b.toInt := h.s_spec.2.2.1 rfl
+theorem Cmpi.s_gt {a b : Bits} (h : Cmpi .sg_s a b .c3_gt) : b.toInt < a.toInt := h.s_spec.2.2.2 rfl
+
 /-- Unsigned subtraction: `a - b` when it does not go below zero (`ar_ok`). -/
 theorem isub_u_ok {a b r : Bits} (h : Isub .sg_u a b (.ar_ok r)) :
     b.len = a.len ∧ r.len = a.len ∧ r.toNat + b.toNat = a.toNat := by

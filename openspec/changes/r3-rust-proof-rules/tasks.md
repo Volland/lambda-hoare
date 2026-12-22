@@ -27,12 +27,12 @@
 ## 5. Certificates and examples
 
 - [x] 5.1 Add `mid` and `max_index` (with specs) to `rust/examples/s5`; regenerate images with `cargo lh translate`
-- [ ] 5.2 `rust/certs/{sum_slice,max_index}.lean` (loop invariants); candidate file for `max_index` (`sum_slice` done 2026-12-22, library `RustCerts`)
+- [ ] 5.2 `rust/certs/{sum_slice,max_index}.lean` (loop invariants); candidate file for `max_index` (`sum_slice` and `max_index` done 2026-12-22, library `RustCerts`; the candidate file waits on 3.3)
 
 ## 6. Tests
 
 - [x] 6.1 `incr`, `get_or_zero`, `mid` proved by `lh_rs_wp` (`rust/tests/Proof/Examples.lean`)
-- [ ] 6.2 `get` (done 2026-12-21, after the owner's slice-length bound in `Val.HasTy`), `sum_slice` (done 2026-12-22, `rust/tests/Proof/Loops.lean`), `max_index` proved; `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]`
+- [x] 6.2 `get` (done 2026-12-21, after the owner's slice-length bound in `Val.HasTy`), `sum_slice` and `max_index` (done 2026-12-22, `rust/tests/Proof/Loops.lean`) proved; `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]`
 - [ ] 6.3 `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Overflow is not provable away]]` (`#guard_msgs` on the error)
 - [ ] 6.4 `# @tg: verifies:: [[openspec:rs-proof#WP rules over LLBC#One rule per statement form]]` (mirror script test); `# @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#Clause coverage]]`
 - [ ] 6.5 `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#A symbolic addition is inverted]]`, `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#Arithmetic facts are axiom-clean]]`

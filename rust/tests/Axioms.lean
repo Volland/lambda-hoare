@@ -98,6 +98,8 @@ import Proof.Loops
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.get_holds
 /-- info: 'LambdaHoare.Rust.Out.s5_conformance.sum_slice_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.sum_slice_holds
+/-- info: 'LambdaHoare.Rust.Out.s5_conformance.max_index_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.max_index_holds
 /-- info: 'LambdaHoare.Rust.Proof.Wp.sound' depends on axioms: [propext] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Proof.Wp.sound
 /-- info: 'LambdaHoare.Rust.Proof.fnProvable_holds' depends on axioms: [propext] -/

@@ -75,6 +75,86 @@ theorem Llbc.Val.sumNat_of_sumTo {es : Val} {x k : Nat} (h : x = es.sumTo k) (hk
     x = es.sumNat := by
   subst hk; rw [h, Val.sumTo_len]
 
+/-! The largest element so far (`max_index`): a signed view of an element, and the step lemmas
+`lh_rs_wp` closes an invariant's leaves and a post with. -/
+
+/-- Element `n` of a list of integers, as a signed number (0 past the end or on another value). -/
+def Llbc.Val.eltI (es : Val) (n : Nat) : Int :=
+  match es.nth n with
+  | some (.v_int _ b) => b.toInt
+  | _ => 0
+
+/-- `m` indexes a largest of the first `k` elements (signed). Irreducible: the tactic's unfolding
+keeps it whole, and its lemmas below are how proofs use it. -/
+@[irreducible] def Llbc.Val.IsMaxTo (es : Val) (k m : Nat) : Prop :=
+  ∀ j, j < k → es.eltI j ≤ es.eltI m
+
+theorem Llbc.Val.isMaxTo_one {es : Val} {k m : Nat} (hk : k = 1) (hm : m = 0) : es.IsMaxTo k m := by
+  unfold Val.IsMaxTo; intro j hj; subst hk hm
+  have : j = 0 := by omega
+  subst this; omega
+
+theorem Llbc.Val.isMaxTo_keep {es : Val} {k k' m : Nat} (h : es.IsMaxTo k m)
+    (hle : es.eltI k ≤ es.eltI m) (hk : k' = k + 1) : es.IsMaxTo k' m := by
+  unfold Val.IsMaxTo at *; intro j hj; subst hk
+  rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
+  · exact h j hj
+  · exact hle
+
+theorem Llbc.Val.isMaxTo_new {es : Val} {k k' m m' : Nat} (h : es.IsMaxTo k m)
+    (hlt : es.eltI m < es.eltI k) (hk : k' = k + 1) (hm : m' = k) : es.IsMaxTo k' m' := by
+  unfold Val.IsMaxTo at *; intro j hj; subst hk hm
+  rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
+  · have := h j hj; omega
+  · omega
+
+theorem Llbc.Val.AllTy.int_nth {es : Val} {t : Ity} {n : Nat} (hty : es.AllTy (.int t))
+    (hn : n < es.len) : ∃ b, es.nth n = some (.v_int t b) := by
+  induction es generalizing n with
+  | v_cons v vs _ ih =>
+    simp only [Val.AllTy] at hty
+    cases n with
+    | zero =>
+      obtain ⟨hv, -⟩ := hty
+      cases v with
+      | v_int t' b => simp only [Val.HasTy] at hv; obtain ⟨rfl, -⟩ := hv; exact ⟨b, rfl⟩
+      | _ => simp [Val.HasTy] at hv
+    | succ n => exact ih hty.2 (by simp only [Val.len] at hn; omega)
+  | _ => simp [Val.len] at hn
+
+/-- The post `∀ j < len, xs[j] ≤ xs[r]` over `i32` elements, as the contract translator writes it. -/
+theorem Llbc.Val.isMaxTo_forall_i32 {es : Val} {k m : Nat} {rb : Bits} (h : es.IsMaxTo k m)
+    (hk : k = es.len) (hm : m = rb.toNat) (hml : m < es.len) (hty : es.AllTy (.int .i32)) :
+    ∀ j : Int, (0 ≤ j ∧ j < 18446744073709551616) → ((!decide (j < (Int.ofNat (Val.len es))) ||
+      (match Val.nth es (Int.toNat j) with
+       | some (.v_int .i32 e0) => (match Val.nth es (Int.toNat (Int.ofNat (Bits.toNat rb))) with
+         | some (.v_int .i32 e1) => decide ((Bits.toInt e0) ≤ (Bits.toInt e1)) | _ => false)
+       | _ => false))) = true := by
+  simp only [Int.ofNat_eq_natCast]
+  rintro j ⟨hj0, -⟩
+  by_cases hj : j < (es.len : Int)
+  · obtain ⟨x, hx⟩ := hty.int_nth (n := j.toNat) (by omega)
+    obtain ⟨y, hy⟩ := hty.int_nth (n := m) hml
+    have hle : es.eltI j.toNat ≤ es.eltI m := by unfold Val.IsMaxTo at h; exact h j.toNat (by omega)
+    subst hm
+    simp only [Val.eltI, hx, hy] at hle
+    simp [hx, hy, Int.toNat_natCast, hle]
+  · simp only [hj, decide_false, Bool.not_false, Bool.true_or]
+
+/-- The post `xs[0] ≤ xs[r]` over `i32` elements, as the contract translator writes it. -/
+theorem Llbc.Val.isMaxTo_zero_i32 {es : Val} {k m : Nat} {rb : Bits} (h : es.IsMaxTo k m)
+    (hk : 0 < k) (hm : m = rb.toNat) (hml : m < es.len) (hty : es.AllTy (.int .i32)) :
+    (match Val.nth es (Int.toNat (0 : Int)) with
+     | some (.v_int .i32 e0) => (match Val.nth es (Int.toNat (Int.ofNat (Bits.toNat rb))) with
+       | some (.v_int .i32 e1) => decide ((Bits.toInt e0) ≤ (Bits.toInt e1)) | _ => false)
+     | _ => false) = true := by
+  obtain ⟨x, hx⟩ := hty.int_nth (n := 0) (by omega)
+  obtain ⟨y, hy⟩ := hty.int_nth (n := m) hml
+  have hle : es.eltI 0 ≤ es.eltI m := by unfold Val.IsMaxTo at h; exact h 0 hk
+  subst hm
+  simp only [Val.eltI, hx, hy] at hle
+  simp [hx, hy, Int.toNat_natCast, hle]
+
 end LambdaHoare.Rust
 
 namespace LambdaHoare.Rust.Proof

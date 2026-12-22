@@ -38,6 +38,14 @@ def arithFacts (g : MVarId) : MetaM MVarId := g.withContext do
     if ty.isAppOfArity ``N2b 3 then
       let (_, g') ← g.note `harith (← mkAppM ``N2b.spec #[h.toExpr])
       g := g'
+    if ty.isAppOfArity ``Cmpi 4 && (ty.getArg! 0).isConstOf ``Sgn.sg_s then
+      let o := ty.getArg! 3
+      let lem := if o.isConstOf ``Cmp3.c3_lt then ``Cmpi.s_lt
+        else if o.isConstOf ``Cmp3.c3_eq then ``Cmpi.s_eq
+        else if o.isConstOf ``Cmp3.c3_gt then ``Cmpi.s_gt else Name.anonymous
+      unless lem.isAnonymous do
+        let (_, g') ← g.note `harith (← mkAppM lem #[h.toExpr])
+        g := g'
     let (ty, hx) ← if ty.isAppOfArity ``Cmpi 4 && (ty.getArg! 0).isConstOf ``Sgn.sg_u then
         pure (mkApp3 (mkConst ``Cmpu) (ty.getArg! 1) (ty.getArg! 2) (ty.getArg! 3),
           ← mkAppM ``Cmpi.u #[h.toExpr])
@@ -135,6 +143,9 @@ elab "rs_arith" : tactic => do
       Bit.val_k0, Bit.val_k1, Nat.two_pow_pos, Ity.width, Nat.reduceMod, Nat.reduceLT, Nat.lt_irrefl, true_implies,
       forall_const, decide_eq_true_eq, Int.ofNat_eq_natCast, Int.tdiv_eq_ediv, Nat.reduceAdd, Nat.reduceMul,
       Nat.reducePow, Nat.zero_add, Nat.mul_zero, Nat.add_zero, Nat.mul_one] at $hs* ⊢)
+  -- `decide p = true` to `p` first: once the simprocs below rewrite a literal inside `decide`,
+  -- `decide_eq_true_eq` no longer applies (a postcondition's `decide (↑0 < ↑len) = true`)
+  try evalTactic (← `(tactic| simp only [decide_eq_true_eq] at $hs* ⊢)) catch _ => pure ()
   try evalTactic simpTac
   catch e =>
     if (← IO.getEnv "LH_RS_TRACE").isSome then

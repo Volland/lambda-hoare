@@ -77,7 +77,7 @@ The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → (∀ f
 - **THEN** `lh_rs_wp` fails with rule `Wp.assert_ok` (check kind `Overflow`), the open goal `a + 1 < 2 ^ 32`, certificate entry `incr.cert.spec.pre`, and anchor `rust/docs/proof.md#assert`
 
 #### Scenario: Six example functions are proved
-- **WHEN** `rust/tests/Proof/Examples.lean` is built
+- **WHEN** `rust/tests/Proof/Examples.lean` and `rust/tests/Proof/Loops.lean` (the functions with loops) are built
 - **THEN** `get_holds`, `get_or_zero_holds`, `incr_holds`, `mid_holds`, `sum_slice_holds` and `max_index_holds` are accepted, each axiom-clean in `rust/tests/Axioms.lean`
 
 ### Requirement: Certificate search

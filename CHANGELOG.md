@@ -15,7 +15,11 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
   - the view helpers' lemmas (`Val.sumTo_step`, `Val.sumTo_step0`, `Val.sumNat_of_sumTo`) close a partial sum's step and the post;
   - a fault outcome is refuted by arithmetic before anything else is tried.
 - **Proof terms**: each statement's continuation is proved on a fresh goal and becomes an auxiliary theorem once all goals close (84 for `sum_slice`), and the inner steps record no info trees: Lean instantiated nested delayed assignments, and every recorded goal, in time quadratic in the run's length. `lh_rs_wp` runs without error recovery, so a step that fails (a nested `by` included) is never kept with `sorry`, and a leaf of an invariant that no closer proves is reported as a goal instead of dropped.
-- Open: `max_index` (signed comparisons, an invariant over every earlier element), certificates' search, the proof mirror, docs.
+- **`max_index`** is proved (`rust/tests/Proof/Loops.lean`, about 18 minutes; axioms `[propext, Classical.choice, Quot.sound]`) with one invariant: `m < i ≤ len` and `Val.IsMaxTo es i m`, `xs[m]` a largest of the first `i` elements. New for it:
+  - signed comparisons: `Flipmsb.spec` and `Cmpi.s_spec` (`Proof/Div.lean`) order `Cmpi .sg_s` by `Bits.toInt`, and `rs_arith` uses them (`[propext, Quot.sound]`);
+  - `Val.eltI` and `Val.IsMaxTo` with their entry, keep and replace steps, and the post lemmas `Val.isMaxTo_forall_i32` and `Val.isMaxTo_zero_i32`;
+  - `rs_post` proves a conjunction one conjunct at a time, and `rs_arith` rewrites `decide p = true` to `p` before its literal simprocs.
+- Open: certificate search, the proof mirror, docs.
 - Not refuted ≠ correct: each `*_holds` theorem is about the program under our semantics, which is conformance-tested against rustc and Miri, not about rustc's output.
 
 ## R1b — LLBC metatheory (`r1b-llbc-metatheory`), 2026-12-21

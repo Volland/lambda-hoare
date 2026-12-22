@@ -418,7 +418,8 @@ elab "rs_inst" : tactic => do
 /-- What a postcondition asks, once the outcome is known: arithmetic, or computation on closed
 values, or either after rewriting with the element reads of the context; a sum a loop built up to
 the list's length is the list's sum (`Val.sumNat_of_sumTo`). -/
-macro "rs_post" : tactic => `(tactic| first
+syntax "rs_post" : tactic
+macro_rules | `(tactic| rs_post) => `(tactic| first
   | rs_arith
   | omega
   | rs_closed
@@ -426,10 +427,15 @@ macro "rs_post" : tactic => `(tactic| first
   | exact Val.sumNat_of_sumTo ‹_› (by rs_arith)
   -- no iteration ran: the sum is the empty sum (its hypothesis was simplified away)
   | exact Val.sumNat_of_sumTo (k := 0) (by rfl) (by rs_arith)
+  -- a largest element (`max_index`'s post over `i32`, as the contract translator writes it)
+  | exact Val.isMaxTo_forall_i32 ‹_› (by rs_arith) (by rs_arith) (by rs_arith) ‹_›
+  | exact Val.isMaxTo_zero_i32 ‹_› (by rs_arith) (by rs_arith) (by rs_arith) ‹_›
   -- a premise that compares values of different constructors (another enum variant)
   | (simp only [Val.v_adt.injEq, Val.v_int.injEq, Val.v_cons.injEq, Num.s.injEq, reduceCtorEq,
       false_and, and_false, false_implies, true_implies, forall_const, and_self, implies_true]
-     first | done | rs_arith | rs_closed))
+     first | done | rs_arith | rs_closed)
+  -- a conjunction, one conjunct at a time
+  | (refine ⟨?_, ?_⟩ <;> rs_post))
 
 /-- A compact rendering of a term of the signature for debugging output: `Num`s as numbers,
 literal `Bits` as `0b…`, constructors by their last name. -/
@@ -698,8 +704,9 @@ def finishInv : TacticM Unit := do
   let mut left := []
   for g in ← getGoals do
     setGoals [g]
-    -- the last two: a partial sum one element further (the first time, after the empty sum)
-    try evalTactic (← `(tactic| first | done | rfl | rs_arith | rs_closed | (rs_nth; first | done | rs_arith | rs_closed) | exact Val.sumTo_step ‹_› ‹_› (by rs_arith) (by rs_arith) | exact Val.sumTo_step0 ‹_› (by rs_arith) (by rs_arith) (by rs_arith)))
+    -- then the view helpers' steps: a partial sum one element further (the first time, after the
+    -- empty sum); a largest element so far, on entry, kept, or replaced by the element read
+    try evalTactic (← `(tactic| first | done | rfl | rs_arith | rs_closed | (rs_nth; first | done | rs_arith | rs_closed) | exact Val.sumTo_step ‹_› ‹_› (by rs_arith) (by rs_arith) | exact Val.sumTo_step0 ‹_› (by rs_arith) (by rs_arith) (by rs_arith) | exact Val.isMaxTo_one (by rs_arith) (by rs_arith) | exact Val.isMaxTo_keep ‹_› (by simp only [Val.eltI]; rs_nth; rs_arith) (by rs_arith) | exact Val.isMaxTo_new ‹_› (by simp only [Val.eltI]; rs_nth; rs_arith) (by rs_arith) (by rs_arith)))
     catch _ => pure ()
     left := left ++ (← getGoals)
   unless left.isEmpty do

@@ -24,7 +24,7 @@ lean_lib RustOut where
 /-- R3's certificates: loop invariants and callee contracts for `lh_rs_wp`, under `rust/certs/`. -/
 lean_lib RustCerts where
   srcDir := "certs"
-  roots := #[`sum_slice]
+  roots := #[`sum_slice, `max_index]
 
 /-- Spike S6 (M0). Not a default target. -/
 lean_lib RustSpikes where
