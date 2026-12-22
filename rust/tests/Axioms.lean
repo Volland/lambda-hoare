@@ -3,6 +3,7 @@ import S6.Llbc
 import Semantics
 import Translate.Specs
 import Proof.Examples
+import Proof.Loops
 
 /-! Track B theorems and their axioms (only `propext`, `Classical.choice`, `Quot.sound`). -/
 
@@ -85,7 +86,7 @@ import Proof.Examples
 /-- info: 'LambdaHoare.Rust.Llbc.Kne.irrefl' does not depend on any axioms -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Kne.irrefl
 
--- R3: functions proved by lh_rs_wp (rust/tests/Proof/Examples.lean).
+-- R3: functions proved by lh_rs_wp (rust/tests/Proof/Examples.lean, rust/tests/Proof/Loops.lean).
 -- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]
 /-- info: 'LambdaHoare.Rust.Out.s5_conformance.incr_holds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.incr_holds
@@ -93,6 +94,10 @@ import Proof.Examples
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.get_or_zero_holds
 /-- info: 'LambdaHoare.Rust.Out.s5_conformance.mid_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.mid_holds
+/-- info: 'LambdaHoare.Rust.Out.s5_conformance.get_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.get_holds
+/-- info: 'LambdaHoare.Rust.Out.s5_conformance.sum_slice_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.sum_slice_holds
 /-- info: 'LambdaHoare.Rust.Proof.Wp.sound' depends on axioms: [propext] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Proof.Wp.sound
 /-- info: 'LambdaHoare.Rust.Proof.fnProvable_holds' depends on axioms: [propext] -/

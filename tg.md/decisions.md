@@ -1457,3 +1457,19 @@ Without the types a precondition such as `x < 100` for `incr(x: &mut u32)` admit
 The types in an untrusted file the contracts import: the meaning of a theorem's statement would then rest on code outside the trust base.
 
 </option>
+
+## A slice's type bounds its length
+
+`Val.HasTy` gives a value of type `[T]` fewer than `2^63` elements, Rust's bound (a slice's length is at most `isize::MAX`), so every typed precondition carries it.
+
+- motivated_by:: [[decisions#Generated preconditions carry the argument types]]
+
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn (a trust-base change to `rust/LambdaHoareRust/Statement.lean`). R3.
+
+Without it `get`'s theorem is false under the semantics: `xs.len()` becomes a 64-bit `usize`, so a slice of `2^64` or more elements would wrap the length, fail the bounds check for an index the precondition admits, and panic. `sum_slice` and `max_index` need the bound for the same reason.
+
+<option id="per-contract" outcome="rejected">
+
+`#[requires(xs.len() < …)]` in each contract: it changes the specs, and every slice contract would have to repeat Rust's own invariant.
+
+</option>

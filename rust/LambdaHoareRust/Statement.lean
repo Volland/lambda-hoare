@@ -128,13 +128,14 @@ inductive Ty where
 
 mutual
 /-- `v` is a value of type `t`: an integer of its type's width, a slice of values of the element
-type, an `adt` value of one of the variants with fields of their types. -/
+type with fewer than `2^63` elements (Rust: a slice's length is at most `isize::MAX`), an `adt`
+value of one of the variants with fields of their types. -/
 def Llbc.Val.HasTy : Val → Ty → Prop
   | _, .any => True
   | .v_int t b, .int t' => t = t' ∧ b.len = t'.width
   | .v_bool _, .bool => True
   | .v_adt .z .v_nil, .unit => True
-  | .v_array es, .slice t => Llbc.Val.AllTy es t
+  | .v_array es, .slice t => Llbc.Val.AllTy es t ∧ es.len < 2 ^ 63
   | .v_adt n fs, .adt vs => Llbc.Val.VariantTy fs n vs
   | _, _ => False
 /-- Every element of a list value has type `t`. -/

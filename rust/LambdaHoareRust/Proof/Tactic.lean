@@ -3,6 +3,7 @@ import LambdaHoareRust.Proof.Inv
 import LambdaHoareRust.Proof.Arith
 import LambdaHoareRust.Proof.Index
 import LambdaHoareRust.Proof.ArithTac
+import LambdaHoareRust.Proof.Cert
 
 /-!
 The Lean half of `lh_rs_wp`: it runs a proof plan, one `Wp` rule per statement as ELPI's
@@ -65,9 +66,9 @@ def tryArith : TacticM Bool := do
 def tyConsts : List Name :=
   [``ArgsTy, ``Val.HasTy, ``Val.AllTy, ``Val.VariantTy, ``Val.FieldsTy]
 
-/-- The variable a typing hypothesis waits on to unfold: the value of `HasTy v t` (not for
-slices, whose elements stay symbolic), the variant number of `VariantTy fs n vs`, the fields of
-`FieldsTy fs ts`. -/
+/-- The variable a typing hypothesis waits on to unfold: the value of `HasTy v t` (for a slice
+too: the value is an array, its elements stay symbolic), the variant number of
+`VariantTy fs n vs`, the fields of `FieldsTy fs ts`. -/
 def tyStuck? (ty : Expr) : MetaM (Option FVarId) := do
   let ty ← instantiateMVars ty
   if ty.isAppOfArity ``ArgsTy 2 then
@@ -77,7 +78,7 @@ def tyStuck? (ty : Expr) : MetaM (Option FVarId) := do
   if ty.isAppOfArity ``Val.HasTy 2 then
     let v := ty.getArg! 0
     let t ← whnf (ty.getArg! 1)
-    if v.isFVar && !t.isAppOf ``Ty.slice && !t.isConstOf ``Ty.any then return some v.fvarId!
+    if v.isFVar && !t.isConstOf ``Ty.any then return some v.fvarId!
   if ty.isAppOfArity ``Val.VariantTy 3 then
     let n := ty.getArg! 1
     if n.isFVar then return some n.fvarId!
@@ -111,6 +112,13 @@ partial def rsTypes (fuel : Nat := 8) : TacticM Unit := do
         out := out ++ (← getGoals)
       | _, _ => out := out ++ [g']
   setGoals out
+
+/-- With `LH_RS_TIMES=<file>`, append a marker line to the file. -/
+def mark (what : String) : IO Unit := do
+  if let some f ← IO.getEnv "LH_RS_TIMES" then
+    let h ← IO.FS.Handle.mk f .append
+    h.putStrLn s!"mark {what}"
+    h.flush
 
 /-- Run `k`; with `LH_RS_TIMES=<file>`, append what it was and how long it took (ms) to the file. -/
 def timed {m : Type → Type} {α : Type} [Monad m] [MonadLiftT IO m] (what : String) (k : m α) : m α := do
@@ -309,86 +317,6 @@ def runLeaf (r : String) : TacticM (List MVarId) := do
   catch e => throwError "lh_rs_wp: rule Wp.{r} does not apply: {e.toMessageData}"
   rsSplit
 
-mutual
-/-- Run plan `p` on the main goal `Wp F Γ s Q S`; return the goals left, each an outcome to be
-judged by `Q` (`Good Q o`). -/
-partial def runPlan (p : Plan) : TacticM (List MVarId) := do
-  match p with
-  | .leaf r => runLeaf r
-  | .seq a b =>
-    timed "refine seq" (evalTactic (← `(tactic| refine Wp.seq _ ?_ (fun _ h => h))))
-    let gs ← runPlan a
-    let mut out := []
-    for g in gs do
-      setGoals [g]
-      let saved ← saveState
-      try
-        -- only on a normal outcome: unifying any other with `o_ok` can unfold without end
-        let tgt := (← g.getType).cleanupAnnotations
-        unless tgt.isAppOfArity ``Good 2 do throwError "not a Good goal"
-        let o ← instantiateMVars (tgt.getArg! 1)
-        unless o.isAppOfArity ``Outcome.o_ok 1 do throwError "not a normal outcome"
-        timed "good_ok" (evalTactic (← `(tactic| refine good_ok ?_)))
-        evalTactic (← `(tactic| try dsimp only))
-      catch _ =>
-        saved.restore
-        out := out ++ [g]
-        continue
-      out := out ++ (← runPlan b)
-    setGoals out
-    return out
-  | .loop _ _ => throwError "lh_rs_wp: loops need a certificate invariant (Wp.loop)"
-  | .switch r cases =>
-    let tac ← match r with
-      | "switch" => `(tactic| refine Wp.switch (fun _ h => ?_) (fun _ _ h => ?_))
-      | _ => `(tactic| refine Wp.switchd (fun _ h => ?_) (fun _ _ h => ?_))
-    evalTactic tac
-    let [gf, gc] ← getGoals | throwError "lh_rs_wp: Wp.{r}: unexpected premises"
-    -- the scrutinee does not fault
-    setGoals [gf]
-    let left ← rsSplit
-    unless left.isEmpty do
-      throwError "lh_rs_wp: rule Wp.{r}: the scrutinee may fault:\n{← left.head!.getType}"
-    setGoals [gc]
-    let gs ← rsSplit
-    let mut out := []
-    for g in gs do
-      setGoals [g]
-      out := out ++ (← runCases cases)
-    setGoals out
-    return out
-
-/-- Run the plans of a switch's cases on the main goal `WpCases F Γ Cs V Q S`. -/
-partial def runCases (ps : List Plan) : TacticM (List MVarId) := do
-  match ps with
-  | [] => throwError "lh_rs_wp: a switch with no cases"
-  | [p] =>
-    -- the default (`s_default`), or a last case followed by the default
-    let saved ← saveState
-    let isDefault ← try
-        evalTactic (← `(tactic| refine WpCases.default ?_))
-        pure true
-      catch _ => saved.restore; pure false
-    if isDefault then runPlan p else runCase p []
-  | p :: rest => runCase p rest
-where
-  runCase (p : Plan) (rest : List Plan) : TacticM (List MVarId) := do
-    evalTactic (← `(tactic| refine WpCases.case (fun _ h e => ?_) (fun _ h e => ?_)))
-    let [gh, gm] ← getGoals | throwError "lh_rs_wp: WpCases.case: unexpected premises"
-    let mut out := []
-    setGoals [gh]
-    evalTactic (← `(tactic| subst e))
-    for g in ← rsSplit do
-      setGoals [g]
-      out := out ++ (← runPlan p)
-    setGoals [gm]
-    evalTactic (← `(tactic| subst e))
-    for g in ← rsSplit do
-      setGoals [g]
-      out := out ++ (← runCases rest)
-    return out
-end
-
 /-- Unfold hypothesis `h` to weak-head normal form at reducible transparency (a generated
 specification's `pre` to its `match`). -/
 elab "whnfR_at " h:ident : tactic => withMainContext do
@@ -415,16 +343,678 @@ elab "rs_closed" : tactic => do
   if tgt.hasFVar || tgt.hasMVar then throwError "rs_closed: the goal is not closed"
   evalTactic (← `(tactic| first | exact rfl | decide))
 
+/-- Rewrite with the context's element reads `es.nth n = some v` (from `rs_inv` on an index), once
+the spec's index `Int.toNat (Int.ofNat n)` is `n`; fails when no read rewrites. -/
+elab "rs_nth" : tactic => do
+  evalTactic (← `(tactic| try simp only [Int.ofNat_eq_natCast, Int.toNat_natCast]))
+  let mut done := false
+  for d in ← withMainContext getLCtx do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    let some (_, l, r) := ty.eq? | continue
+    unless l.isAppOfArity ``Val.nth 2 && r.isAppOfArity ``Option.some 2 do continue
+    try
+      evalTactic (← `(tactic| rw [$(mkIdent d.userName):ident]))
+      done := true
+    catch _ => pure ()
+  unless done do throwError "rs_nth: no element read rewrites the goal"
+
+/-- `∀ j, j < L → ∃ b, es.nth j = some w ∧ P`: a hypothesis about every element of a list (a
+precondition's), recognized on its shape. -/
+def eltHyp? (ty : Expr) : Bool := Id.run do
+  let .forallE _ (.const ``Nat []) body _ := ty | return false
+  let .forallE _ _ concl _ := body | return false
+  return concl.isAppOfArity ``Exists 2 && (concl.find? (·.isConstOf ``Val.nth)).isSome
+
+/-- Use the context's facts about every element of a list at the elements the run read: for a
+hypothesis `∀ j, j < L → ∃ b, es.nth j = some w ∧ P` and a read `es.nth k = some v`, prove
+`k < L` by `rs_arith`, then name `b` and identify `w` with `v` (by `cases` on `some v = some w`).
+Each pair once; a pair whose bound `rs_arith` cannot prove is skipped. -/
+partial def instElts (g : MVarId) (done : Array (Expr × Expr) := #[]) : TacticM MVarId := do
+  let some (g', d) ← g.withContext do
+      for h in ← getLCtx do
+        if h.isImplementationDetail then continue
+        let hty ← instantiateMVars h.type
+        unless eltHyp? hty do continue
+        for r in ← getLCtx do
+          if r.isImplementationDetail then continue
+          let rty ← instantiateMVars r.type
+          let some (_, l, rhs) := rty.eq? | continue
+          unless l.isAppOfArity ``Val.nth 2 && rhs.isAppOfArity ``Option.some 2 do continue
+          let k := l.getArg! 1
+          if done.any (fun (a, b) => a == hty && b == k) then continue
+          let s ← saveState
+          try
+            let .forallE _ _ body _ := hty | continue
+            let ltTy := body.bindingDomain!.instantiate1 k
+            let lt ← mkFreshExprSyntheticOpaqueMVar ltTy
+            setGoals [lt.mvarId!]
+            evalTactic (← `(tactic| rs_arith))
+            unless (← getGoals).isEmpty do throwError "bound"
+            let (ex, g1) ← g.note `hall (mkApp2 h.toExpr k lt)
+            let #[s1] ← g1.cases ex | throwError "exists"
+            let #[s2] ← s1.mvarId.cases s1.fields[1]!.fvarId! | throwError "and"
+            let g3 ← s2.mvarId.withContext do
+              let rd := s2.subst.apply (s1.subst.apply r.toExpr)
+              let eq ← mkEqTrans (← mkEqSymm rd) s2.fields[0]!
+              let (q, g3) ← s2.mvarId.note `hsame eq
+              let gs ← g3.cases q
+              return gs[0]?.map (·.mvarId)
+            -- `none`: the two reads disagree, the goal is closed
+            return some (g3, (hty, k))
+          catch _ => s.restore
+      return none
+    | return g
+  match g' with
+  | some g' => instElts g' (done.push d)
+  -- the reads disagreed: `g` is closed
+  | none => return g
+
+elab "rs_inst" : tactic => do
+  let g :: rest ← getGoals | throwNoGoalsToBeSolved
+  let g' ← instElts g
+  setGoals ((if ← g'.isAssigned then [] else [g']) ++ rest)
+
 /-- What a postcondition asks, once the outcome is known: arithmetic, or computation on closed
-values. -/
+values, or either after rewriting with the element reads of the context; a sum a loop built up to
+the list's length is the list's sum (`Val.sumNat_of_sumTo`). -/
 macro "rs_post" : tactic => `(tactic| first
   | rs_arith
   | omega
   | rs_closed
+  | (rs_nth; first | done | rs_arith | rs_closed)
+  | exact Val.sumNat_of_sumTo ‹_› (by rs_arith)
+  -- no iteration ran: the sum is the empty sum (its hypothesis was simplified away)
+  | exact Val.sumNat_of_sumTo (k := 0) (by rfl) (by rs_arith)
   -- a premise that compares values of different constructors (another enum variant)
   | (simp only [Val.v_adt.injEq, Val.v_int.injEq, Val.v_cons.injEq, Num.s.injEq, reduceCtorEq,
       false_and, and_false, false_implies, true_implies, forall_const, and_self, implies_true]
      first | done | rs_arith | rs_closed))
+
+/-- A compact rendering of a term of the signature for debugging output: `Num`s as numbers,
+literal `Bits` as `0b…`, constructors by their last name. -/
+partial def showCompact (e : Expr) : MetaM String := do
+  let e ← instantiateMVars e
+  let rec num (e : Expr) (k : Nat) : Option Nat :=
+    if e.isConstOf ``Num.z then some k
+    else if e.isAppOfArity ``Num.s 1 then num e.appArg! (k + 1) else none
+  let rec bits (e : Expr) (acc : String) : Option String :=
+    if e.isConstOf ``Bits.bnil then some acc
+    else if e.isAppOfArity ``Bits.bc 2 then
+      let b := e.getArg! 0
+      let c := if b.isConstOf ``Bit.k0 then "0" else if b.isConstOf ``Bit.k1 then "1" else "?"
+      bits (e.getArg! 1) (c ++ acc)
+    else none
+  if let some n := num e 0 then return toString n
+  if let some b := bits e "" then return s!"0b{b.length}"
+  if e.isFVar then return toString (← e.fvarId!.getUserName).eraseMacroScopes
+  let f := e.getAppFn
+  let args := e.getAppArgs
+  let hd ← match f with
+    | .const n _ => pure (match n with | .str _ s => s | _ => toString n)
+    | _ => pure s!"{(← ppExpr f).pretty.take 40}"
+  if args.isEmpty then return hd
+  let as ← args.mapM showCompact
+  return s!"({hd} {" ".intercalate as.toList})"
+
+/-! ### Loops (`Wp.loop`)
+
+The invariant of a loop is the certificate's, framed: at the loop's head the state is the entry
+state with the slots the body writes, and the borrow counter, replaced by fresh variables, and the
+certificate's proposition holds of the arguments, the entry state and that state. The body then
+runs on a state of concrete shape. -/
+
+/-- The certificate's invariants of the function being proved, in pre-order, and its arguments. -/
+structure LoopCtx where
+  invs : Array Expr := #[]
+  /-- The goals run on a fresh copy (`sealGoal`), with the copy: each original goal is assigned
+  at the end (`unsealGoals`), from its copy's proof made an auxiliary theorem. -/
+  seals : Option (IO.Ref (Array (MVarId × MVarId))) := none
+
+/-- Run the rest of the proof of the main goal on a fresh copy, to be made an auxiliary theorem
+by `unsealGoals`: the proof of a long run is otherwise one term of nested delayed assignments, which
+`instantiateMVars` resolves in time quadratic in their depth. -/
+def sealGoal (c : LoopCtx) : TacticM Unit := do
+  let some r := c.seals | return
+  let g ← getMainGoal
+  let g' ← g.withContext do
+    mkFreshExprSyntheticOpaqueMVar (← instantiateMVars (← g.getType)) (← g.getTag)
+  r.modify (·.push (g, g'.mvarId!))
+  replaceMainGoal [g'.mvarId!]
+
+/-- Assign the goals `sealGoal` copied, the latest first: each from its copy's proof (instantiated, so
+small once the later copies are theorems) as an auxiliary theorem over its local context. -/
+def unsealGoals (r : IO.Ref (Array (MVarId × MVarId))) : TacticM Unit := do
+  let mut aux := 0
+  let mut kept := 0
+  let mut skipped := 0
+  for (g, g') in (← r.get).reverse do
+    unless (← g'.isAssigned) && !(← g.isAssigned) do skipped := skipped + 1; continue
+    let made ← g.withContext do
+      let v ← instantiateMVars (mkMVar g')
+      let ty ← instantiateMVars (← g.getType)
+      if v.hasMVar || ty.hasMVar then
+        if kept == 0 then
+          let ms := (v.collectMVars {}).result
+          let mut desc := #[]
+          for m in ms.toList.take 5 do
+            desc := desc.push s!"{m.name} {← m.isAssigned} {(← getDelayedMVarAssignment? m).isSome} : {(← ppExpr (← m.getType)).pretty.take 200}"
+          mark s!"unseal: kept, type has mvar {ty.hasMVar}, value mvars {ms.size}: {desc}"
+        g.assign (mkMVar g')
+        pure false
+      else
+        g.assign (← mkAuxTheorem ty v)
+        pure true
+    if made then aux := aux + 1 else kept := kept + 1
+  mark s!"unseal: {aux} theorems, {kept} kept, {skipped} skipped"
+
+theorem good_loop_ok {I : St → Prop} {Q : Outcome → Prop} {τ : St} (h : I τ) :
+    Good (onLoop I Q) (.o_ok τ) := .inr ⟨h, fun _ e => nomatch e⟩
+
+theorem good_loop_cont {I : St → Prop} {Q : Outcome → Prop} {τ : St} (h : I τ) :
+    Good (onLoop I Q) (.o_continue .z τ) := .inr ⟨h, fun _ e => nomatch e⟩
+
+theorem good_loop_break {I : St → Prop} {Q : Outcome → Prop} {τ : St} (h : Good Q (.o_ok τ)) :
+    Good (onLoop I Q) (.o_break .z τ) := by
+  rcases h with h | ⟨h, _⟩
+  · cases h
+  · exact .inr ⟨h, fun _ e => nomatch e⟩
+
+theorem good_loop_break_out {I : St → Prop} {Q : Outcome → Prop} {n : Num} {τ : St}
+    (h : Good Q (.o_break n τ)) : Good (onLoop I Q) (.o_break (.s n) τ) := by
+  rcases h with h | ⟨h, _⟩
+  · cases h
+  · exact .inr ⟨h, fun _ e => nomatch e⟩
+
+theorem good_loop_cont_out {I : St → Prop} {Q : Outcome → Prop} {n : Num} {τ : St}
+    (h : Good Q (.o_continue n τ)) : Good (onLoop I Q) (.o_continue (.s n) τ) := by
+  rcases h with h | ⟨h, _⟩
+  · cases h
+  · exact .inr ⟨h, fun _ e => nomatch e⟩
+
+theorem good_loop_env {I : St → Prop} {Q : Outcome → Prop} : Good (onLoop I Q) .o_env := .inl rfl
+
+theorem good_loop_ret {I : St → Prop} {Q : Outcome → Prop} {st : St} (h : Good Q (.o_ret st)) :
+    Good (onLoop I Q) (.o_ret st) := h
+
+theorem good_loop_fault {I : St → Prop} {Q : Outcome → Prop} {k : Fault}
+    (h : Good Q (.o_fault k)) : Good (onLoop I Q) (.o_fault k) := h
+
+/-- A `Num` literal (`z`, `s …`) as a number. -/
+partial def numNat? (e : Expr) : Option Nat :=
+  if e.isConstOf ``Num.z then some 0
+  else if e.isAppOfArity ``Num.s 1 then (numNat? e.appArg!).map (· + 1) else none
+
+/-- The slot of the current frame a place writes into: its root local, through fields and
+indices; `none` for a place under a dereference (it writes into another slot or frame). -/
+partial def placeSlot? (p : Expr) : Option Nat :=
+  if p.isAppOfArity ``Place.pl_local 1 then numNat? p.appArg!
+  else if p.isAppOfArity ``Place.pl_field 3 then placeSlot? (p.getArg! 0)
+  else if p.isAppOfArity ``Place.pl_index 2 then placeSlot? (p.getArg! 0)
+  else none
+
+/-- The slots of the current frame a statement writes (`assign`, `live`, `dead`, `drop`, a call's
+destination); throws on a write under a dereference, which the framing does not cover. -/
+partial def writtenSlots (s : Expr) : MetaM (Array Nat) := do
+  let mut out : Array Nat := #[]
+  let mut todo := [s]
+  while !todo.isEmpty do
+    let e := todo.head!
+    todo := todo.tail!
+    let place? : Option Expr :=
+      if e.isAppOfArity ``Stmt.s_assign 2 then some (e.getArg! 0)
+      else if e.isAppOfArity ``Stmt.s_drop 1 then some (e.getArg! 0)
+      else if e.isAppOfArity ``Stmt.s_call 3 then some (e.getArg! 2)
+      else if e.isAppOfArity ``Stmt.s_live 1 || e.isAppOfArity ``Stmt.s_dead 1 then
+        some (mkApp (mkConst ``Place.pl_local) e.appArg!)
+      else none
+    if let some p := place? then
+      let some k := placeSlot? p
+        | throwError "lh_rs_wp: a loop's body writes under a dereference ({← ppExpr p}); \
+            the loop rule frames only the current frame's slots"
+      unless out.contains k do out := out.push k
+    else
+      todo := e.getAppArgs.toList ++ todo
+  return out.qsort (· < ·)
+
+/-- The elements of a list value `v_cons a (v_cons b … v_nil)`. -/
+partial def vconsElems (e : Expr) : Option (Array Expr) :=
+  if e.isConstOf ``Val.v_nil then some #[]
+  else if e.isAppOfArity ``Val.v_cons 2 then (vconsElems (e.getArg! 1)).map (#[e.getArg! 0] ++ ·)
+  else none
+
+/-- The skeleton of a value at the loop's head: its constructors, with every bit, bit string and
+number, and every variable not in `outer`, replaced by a hole (loose bound variable `i`, whose
+type is `holes[i]`). -/
+partial def skeleton (outer : LocalContext) (e : Expr) : StateT (Array Expr) MetaM Expr := do
+  let e ← instantiateMVars e
+  let ty ← instantiateMVars (← inferType e)
+  if ty.isConstOf ``Bits || ty.isConstOf ``Bit || ty.isConstOf ``Num
+      || (e.isFVar && !outer.contains e.fvarId!) then
+    let holes ← get
+    set (holes.push ty)
+    return .bvar holes.size
+  if e.isApp then
+    let args ← e.getAppArgs.mapM (skeleton outer)
+    return mkAppN e.getAppFn args
+  return e
+
+/-- The shape of the state at the loop's head after an iteration: the skeletons of the written
+slots (by slot), with the holes' types; the counter is a hole of its own. -/
+structure HeadShape where
+  slots : Array (Nat × Expr)
+  holes : Array Expr
+
+/-- The framed invariant of a loop entered in state `S` whose body writes slots `ws`:
+`fun τ => (τ = S ∧ inv args S τ) ∨ ∃ h…, τ = S[ws ↦ shape(h), counter ↦ h] ∧ inv args S τ`, the
+second disjunct only with a head shape. Returns the number of existentials. -/
+def loopInv (inv args S : Expr) (shape : Option HeadShape) : MetaM (Expr × Nat) := do
+  let S ← instantiateMVars S
+  unless S.isAppOfArity ``St.st_mk 3 do
+    throwError "lh_rs_wp: Wp.loop: the entry state has no concrete shape: {← showCompact S}"
+  let frs := S.getArg! 0
+  unless frs.isAppOfArity ``Frs.fr_cons 2 do
+    throwError "lh_rs_wp: Wp.loop: the entry state has no current frame"
+  let some elems := vconsElems (frs.getArg! 0)
+    | throwError "lh_rs_wp: Wp.loop: the current frame is not a list of slots"
+  let rest := frs.getArg! 1
+  let tr := S.getArg! 2
+  withLocalDeclD `τ (mkConst ``St) fun τ => do
+    let left ← mkAppM ``And #[← mkEq τ S, mkApp3 inv args S τ]
+    let some sh := shape | return (← mkLambdaFVars #[τ] left, 0)
+    let decls : Array (Name × Expr) :=
+      (sh.holes.mapIdx fun i t => (Name.mkSimple s!"h{i}", t)).push (`n, mkConst ``Num)
+    withLocalDeclsDND decls fun xs => do
+      let hs := xs.pop
+      let mut es := elems
+      for (k, sk) in sh.slots do
+        if k < es.size then es := es.set! k (sk.instantiate hs)
+      let vs := es.foldr (fun v acc => mkApp2 (mkConst ``Val.v_cons) v acc) (mkConst ``Val.v_nil)
+      let st' := mkApp3 (mkConst ``St.st_mk) (mkApp2 (mkConst ``Frs.fr_cons) vs rest) xs.back! tr
+      let mut ex ← mkAppM ``And #[← mkEq τ st', mkApp3 inv args S τ]
+      for x in xs.reverse do
+        ex ← mkAppM ``Exists #[← mkLambdaFVars #[x] ex]
+      return (← mkLambdaFVars #[τ] (← mkAppM ``Or #[left, ex]), xs.size)
+
+/-- Unfold a certificate's invariant applied to arguments and states, and its view helpers. -/
+macro "rs_inv_unfold" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic|
+  simp only [LocalIs, St.loc, Val.nth, Option.some.injEq, Val.v_int.injEq, Val.v_bool.injEq,
+    Val.v_adt.injEq, Val.v_cons.injEq, reduceCtorEq, true_and, and_true, and_self, false_or,
+    or_false, exists_eq_left, exists_eq_left', exists_eq_right, exists_eq_right', exists_eq',
+    exists_and_left, exists_and_right] $[$loc]?)
+
+/-- Unfold the head of the goal (or of `h`) at default transparency: the certificate's invariant
+and its `match` on the arguments. -/
+elab "whnfD_goal" : tactic => liftMetaTactic fun g => do
+  return [← g.replaceTargetDefEq (← whnf (← instantiateMVars (← g.getType)))]
+
+/-- Instantiate the goal's (or `h`'s) metavariables and beta-reduce its head. -/
+elab "rs_beta" : tactic => liftMetaTactic fun g => do
+  return [← g.replaceTargetDefEq (← instantiateMVars (← g.getType)).headBeta]
+
+elab "rs_beta_at " h:ident : tactic => withMainContext do
+  let d ← getLocalDeclFromUserName h.getId
+  let ty := (← instantiateMVars d.type).headBeta
+  liftMetaTactic fun g => return [← g.replaceLocalDeclDefEq d.fvarId ty]
+
+elab "whnfD_at " h:ident : tactic => withMainContext do
+  let d ← getLocalDeclFromUserName h.getId
+  let ty ← whnf (← instantiateMVars d.type)
+  liftMetaTactic fun g => return [← g.replaceLocalDeclDefEq d.fvarId ty]
+
+/-- Split the hypotheses that are conjunctions, existentials or disjunctions, and substitute the
+equations on variables they give. -/
+partial def splitHyps : TacticM Unit := do
+  let gs ← getGoals
+  let mut out := []
+  for g in gs do
+    let next ← g.withContext do
+      for d in (← getLCtx) do
+        if d.isImplementationDetail then continue
+        let ty ← whnfR (← instantiateMVars d.type)
+        if ty.isAppOfArity ``And 2 || ty.isAppOfArity ``Exists 2 || ty.isAppOfArity ``Or 2 then
+          return some d.fvarId
+      return none
+    match next with
+    | some h =>
+      let subs ← g.cases h
+      setGoals (subs.toList.map (·.mvarId))
+      splitHyps
+      out := out ++ (← getGoals)
+    | none =>
+      setGoals [g]
+      evalTactic (← `(tactic| try subst_vars))
+      out := out ++ (← getGoals)
+  setGoals out
+
+/-- The certificate's proposition, once the state is fixed: its view helpers, then arithmetic.
+Leaves what it cannot close. -/
+def finishInv : TacticM Unit := do
+  evalTactic (← `(tactic| whnfD_goal))
+  evalTactic (← `(tactic| try rs_inv_unfold))
+  evalTactic (← `(tactic| try rs_inst))
+  evalTactic (← `(tactic| try (repeat' apply And.intro)))
+  -- a leaf no closer proves stays a goal, reported with the others
+  let mut left := []
+  for g in ← getGoals do
+    setGoals [g]
+    -- the last two: a partial sum one element further (the first time, after the empty sum)
+    try evalTactic (← `(tactic| first | done | rfl | rs_arith | rs_closed | (rs_nth; first | done | rs_arith | rs_closed) | exact Val.sumTo_step ‹_› ‹_› (by rs_arith) (by rs_arith) | exact Val.sumTo_step0 ‹_› (by rs_arith) (by rs_arith) (by rs_arith)))
+    catch _ => pure ()
+    left := left ++ (← getGoals)
+  unless left.isEmpty do
+    mark s!"finishInv: {left.length} leaves not closed"
+    if let some f ← (IO.getEnv "LH_RS_GOAL" : IO _) then
+      for g in left do
+        g.withContext do
+          let h ← IO.FS.Handle.mk f .append
+          h.putStrLn "== invariant leaf not closed:"
+          for d in (← getLCtx) do
+            if d.isImplementationDetail then continue
+            let ty ← instantiateMVars d.type
+            if (← isProp ty) && ty.approxDepth.toNat < 30 then
+              h.putStrLn s!"  {d.userName} : {(← ppExpr ty).pretty.take 300}"
+          h.putStrLn s!"  ⊢ {(← ppExpr (← instantiateMVars (← g.getType))).pretty.take 1500}"
+          h.flush
+  setGoals left
+
+/-- `∃ h… n, τ' = shape ∧ P`: the witnesses by unifying `τ'` with the shape; the goal `P`. -/
+def introShape (g : MVarId) (nex : Nat) : MetaM MVarId := g.withContext do
+  let mut g := g
+  for _ in [0:nex] do
+    let ty ← whnfR (← instantiateMVars (← g.getType))
+    unless ty.isAppOfArity ``Exists 2 do throwError "lh_rs_wp: Wp.loop: not the framed invariant"
+    let w ← mkFreshExprMVar (ty.getArg! 0)
+    let h ← mkFreshExprSyntheticOpaqueMVar ((ty.getArg! 1).beta #[w])
+    g.assign (← mkAppOptM ``Exists.intro #[ty.getArg! 0, ty.getArg! 1, w, h])
+    g := h.mvarId!
+  let ty ← whnfR (← instantiateMVars (← g.getType))
+  unless ty.isAppOfArity ``And 2 do throwError "lh_rs_wp: Wp.loop: not the framed invariant"
+  let some (_, l, r) := (ty.getArg! 0).eq? | throwError "lh_rs_wp: Wp.loop: not the framed invariant"
+  unless ← isDefEq l r do
+    throwError "lh_rs_wp: Wp.loop: the state at the loop's head has another shape:\n{← showCompact l}\nframed:\n{← showCompact r}"
+  let h ← mkFreshExprSyntheticOpaqueMVar (ty.getArg! 1)
+  g.assign (← mkAppM ``And.intro #[← mkEqRefl l, h])
+  return h.mvarId!
+
+/-- Close the framed invariant at state `τ'`: the head shape when it fits (`nex` witnesses),
+else the entry state; then the certificate's proposition. -/
+def closeInv (nex : Nat) : TacticM Unit := do
+  let g ← getMainGoal
+  mark "closeInv: start"
+  if nex == 0 then
+    setGoals [g]
+    evalTactic (← `(tactic| refine ⟨rfl, ?_⟩))
+    finishInv
+    return
+  let saved ← saveState
+  try
+    let gr ← g.withContext do
+      let ty ← whnfR (← instantiateMVars (← g.getType))
+      let h ← mkFreshExprSyntheticOpaqueMVar (ty.getArg! 1)
+      g.assign (← mkAppOptM ``Or.inr #[ty.getArg! 0, ty.getArg! 1, h])
+      pure h.mvarId!
+    setGoals [← introShape gr nex]
+  catch e =>
+    saved.restore
+    setGoals [g]
+    try evalTactic (← `(tactic| refine Or.inl ⟨rfl, ?_⟩))
+    catch _ => throw e
+  finishInv
+
+/-- Apply `lem : … → Good (onLoop I Q) o` to the goal `Good (onLoop I Q) o` by building the term
+from the goal's own `I`, `Q` and the outcome's arguments (`lem`'s implicits in that order, then
+one premise): no unification against the goal, whose `Q` can be large. Returns the premise's
+goal, or `none` for a lemma with no premise. -/
+def applyLoopLemma (g : MVarId) (lem : Name) (oargs : Array Expr)
+    (premise? : Expr → Expr → Option Expr) : MetaM (Option MVarId) := g.withContext do
+  mark "apply: in"
+  let rt := (← g.getType).cleanupAnnotations
+  mark "apply: type"
+  let ol ← instantiateMVars (rt.getArg! 0)
+  unless ol.isAppOfArity ``onLoop 2 do
+    mark s!"apply: not onLoop: {← showCompact ol}"
+    throwError "lh_rs_wp: Wp.loop: not an onLoop outcome"
+  let (I, Q) := (ol.getArg! 0, ol.getArg! 1)
+  let f := mkAppN (mkConst lem) (#[I, Q] ++ oargs)
+  let some pty := premise? I Q
+    | g.assign f; return none
+  mark "apply: premise"
+  let h ← mkFreshExprSyntheticOpaqueMVar pty.headBeta
+  mark "apply: mvar"
+  g.assign (mkApp f h)
+  mark "apply: assigned"
+  return some h.mvarId!
+
+mutual
+/-- Run plan `p` on the main goal `Wp F Γ s Q S`; return the goals left, each an outcome to be
+judged by `Q` (`Good Q o`). -/
+partial def runPlan (c : LoopCtx) (p : Plan) : TacticM (List MVarId) := do
+  match p with
+  | .leaf r => runLeaf r
+  | .seq a b =>
+    timed "refine seq" (evalTactic (← `(tactic| refine Wp.seq _ ?_ (fun _ h => h))))
+    let gs ← runPlan c a
+    let mut out := []
+    for g in gs do
+      setGoals [g]
+      let saved ← saveState
+      try
+        -- only on a normal outcome: unifying any other with `o_ok` can unfold without end
+        let tgt := (← g.getType).cleanupAnnotations
+        unless tgt.isAppOfArity ``Good 2 do throwError "not a Good goal"
+        let o ← instantiateMVars (tgt.getArg! 1)
+        unless o.isAppOfArity ``Outcome.o_ok 1 do throwError "not a normal outcome"
+        timed "good_ok" (evalTactic (← `(tactic| refine good_ok ?_)))
+        evalTactic (← `(tactic| try dsimp only))
+        sealGoal c
+      catch _ =>
+        saved.restore
+        out := out ++ [g]
+        continue
+      out := out ++ (← runPlan c b)
+    setGoals out
+    return out
+  | .loop k body => tryCatchRuntimeEx (runLoop c k body) fun e => do
+    mark s!"loop: FAILED {(← e.toMessageData.toString).take 2000}"
+    throw e
+  | .switch r cases =>
+    let tac ← match r with
+      | "switch" => `(tactic| refine Wp.switch (fun _ h => ?_) (fun _ _ h => ?_))
+      | _ => `(tactic| refine Wp.switchd (fun _ h => ?_) (fun _ _ h => ?_))
+    evalTactic tac
+    let [gf, gc] ← getGoals | throwError "lh_rs_wp: Wp.{r}: unexpected premises"
+    -- the scrutinee does not fault
+    setGoals [gf]
+    let left ← rsSplit
+    unless left.isEmpty do
+      throwError "lh_rs_wp: rule Wp.{r}: the scrutinee may fault:\n{← left.head!.getType}"
+    setGoals [gc]
+    let gs ← rsSplit
+    let mut out := []
+    for g in gs do
+      setGoals [g]
+      out := out ++ (← runCases c cases)
+    setGoals out
+    return out
+
+/-- `Wp.loop` with the certificate's invariant `k`, framed (see `loopInv`). -/
+partial def runLoop (c : LoopCtx) (k : Nat) (body : Plan) : TacticM (List MVarId) := do
+    let some inv := c.invs[k]?
+      | throwError "lh_rs_wp: loop {k} needs a certificate invariant (Wp.loop): \
+          use `lh_rs_wp cert := c` with `c.invs` giving loop {k} (pre-order)"
+    let g ← getMainGoal
+    let (ge, gb, nex) ← g.withContext do
+      let tgt ← instantiateMVars (← g.getType)
+      unless tgt.isAppOfArity ``Wp 5 do throwError "lh_rs_wp: Wp.loop: the goal is not Wp"
+      let B := (tgt.getArg! 2).appArg!
+      let S := tgt.getArg! 4
+      let some rq := tgt.find? (·.isAppOfArity ``retQ 2)
+        | throwError "lh_rs_wp: Wp.loop: no specification in the goal"
+      let ws ← writtenSlots B
+      -- a dry run of the body from the entry state gives the shape of the state at its head
+      let outer ← getLCtx
+      let saved ← saveState
+      let Q' := mkLambda `_ .default (mkConst ``Outcome) (mkConst ``True)
+      let m ← mkFreshExprSyntheticOpaqueMVar (mkApp5 (mkConst ``Wp) (tgt.getArg! 0) (tgt.getArg! 1) B Q' S)
+      let shape ← try
+          setGoals [m.mvarId!]
+          -- nothing sealed: the run is undone
+          let rs ← timed "loop: dry run" (runPlan { c with seals := none } body)
+          let mut found : Option HeadShape := none
+          for r in rs do
+            if found.isSome then break
+            found ← r.withContext do
+              let rt ← instantiateMVars (← r.getType)
+              let o := if rt.isAppOfArity ``Good 2 then rt.getArg! 1 else rt
+              let τ? := if o.isAppOfArity ``Outcome.o_ok 1 then some o.appArg!
+                else if o.isAppOfArity ``Outcome.o_continue 2 && (o.getArg! 0).isConstOf ``Num.z then
+                  some o.appArg! else none
+              let some τ := τ? | return none
+              let τ ← instantiateMVars τ
+              unless τ.isAppOfArity ``St.st_mk 3 && (τ.getArg! 0).isAppOfArity ``Frs.fr_cons 2 do
+                return none
+              let some es := vconsElems ((τ.getArg! 0).getArg! 0) | return none
+              let (slots, holes) ← (ws.filter (· < es.size) |>.mapM fun k => do
+                  return (k, ← skeleton outer es[k]!)).run #[]
+              return some { slots, holes }
+          pure found
+        catch _ => pure none
+      saved.restore
+      let (I, nex) ← loopInv inv (rq.getArg! 1) S shape
+      if let some f ← (IO.getEnv "LH_RS_GOAL" : IO _) then
+        let h ← IO.FS.Handle.mk f .append
+        h.putStrLn s!"== loop {k}: writes {ws}; entry {← showCompact S}"
+        if let some sh := shape then
+          for (k, sk) in sh.slots do
+            h.putStrLn s!"   head slot {k}: {← showCompact sk}"
+        h.flush
+      let gs ← g.apply (← mkConstWithFreshMVarLevels ``Wp.loop)
+      let mut gEntry := none
+      let mut gBody := none
+      for g' in gs do
+        let ty ← instantiateMVars (← g'.getType)
+        if ty.isArrow && ty.bindingDomain!.isConstOf ``St && ty.bindingBody!.isProp then
+          g'.assign I
+        else if ty.isForall then gBody := some g'
+        else gEntry := some g'
+      let (some ge, some gb) := (gEntry, gBody)
+        | throwError "lh_rs_wp: Wp.loop: unexpected premises"
+      pure (ge, gb, nex)
+    -- the invariant on entry
+    setGoals [ge]
+    evalTactic (← `(tactic| rs_beta))
+    timed "loop: entry invariant" (closeInv nex)
+    let entryLeft ← getGoals
+    -- the body, from a state of the frame's shape
+    setGoals [gb]
+    let pats : Array (TSyntax `rcasesPat) ← (Array.range (nex)).mapM fun i =>
+      `(rcasesPat| $(mkIdent (Name.mkSimple s!"lv_{i}")):ident)
+    evalTactic (← `(tactic| intro τ hI))
+    evalTactic (← `(tactic| rs_beta_at hI))
+    if nex == 0 then
+      evalTactic (← `(tactic| obtain ⟨rfl, hc⟩ := hI))
+    else
+      evalTactic (← `(tactic| obtain ⟨rfl, hc⟩ | ⟨$pats,*, rfl, hc⟩ := hI))
+    timed "loop: open invariant" do
+      let gs ← getGoals
+      let mut opened := []
+      for g in gs do
+        setGoals [g]
+        evalTactic (← `(tactic| whnfD_at hc))
+        evalTactic (← `(tactic| try rs_inv_unfold at hc))
+        splitHyps
+        opened := opened ++ (← getGoals)
+      setGoals opened
+    let mut out := entryLeft
+    for g0 in ← getGoals do
+      setGoals [g0]
+      mark "loop: body branch"
+      let rs ← runPlan c body
+      mark s!"loop: body branch done, {rs.length} outcomes"
+      for r in rs do
+        setGoals [r]
+        mark "loop outcome: read"
+        let rt := (← r.getType).cleanupAnnotations
+        let o ← if rt.isAppOfArity ``Good 2 then instantiateMVars (rt.getArg! 1) else pure rt
+        -- an outcome other than `o_ok` passes the body's sequences: `onOk M Q o` is `Q o`
+        let r ← if rt.isAppOfArity ``Good 2 && !o.isAppOfArity ``Outcome.o_ok 1 then do
+            let mut post ← instantiateMVars (rt.getArg! 0)
+            let mut peeled := false
+            while post.isAppOfArity ``onOk 2 do
+              post ← instantiateMVars (post.getArg! 1)
+              peeled := true
+            if peeled then r.replaceTargetDefEq (mkApp2 (mkConst ``Good) post o) else pure r
+          else pure r
+        setGoals [r]
+        mark s!"loop outcome {o.getAppFn.constName?}"
+        let o := o.cleanupAnnotations
+        if o.isAppOfArity ``Outcome.o_ok 1 || (o.isAppOfArity ``Outcome.o_continue 2 && (o.getArg! 0).isConstOf ``Num.z) then
+          let lem := if o.isAppOfArity ``Outcome.o_ok 1 then ``good_loop_ok else ``good_loop_cont
+          let τ := o.appArg!
+          let some h ← applyLoopLemma r lem #[τ] (fun I _ => some (mkApp I τ)) | unreachable!
+          mark "loop outcome: lemma applied"
+          setGoals [h]
+          timed "loop: preserved invariant" (closeInv nex)
+          out := out ++ (← getGoals)
+        else if o.isAppOfArity ``Outcome.o_break 2 && (o.getArg! 0).isConstOf ``Num.z then
+          let τ := o.appArg!
+          let some h ← applyLoopLemma r ``good_loop_break #[τ]
+              (fun _ Q => some (mkApp2 (mkConst ``Good) Q (mkApp (mkConst ``Outcome.o_ok) τ))) | unreachable!
+          mark "loop outcome: break done"
+          out := out ++ [h]
+        else if o.isConstOf ``Outcome.o_env then
+          let _ ← applyLoopLemma r ``good_loop_env #[] (fun _ _ => none)
+        else
+          -- chosen by the outcome's constructor
+          let good (o' : Expr) : Expr → Expr → Option Expr := fun _ Q => some (mkApp2 (mkConst ``Good) Q o')
+          let h? ← if o.isAppOfArity ``Outcome.o_ret 1 then
+              applyLoopLemma r ``good_loop_ret #[o.appArg!] (good o)
+            else if o.isAppOfArity ``Outcome.o_fault 1 then
+              applyLoopLemma r ``good_loop_fault #[o.appArg!] (good o)
+            else if o.isAppOfArity ``Outcome.o_break 2 then
+              let n := (o.getArg! 0).appArg!
+              applyLoopLemma r ``good_loop_break_out #[n, o.getArg! 1]
+                (good (mkApp2 (mkConst ``Outcome.o_break) n (o.getArg! 1)))
+            else if o.isAppOfArity ``Outcome.o_continue 2 then
+              let n := (o.getArg! 0).appArg!
+              applyLoopLemma r ``good_loop_cont_out #[n, o.getArg! 1]
+                (good (mkApp2 (mkConst ``Outcome.o_continue) n (o.getArg! 1)))
+            else pure (some r)
+          out := out ++ h?.toList
+    setGoals out
+    return out
+
+/-- Run the plans of a switch's cases on the main goal `WpCases F Γ Cs V Q S`. -/
+partial def runCases (c : LoopCtx) (ps : List Plan) : TacticM (List MVarId) := do
+  match ps with
+  | [] => throwError "lh_rs_wp: a switch with no cases"
+  | [p] =>
+    -- the default (`s_default`), or a last case followed by the default
+    let saved ← saveState
+    let isDefault ← try
+        evalTactic (← `(tactic| refine WpCases.default ?_))
+        pure true
+      catch _ => saved.restore; pure false
+    if isDefault then runPlan c p else runCase p []
+  | p :: rest => runCase p rest
+where
+  runCase (p : Plan) (rest : List Plan) : TacticM (List MVarId) := do
+    evalTactic (← `(tactic| refine WpCases.case (fun _ h e => ?_) (fun _ h e => ?_)))
+    let [gh, gm] ← getGoals | throwError "lh_rs_wp: WpCases.case: unexpected premises"
+    let mut out := []
+    setGoals [gh]
+    evalTactic (← `(tactic| subst e))
+    for g in ← rsSplit do
+      setGoals [g]
+      out := out ++ (← runPlan c p)
+    setGoals [gm]
+    evalTactic (← `(tactic| subst e))
+    for g in ← rsSplit do
+      setGoals [g]
+      out := out ++ (← runCases c rest)
+    return out
+end
 
 /-- The outcome `o` of the whole body is acceptable: `Good (retQ spec as) o`, under the
 sequence's `onOk`s. -/
@@ -443,19 +1033,17 @@ macro "rs_close_ret" : tactic => `(tactic| first
           List.range.loop, List.zip, List.zipWith, List.filterMap]
         rs_post)))
 
-/-- With `LH_RS_TIMES=<file>`, append a marker line to the file. -/
-def mark (what : String) : IO Unit := do
-  if let some f ← IO.getEnv "LH_RS_TIMES" then
-    let h ← IO.FS.Handle.mk f .append
-    h.putStrLn s!"mark {what}"
-    h.flush
-
 /-- `rs_close_ret`, step by step (each step timed under `LH_RS_TIMES`). -/
 def closeRet : TacticM Unit := do
   -- `Good Q o` with `o` the environment outcome: by `Or.inl rfl`, decided on the syntax only
   let tgt := (← getMainTarget).cleanupAnnotations
   if tgt.isAppOfArity ``Good 2 && (← instantiateMVars (tgt.getArg! 1)).isConstOf ``Outcome.o_env then
     evalTactic (← `(tactic| exact Or.inl rfl))
+    return
+  -- a fault is never allowed: the run that reached it must be impossible, refuted by arithmetic
+  if tgt.isAppOfArity ``Good 2 && (← instantiateMVars (tgt.getArg! 1)).isAppOfArity ``Outcome.o_fault 1 then
+    timed "cr fault" (evalTactic (← `(tactic| (exfalso; try rs_inv; try rs_inst; rs_arith))))
+    unless (← getGoals).isEmpty do throwError "rs_close_ret: a fault is not refuted"
     return
   timed "cr refine" (evalTactic (← `(tactic| refine Or.inr ⟨?_, fun _ e => nomatch e⟩)))
   timed "cr onOk" (evalTactic (← `(tactic| try simp only [onOk])))
@@ -484,7 +1072,24 @@ def closeRet : TacticM Unit := do
       let some (_, l, _) := eq.eq? | pure false
       pure ((← instantiateMVars l).isAppOfArity ``Cres.co_ret 2)
     mark s!"cr ret? {ok}"
-    unless ok do throwError "rs_close_ret: the outcome is not a return"
+    evalTactic (← `(tactic| try rs_inst))
+    if (← getGoals).isEmpty then continue
+    unless ok do
+      -- an outcome that is not a return must be unreachable: refuted by arithmetic
+      evalTactic (← `(tactic| try (exfalso; rs_arith)))
+      if (← getGoals).isEmpty then continue
+      if let some f ← (IO.getEnv "LH_RS_GOAL" : IO _) then
+        withMainContext do
+          let h ← IO.FS.Handle.mk f .append
+          h.putStrLn "== not a return:"
+          for d in (← getLCtx) do
+            if d.isImplementationDetail then continue
+            let ty ← instantiateMVars d.type
+            if (← isProp ty) && ty.approxDepth.toNat < 30 then
+              h.putStrLn s!"  {d.userName} : {(← ppExpr ty).pretty.take 300}"
+          h.putStrLn s!"  ⊢ {(← ppExpr (← instantiateMVars (← getMainTarget))).pretty.take 1500}"
+          h.flush
+      throwError "rs_close_ret: the outcome is not a return"
     timed "cr exists" (evalTactic (← `(tactic| with_reducible refine ⟨_, _, rfl, ?_⟩)))
     timed "cr whnfR" (evalTactic (← `(tactic| whnfR_goal)))
     timed "cr simp" (evalTactic (← `(tactic| simp only [mutFinals, callerLocal, callerLocal.nth,
@@ -494,7 +1099,10 @@ def closeRet : TacticM Unit := do
 
 /-- Prove `FnHolds ext F g spec`, with no contracts for callees, by the plan `p` for `g`'s body.
 Throws with the goals left when the plan does not close. -/
-def runFn (p : Plan) : TacticM Unit := do
+def runFn (p : Plan) (c : LoopCtx := {}) : TacticM Unit := do
+  let root ← getMainGoal
+  let r ← IO.mkRef #[]
+  let c := { c with seals := some r }
   timed "pre: apply fnProvable_holds (Γ" (evalTactic (← `(tactic| apply fnProvable_holds (Γ := fun _ => none))))
   timed "pre: refine ⟨fun _ _ h => (by " (evalTactic (← `(tactic| refine ⟨fun _ _ h => (by cases h), ?_, ?_, ?_, ?_⟩)))
   let gs ← getGoals
@@ -521,11 +1129,16 @@ def runFn (p : Plan) : TacticM Unit := do
     evalTactic (← `(tactic| simp only [entryState, List.length, List.range, List.range.loop,
       List.zip, List.zipWith, List.map, vlist, Arg.lender, num] at hE))
     timed "pre: cases hE" (evalTactic (← `(tactic| cases hE)))
-    for r in ← runPlan p do
+    for r in ← runPlan c p do
       setGoals [r]
       try timed "rs_close_ret" closeRet
       catch _ => mark "close failed"; left := left ++ [r]
   mark s!"left {left.length}"
+  if left.isEmpty then
+    timed "unseal" (unsealGoals r)
+    if (← IO.getEnv "LH_RS_TIMES").isSome then
+      let v ← timed "root instantiate" (instantiateMVars (mkMVar root))
+      mark s!"root proof: size {v.approxDepth} depth, has mvar {v.hasMVar}"
   unless left.isEmpty do
     -- printed shallowly: a residual goal can hold a continuation too large to print in full
     let shown ← left.mapM fun g => g.withContext do

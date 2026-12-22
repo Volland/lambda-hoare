@@ -21,6 +21,11 @@ lean_lib RustOut where
   srcDir := "out"
   globs := #[.submodules `s5_conformance]
 
+/-- R3's certificates: loop invariants and callee contracts for `lh_rs_wp`, under `rust/certs/`. -/
+lean_lib RustCerts where
+  srcDir := "certs"
+  roots := #[`sum_slice]
+
 /-- Spike S6 (M0). Not a default target. -/
 lean_lib RustSpikes where
   srcDir := "spikes"
@@ -28,4 +33,4 @@ lean_lib RustSpikes where
 
 lean_lib RustTests where
   srcDir := "tests"
-  roots := #[`Images, `RunTests, `Certified, `Semantics, `Axioms, `Translate.Clauses, `Translate.Specs, `Proof.Examples]
+  roots := #[`Images, `RunTests, `Certified, `Semantics, `Axioms, `Translate.Clauses, `Translate.Specs, `Proof.Examples, `Proof.Loops]

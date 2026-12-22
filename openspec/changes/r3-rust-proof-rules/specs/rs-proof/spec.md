@@ -41,18 +41,24 @@ The project SHALL prove `LambdaHoare.Rust.Proof.Wp.sound : Valid F Γ → (∀ f
 - **THEN** each lists at most `propext`, `Classical.choice` and `Quot.sound`
 
 ### Requirement: Rust certificates
-`rust/LambdaHoareRust/Cert.lean` SHALL define `RsInv := Llbc.St → Llbc.St → Prop`, `FnAnn` (`spec`, `invs`; no cuts, as in Track A's `lh-certificates`), `RsAnnots := List (Nat × FnAnn)` and `RsCandidates`, mirroring `LHL.Vcgen.ProcAnn` and `Annots`. Loops and switches SHALL be numbered in pre-order per function. Certificates SHALL be Lean files under `rust/certs/` and SHALL contain no intermediate assertion.
+`rust/LambdaHoareRust/Proof/Cert.lean` SHALL define `RsInv`, `FnAnn`, `RsAnnots` and `RsCandidates`, mirroring `LHL.Vcgen.ProcAnn` and `Annots`; the function's spec is the generated one, not a certificate field. Loops and switches SHALL be numbered in pre-order per function. Certificates SHALL be Lean files under `rust/certs/` and SHALL contain no intermediate assertion.
+
+#### Scenario: Certificate types
+- **WHEN** `Proof/Cert.lean` is read
+- **THEN** `RsInv` is `List Arg → Llbc.St → Llbc.St → Prop` (arguments, entry state, state at the loop's head)
+- **AND** `FnAnn` holds `invs` and an optional `contract` under which callers may call the function, with no cuts, as in Track A's `lh-certificates`
+- **AND** `RsAnnots` is `List (Nat × FnAnn)`
 
 #### Scenario: Certificate of sum_slice has one invariant
 - **WHEN** `rust/certs/sum_slice.lean` is read for `fn sum_slice(xs: &[u32]) -> u32` (a `while i < xs.len()` loop accumulating `s += xs[i]`), with `#[lh::requires(forall(|j: usize| j < xs.len() ==> xs[j] < 1000))]` and `#[lh::requires(xs.len() < 1000)]`
-- **THEN** it holds `sum_slice.spec` and exactly one `RsInv`, stating `i ≤ len`, `s = Σ_{j<i} xs[j]` and `s < 1000 * i`
+- **THEN** it holds exactly one `RsInv`, stating `i ≤ len`, `s = Σ_{j<i} xs[j]` and `s ≤ 999 * i`
 
 ### Requirement: Proof plans built in ELPI
 `rust/elpi/lh_rs_proof.elpi` SHALL have one clause per `Wp`/`WpCases` constructor, headed `% Wp.<rule> — Proof/Wp.lean:L<n>`, answering a plan: the rule for each statement, loops numbered in pre-order for their invariants. Lean SHALL run the plan; each `Wp.seq` assertion `M` SHALL be found by higher-order pattern unification when the rule is applied, and only the rules' premises SHALL go to Lean tactics.
 
 #### Scenario: No intermediate assertion in any certificate
 - **WHEN** `get`, `get_or_zero`, `incr`, `mid`, `sum_slice` and `max_index` are proved
-- **THEN** their certificates hold only `spec` and loop invariants, and the report counts every `M` inferred by unification
+- **THEN** their certificates hold only loop invariants (and callee contracts), and the report counts every `M` inferred by unification
 
 #### Scenario: Clause coverage
 - **WHEN** a `Wp` constructor has no clause in `lh_rs_proof.elpi`

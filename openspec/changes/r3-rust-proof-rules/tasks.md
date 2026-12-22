@@ -10,7 +10,7 @@
 - [x] 2.2 `rust/LambdaHoareRust/Proof/Wp.lean`: `Good`, `onOk`, `onLoop`, `CallSpec`, `Contracts`, `Valid`, `Wp`, `WpCases`, premises over the exported relations; `-- @tg: implements:: [[openspec:rs-proof#WP rules over LLBC]]`
 - [x] 2.3 `Proof/WpSound.lean`: `Wp.sound` for every rule (loop by induction on `Exec`, call with `Valid`, `call_rel` with `TraceOk`), `FnProvable`, `fnProvable_holds`; `-- @tg: implements:: [[openspec:rs-proof#Soundness against the export]]`
 - [x] 2.4 `Proof/Inv.lean` (`rs_inv`), `Proof/Arith.lean`, `Proof/Div.lean`, `Proof/ArithTac.lean` (`rs_arith`), `Proof/Index.lean`: symbolic inversion with the bit-arithmetic judgments kept and their forward facts; `-- @tg: implements:: [[openspec:rs-proof#Relational premises inverted symbolically]]`
-- [ ] 2.5 `rust/LambdaHoareRust/Cert.lean`: `RsInv`, `FnAnn`, `RsAnnots`, `RsCandidates`, view helpers, pre-order numbering; `-- @tg: implements:: [[openspec:rs-proof#Rust certificates]]`
+- [ ] 2.5 `rust/LambdaHoareRust/Proof/Cert.lean`: `RsInv`, `FnAnn`, `RsAnnots`, `RsCandidates`, view helpers, pre-order numbering; `-- @tg: implements:: [[openspec:rs-proof#Rust certificates]]`
 
 ## 3. ELPI planner
 
@@ -21,18 +21,18 @@
 ## 4. Tactic
 
 - [x] 4.1 `Proof/Tactic.lean`, `Proof/Plan.lean`: `lh_rs_wp` runs the plan, `M` by unification at `Wp.seq`, premises by `rs_inv`/`rs_arith`, typed argument splits, outcomes judged by the spec; `-- @tg: implements:: [[openspec:rs-proof#lh_rs_wp tactic]]`
-- [ ] 4.2 `Wp.loop` in the tactic: the invariant from the certificate by pre-order index; `lh_rs_wp cert := c`; structured errors naming the rule, the statement and the certificate entry
+- [ ] 4.2 `Wp.loop` in the tactic: the invariant from the certificate by pre-order index; `lh_rs_wp cert := c`; structured errors naming the rule, the statement and the certificate entry (done 2026-12-22 but the structured errors: the invariant is framed by a dry run of the body, its leaves closed by `rs_arith`, `rs_inst` and the view helpers' step lemmas, proofs sealed as auxiliary theorems per statement)
 - [ ] 4.3 `scripts/check-rs-mirror.py --proof`: `Wp` constructors against `exec`'s statement forms and against `lh_rs_proof.elpi` headers
 
 ## 5. Certificates and examples
 
 - [x] 5.1 Add `mid` and `max_index` (with specs) to `rust/examples/s5`; regenerate images with `cargo lh translate`
-- [ ] 5.2 `rust/certs/{sum_slice,max_index}.lean` (loop invariants); candidate file for `max_index`
+- [ ] 5.2 `rust/certs/{sum_slice,max_index}.lean` (loop invariants); candidate file for `max_index` (`sum_slice` done 2026-12-22, library `RustCerts`)
 
 ## 6. Tests
 
 - [x] 6.1 `incr`, `get_or_zero`, `mid` proved by `lh_rs_wp` (`rust/tests/Proof/Examples.lean`)
-- [ ] 6.2 `get`, `sum_slice`, `max_index` proved; `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]`
+- [ ] 6.2 `get` (done 2026-12-21, after the owner's slice-length bound in `Val.HasTy`), `sum_slice` (done 2026-12-22, `rust/tests/Proof/Loops.lean`), `max_index` proved; `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]`
 - [ ] 6.3 `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Overflow is not provable away]]` (`#guard_msgs` on the error)
 - [ ] 6.4 `# @tg: verifies:: [[openspec:rs-proof#WP rules over LLBC#One rule per statement form]]` (mirror script test); `# @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#Clause coverage]]`
 - [ ] 6.5 `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#A symbolic addition is inverted]]`, `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#Arithmetic facts are axiom-clean]]`

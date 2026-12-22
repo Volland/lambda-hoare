@@ -87,13 +87,33 @@ def plan (F g : Expr) (contracted : List Nat := List.nil) : MetaM Plan := do
 
 /-- `lh_rs_wp`: prove `FnHolds ext F g spec` by `Wp` rules ELPI chooses (see the module doc).
 It reports the goals it cannot close; that is never a claim that the function is incorrect. -/
-syntax (name := lhRsWp) "lh_rs_wp" : tactic
+syntax (name := lhRsWp) "lh_rs_wp" (" cert" " := " term)? : tactic
+
+/-- The invariants of a certificate entry `c : FnAnn`, in pre-order, as terms. -/
+def certInvs (c : Expr) : MetaM (Array Expr) := do
+  let c ← whnf c
+  unless c.isAppOfArity ``FnAnn.mk 2 do throwError "lh_rs_wp: the certificate is not a FnAnn value"
+  let mut l ← whnf (c.getArg! 0)
+  let mut out := #[]
+  while l.isAppOfArity ``List.cons 3 do
+    out := out.push (l.getArg! 1)
+    l ← whnf (l.getArg! 2)
+  return out
 
 -- @tg: implements:: [[openspec:rs-proof#lh_rs_wp tactic]]
-@[tactic lhRsWp] def evalLhRsWp : Tactic := fun _ => withMainContext do
+@[tactic lhRsWp] def evalLhRsWp : Tactic := fun stx => withMainContext do
   let ty ← whnfR (← instantiateMVars (← getMainTarget))
   unless ty.isAppOfArity ``FnHolds 4 do throwError "lh_rs_wp: the goal is not FnHolds ext F g spec"
+  let invs ← if stx[1].getNumArgs == 3 then do
+      let e ← Term.elabTermEnsuringType stx[1][2] (mkConst ``FnAnn)
+      Term.synthesizeSyntheticMVarsNoPostponing
+      certInvs (← instantiateMVars e)
+    else pure #[]
   let p ← timed "plan" (plan (ty.getArg! 1) (ty.getArg! 2))
-  runFn p
+  -- no info trees for the many inner tactic steps: Lean instantiates every recorded goal when the
+  -- command ends, which costs more than the proof on a long run
+  -- and no error recovery: a failed step (a nested `by` included) throws, so an alternative that
+  -- fails is never taken with `sorry` in its place
+  withEnableInfoTree false (Tactic.withoutRecover (runFn p { invs }))
 
 end LambdaHoare.Rust.Proof

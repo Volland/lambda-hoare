@@ -9,7 +9,14 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 - **`lh_rs_wp`**: ELPI (`rust/elpi/lh_rs_proof.elpi`) plans the rules, Lean runs the plan; `rs_inv` inverts premises symbolically and `rs_arith` closes bit arithmetic from forward facts. Proved: `incr`, `get_or_zero`, `mid`.
 - **Typed preconditions** (owner's decision): `Statement.lean` gains `Ty`, `ArgTy`, `Val.HasTy`, `ArgsTy`, `Bits.len`, `Ity.width` and `Val.sumNat` (213 lines, cap raised to 220), and every generated `pre` begins with `ArgsTy`.
 - **Amended**: D-R3.2 (relations, not functional evaluators) and D-R3.4 (ELPI plans, Lean builds the term), with the `rs-proof` requirements that follow them; R1c's fuel bound (depth and state size).
-- Open: `get`, loops (`sum_slice`, `max_index`), certificates and their search, the proof mirror, docs.
+- **Slice bound** (owner's decision): `Val.HasTy` gives a slice fewer than `2^63` elements (Rust's `isize::MAX`); `get` is proved by `lh_rs_wp`, with `rs_nth` rewriting element reads in a postcondition.
+- **Loops**: `Wp.loop` in `lh_rs_wp cert := c`, with the invariants of `rust/certs/` (`RsInv` sees the arguments). A dry run of the body frames the invariant: at the loop's head the state is the entry state with the slots the body writes replaced by fresh variables. `sum_slice` is proved (`rust/tests/Proof/Loops.lean`, about 10 minutes) with one invariant: `i ≤ len`, `s = es.sumTo i`, `s ≤ 999 * i`. New in the tactic:
+  - `rs_inst` applies a hypothesis about every element of a list at the elements the run read;
+  - the view helpers' lemmas (`Val.sumTo_step`, `Val.sumTo_step0`, `Val.sumNat_of_sumTo`) close a partial sum's step and the post;
+  - a fault outcome is refuted by arithmetic before anything else is tried.
+- **Proof terms**: each statement's continuation is proved on a fresh goal and becomes an auxiliary theorem once all goals close (84 for `sum_slice`), and the inner steps record no info trees: Lean instantiated nested delayed assignments, and every recorded goal, in time quadratic in the run's length. `lh_rs_wp` runs without error recovery, so a step that fails (a nested `by` included) is never kept with `sorry`, and a leaf of an invariant that no closer proves is reported as a goal instead of dropped.
+- Open: `max_index` (signed comparisons, an invariant over every earlier element), certificates' search, the proof mirror, docs.
+- Not refuted ≠ correct: each `*_holds` theorem is about the program under our semantics, which is conformance-tested against rustc and Miri, not about rustc's output.
 
 ## R1b — LLBC metatheory (`r1b-llbc-metatheory`), 2026-12-21
 

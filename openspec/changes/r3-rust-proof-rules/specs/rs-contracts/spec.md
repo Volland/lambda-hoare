@@ -6,7 +6,7 @@
 #### Scenario: Spec of get
 - **WHEN** the specs of `get` are translated
 - **THEN** `Spec/get.lean` defines `get.spec`, whose `pre` is a `match` on the arguments (so that `decide` evaluates it)
-- **AND** `rust/tests/Translate/Specs.lean` proves `get.spec.pre args ↔ ∃ es i, args = [.shr (.v_array es), .val (.v_int .usize i)] ∧ es.AllTy (.int .u32) ∧ i.len = 64 ∧ i.toNat < es.len`
+- **AND** `rust/tests/Translate/Specs.lean` proves `get.spec.pre args ↔ ∃ es i, args = [.shr (.v_array es), .val (.v_int .usize i)] ∧ es.AllTy (.int .u32) ∧ es.len < 2 ^ 63 ∧ i.len = 64 ∧ i.toNat < es.len`
 - **AND** the file elaborates against the export
 
 #### Scenario: old and the exit view of a mutable borrow
@@ -16,9 +16,9 @@
 ## ADDED Requirements
 
 ### Requirement: Preconditions carry the argument types
-A generated `pre` SHALL begin with `ArgsTy args ts`, `ts` the parameters' types as Charon's signature gives them (`Statement.lean`'s `ArgTy`): an integer of its type's width, a slice of values of the element type, a struct or enum variant with fields of their types. A type the translator does not describe SHALL be `Ty.any`. A contract SHALL NOT admit an argument the Rust type rules out.
+A generated `pre` SHALL begin with `ArgsTy args ts`, `ts` the parameters' types as Charon's signature gives them (`Statement.lean`'s `ArgTy`): an integer of its type's width, a slice of fewer than `2^63` values of the element type (Rust's `isize::MAX` bound), a struct or enum variant with fields of their types. A type the translator does not describe SHALL be `Ty.any`. A contract SHALL NOT admit an argument the Rust type rules out.
 
 #### Scenario: Typed precondition of get
 - **WHEN** the specs of `get(xs: &[u32], i: usize)` are translated
 - **THEN** `get.spec.pre` requires `ArgsTy args [.shr (.slice (.int .u32)), .val (.int .usize)]`
-- **AND** `rust/tests/Translate/Specs.lean` proves it equivalent to the arguments being a `u32` slice and a 64-bit `usize` index in bounds
+- **AND** `rust/tests/Translate/Specs.lean` proves it equivalent to the arguments being a `u32` slice shorter than `2^63` and a 64-bit `usize` index in bounds

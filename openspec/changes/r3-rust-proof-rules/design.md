@@ -57,17 +57,17 @@ Aeneas's symbolic semantics (Ho, Fromherz and Protzenko, ICFP 2024) runs LLBC on
 
 ### D-R3.3 Rust certificates have the shape of LHL `Annots` (new; realizes the Track B analogue)
 
-**Choice:** in `Cert.lean`:
+**Choice:** in `Proof/Cert.lean`:
 
 ```lean
-abbrev RsInv := Llbc.St → Llbc.St → Prop
+abbrev RsInv := List Arg → Llbc.St → Llbc.St → Prop   -- arguments, entry state, head state
 structure FnAnn where
-  spec : Contract
   invs : List RsInv := []
+  contract : Option CallSpec := none   -- how callers may call it; the spec is the generated one
 abbrev RsAnnots := List (Nat × FnAnn)
 ```
 
-Loops and switches are numbered in pre-order per function, as in LHL's VCGen. `RsCandidates := List (Nat × List FnAnn)` is tried in order. Invariants are written with untrusted view helpers (`LocalIs st 2 (.v_int .u32 s)`, `ArrayAt st 1 es`) defined in `Cert.lean`.
+Loops and switches are numbered in pre-order per function, as in LHL's VCGen. `RsCandidates := List (Nat × List FnAnn)` is tried in order. Invariants are written with untrusted view helpers (`LocalIs st 2 (.v_int .u32 s)`, `Val.sumTo es n`) defined in `Proof/Cert.lean`, and see the arguments as specifications do (`match args with | [.shr (.v_array es)] => …`), so a slice's elements are named without reading the caller's frame. The tactic frames an invariant: at the loop's head the state is the entry state with the slots the body writes, and the borrow counter, replaced by fresh variables (amended 2026-12-21: the arguments and the framing).
 
 **Rejected:**
 
