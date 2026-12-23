@@ -1,6 +1,6 @@
 ## 1. Before code
 
-- [ ] 1.1 The owner decides the open question of the design: this change alone, or together with returned borrows
+- [x] 1.1 The owner decides the open question of the design: `&` arguments only (2026-12-23)
 - [ ] 1.2 Record D-R1d.1 as a `type: Decision` section in `tg.md/decisions.md` with `motivated_by::` edges
 
 ## 2. Trusted rules (stop for review)

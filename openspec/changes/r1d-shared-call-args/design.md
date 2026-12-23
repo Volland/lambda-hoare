@@ -41,4 +41,4 @@ Task 2 stops for review after the signature and the export. Nothing else is touc
 
 ## Open Questions
 
-- Should the second change (returned borrows) be designed first, so that both edit the trusted rules once? It costs a larger review but only one round of proof repair.
+None. Settled by the owner on 2026-12-23: this change covers `&` arguments only. Returned borrows, and with them `adler32`'s main loop, wait for a later change.
