@@ -2,6 +2,12 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## `main` and `site` joined, 2026-12-23
+
+- The two lines implemented M1 to R2 and R1b separately. The merge keeps the code, proofs, results, specs and `tg.md/` of `site`, which has the later milestones, and the website, its Pages workflow and the README of `main`.
+- Not carried over from `main`: its own copies of the archived changes and of tests that `site` has under other names. All 23 Textbook refutations are in `tests/RefuteTextbook/Part1.lean` to `Part4.lean`.
+- README and website now state the status through M6c and R4, with what is not done.
+
 ## R1d — Values behind shared call arguments (`r1d-shared-call-args`), 2026-12-23
 
 - **Trusted semantics changed, approved by the owner**: an opaque call's event now shows the value behind a top-level `&` argument (`argview`, `cargs`, `opqv` in `rust/elpi/lh_rs_sig.elpi`, exported to `Llbc.lean`). A `&` that cannot be read is a fault. `Statement.lean` did not change.

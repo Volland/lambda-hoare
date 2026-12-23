@@ -16,6 +16,7 @@
     <a href="#how">How it works</a>
     <a href="#rust">Rust peeks</a>
     <a href="#credits">Credits</a>
+    <a class="keep" href="papers.html">Papers</a>
     <a class="keep" href="book/">Mini book</a>
     <a class="keep" href="https://github.com/Volland/lambda-hoare">GitHub</a>
   </nav>
@@ -25,7 +26,7 @@
 
 <section class="hero">
   <div>
-    <span class="status">Status: M0 spikes done · M1 next</span>
+    <span class="status">Track A: M0–M6c built · Track B: R1–R4 built</span>
     <h1>Hoare logic as clauses.<br><em>Run it, search it, prove it.</em></h1>
     <p class="lede">λHoare restates Meta's <a href="https://github.com/facebookresearch/leanified-hoare-logic">Leanified Hoare Logic</a>
       as λProlog clauses running inside Lean 4. One relational definition runs programs, searches for
@@ -42,8 +43,9 @@
 <section id="how">
   <h2>How it works</h2>
   <p>A proof has two kinds of input. The <strong>creative</strong> part is loop invariants and contracts,
-    written by a person or an LLM. The <strong>mechanical</strong> part is every intermediate assertion,
-    every <code>∀</code> and every rule application. λHoare's clauses do all of the mechanical part.</p>
+    written by a person or an LLM. The <strong>mechanical</strong> part is the derivation itself: choosing
+    each rule, keeping the goals in order and fixing every intermediate assertion. λHoare's clauses do the
+    mechanical part, and a fixed closer per method handles the arithmetic left over.</p>
   <div class="grid">
     <div class="card"><div class="step">01 · RUN IT</div><h3>Execute</h3>
       <p>The clauses interpret LHL programs. Differential tests check them against LHL's own verified interpreter.</p></div>
@@ -84,13 +86,33 @@
   </svg>
 </section>
 
+<section id="status">
+  <h2>Where it stands</h2>
+  <p>Both tracks are built, except the LLM evaluation of M5, which has not been run. Every theorem below is checked by the Lean kernel, uses only
+    <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>, and on Track A passes LHL's scope check for its method.</p>
+  <table>
+    <tr><th>Milestone</th><th>Delivers</th><th>Result</th></tr>
+    <tr><td>M1 · Run</td><td><code>#lh_run</code>: the ELPI mirror of LHL's semantics</td><td>212/212 programs agree with LHL's verified interpreter</td></tr>
+    <tr><td>M2 · Search</td><td><code>lh_refute</code>: kernel-checked refutations</td><td>23/23 negative Textbook tasks refuted</td></tr>
+    <tr><td>M3 · Prove</td><td><code>lh_wp</code>, <code>lh_hoare</code></td><td>10/10 program theorems; 0 intermediate assertions in certificates</td></tr>
+    <tr><td>M4 · Prove</td><td><code>lh_vcgen</code>, <code>lh_opsem</code></td><td>9/9 theorems; VCGen conditions checked against LHL's own <code>vcj</code></td></tr>
+    <tr><td>M5 · Measure</td><td>benchmarks through LHL's grader, no LLM</td><td>19 of 61 positive Textbook tasks solved in each of <code>hoare</code>, <code>vcgen</code> and <code>lh</code>, 5 in <code>wp</code></td></tr>
+    <tr><td>M6 · Concurrency</td><td><code>lh_conc_refute</code>, <code>lh_rg</code></td><td>4 concurrent programs refuted (two from a given witness); parallel quicksort and a coarse-grained GC proved</td></tr>
+    <tr><td>R1–R3 · Rust</td><td>safe-Rust semantics, <code>cargo lh translate</code>, <code>lh_rs_wp</code></td><td>1712/1712 inputs agree with <code>rustc</code> and Miri; six functions proved, two with loops</td></tr>
+    <tr><td>R4 · Crates</td><td>assumed <code>std</code> contracts, <code>adler32</code> and <code>adler2</code></td><td>8 of 14 public functions proved; the main checksum loops are not</td></tr>
+  </table>
+  <p class="note"><strong>"Not refuted" is never "correct".</strong> On SVD-100's negative tasks the search refuted
+    4 of 20. The other 16 are reported as "not refuted" (eight have arrays too large to search and eight time out), and none of them is
+    counted as a success.</p>
+</section>
+
 <section>
   <h2>Why it's neat</h2>
   <div class="grid two">
     <div class="card"><h3>Binders live in the proof rules</h3>
       <p>LHL's programs have almost no binders. Its proof rules are full of them. λProlog treats <code>∀σ</code> premises as <code>pi</code> goals and contracts as <code>=&gt;</code> hypotheses, so they cost nothing extra.</p></div>
-    <div class="card"><h3>No middle assertions by hand</h3>
-      <p>The <code>M</code> of <code>WpD.seq</code> and the <code>R</code> of <code>HoareP.seq</code> are logic variables. Higher-order pattern unification solves them, so an agent writes only the invariants.</p></div>
+    <div class="card"><h3>No agent drives the derivation</h3>
+      <p>In LHL's Hoare and WP methods an agent chooses every rule and closes every side goal. Its intermediate assertions are already Lean metavariables. λHoare builds the whole derivation from the certificate instead. The <code>M</code> of <code>WpD.seq</code> and the <code>R</code> of <code>HoareP.seq</code> are logic variables solved by unification.</p></div>
     <div class="card"><h3>Nothing new to trust</h3>
       <p>The clauses, the search and the certificates are all untrusted. The only trusted pieces are LHL's semantics and the Lean kernel, and a proof uses no axioms beyond the standard three.</p></div>
     <div class="card"><h3>Same machinery, real Rust</h3>
@@ -100,21 +122,28 @@
 
 <section id="rust">
   <h2>Sneak peeks: validating Rust</h2>
-  <p class="note"><span class="tag">Design preview</span><br>
-    Track B (milestones R1–R4) has not been built yet. The snippets below show the <em>planned</em> interface from the plan of record.
-    Names and output can still change, and none of this runs today.</p>
+  <p class="note"><span class="tag">Partly built</span><br>
+    Contracts, <code>cargo lh translate</code> and the prover <code>lh_rs_wp</code> work today. The one-step
+    <code>cargo lh verify</code> below, and refutations for Rust, are not built: those snippets are <em>mock-ups</em> of the
+    planned interface, and names and output can still change.</p>
 
   <h3>1 · Write the spec next to the code</h3>
-<pre><span class="c">// lh-spec attributes, Prusti-style</span>
-<span class="k">#[lh::requires(xs.len() &gt; 0)]</span>
-<span class="k">#[lh::ensures(forall(|i: usize| i &lt; xs.len() ==&gt; xs[i] &lt;= result))]</span>
-<span class="k">#[lh::ensures(exists(|i: usize| i &lt; xs.len() &amp;&amp; xs[i] == result))]</span>
+<pre><span class="c">// crate root: the lh:: attributes exist only when cargo lh builds with --cfg lh_verify</span>
+#![cfg_attr(lh_verify, feature(register_tool))]
+#![cfg_attr(lh_verify, register_tool(lh))]
+
+<span class="c">// lh-spec attributes, Prusti-style</span>
+<span class="k">#[lh_spec::requires(xs.len() &gt; 0)]</span>
+<span class="k">#[lh_spec::ensures(forall(|i: usize| i &lt; xs.len() ==&gt; xs[i] &lt;= result))]</span>
+<span class="k">#[lh_spec::ensures(exists(|i: usize| i &lt; xs.len() &amp;&amp; xs[i] == result))]</span>
 fn max(xs: &amp;[i64]) -&gt; i64 {
     let mut m = xs[0];
     let mut i = 1;
     while i &lt; xs.len() { if xs[i] &gt; m { m = xs[i]; } i += 1; }
     m
 }</pre>
+  <p>The <code>lh-spec</code> macro turns each contract into an <code>lh::</code> tool attribute under
+    <code>cfg(lh_verify)</code>. A normal stable build never sees it, and Charon keeps it in the LLBC it extracts (spike S5).</p>
   <p>The spec is the contract. The loop invariant is the only creative input, and it goes in a <em>certificate</em>,
     a plain Lean value written by you or an LLM:</p>
 <pre><span class="c">-- certs/max.lean (shape only)</span>
@@ -122,7 +151,7 @@ def max.cert := { spec := max_contract,
                   invs := [<span class="k">fun σ₀ σ =&gt; 1 ≤ σ.i ∧ σ.i ≤ σ.xs.len ∧ ∀ j &lt; σ.i, σ.xs[j] ≤ σ.m</span>] }</pre>
 
   <h3>2 · <code>cargo lh</code> runs Charon, the clauses and Lean</h3>
-<pre>$ cargo lh verify max            <span class="c"># mock-up of the planned R2 output</span>
+<pre>$ cargo lh verify max            <span class="c"># mock-up: not built</span>
   charon     crate → LLBC JSON
   translate  LLBC JSON → LLBC term          <span class="c">(one ELPI clause per LLBC form)</span>
   prove      lh.rs.* proof layer → proof term
@@ -133,7 +162,7 @@ def max.cert := { spec := max_contract,
 
   <h3>3 · A bug gets a checked counterexample, not a shrug</h3>
 <pre><span class="c">// start from 0 instead of xs[0]: wrong for all-negative slices</span>
-$ cargo lh verify max_buggy
+$ cargo lh verify max_buggy      <span class="c"># mock-up: not built</span>
   search     <span class="k">counterexample: xs = [-3]   result = 0</span>
   kernel     <span class="v">✓ theorem max_buggy_refuted : ¬ FnHolds max_contract max_buggy</span></pre>
 
@@ -144,7 +173,7 @@ theorem sum_holds
     : FnHolds sum_contract sum := by
   <span class="c">-- proof term built by the ELPI proof layer from sum.cert</span></pre>
   <p>If the <code>std</code> model is wrong, the theorem says so up front: it holds <em>given</em> those contracts.
-    The plan is for every assumed contract to be visible in the statement.</p>
+    Every assumed contract is visible in the statement, and <code>#lh_rs_assumptions</code> lists them.</p>
 
   <h3>Why trust it</h3>
   <table>
@@ -163,7 +192,7 @@ theorem sum_holds
   <div class="grid">
     <div class="card"><span class="tag">Semantics of record</span>
       <h3>Leanified Hoare Logic, by Meta</h3>
-      <p>by Meta Superintelligence Labs (D. Pichardie, A. Raad, P. O'Hearn and co-authors). It provides the language, the trusted big-step semantics and four sound and complete proof methods, with LLM agents writing proofs that the kernel checks. λHoare depends on LHL at <code>1cd8c69</code> and never modifies it.</p>
+      <p>by Meta Superintelligence Labs (D. Pichardie, A. Raad, P. O'Hearn and co-authors). It provides the language, the trusted big-step semantics, three program logics proved sound and relatively complete, and an operational method, with LLM agents as untrusted helpers whose proofs the kernel checks. λHoare depends on LHL at <code>1cd8c69</code> and never modifies it.</p>
       <p><a href="https://arxiv.org/abs/2612.19763">Paper (arXiv:2612.19763)</a> · <a href="https://research.meta.ai/blog/code-proof-for-everybody">Blog: Code proof for everybody</a> · <a href="https://github.com/facebookresearch/leanified-hoare-logic">Code</a></p></div>
     <div class="card"><span class="tag">Engine</span>
       <h3>ELPI and lean-elpi</h3>
@@ -175,6 +204,8 @@ theorem sum_holds
       <h3>Foundational Proof Certificates</h3>
       <p>The certificate approach follows Chihani, Miller and Renaud.</p></div>
   </div>
+  <p>The project's first paper is out as a preprint: <a href="papers.html"><em>Hoare Logic as Clauses</em></a>,
+    DOI <a href="https://doi.org/10.5281/zenodo.25303799">10.5281/zenodo.25303799</a>. P2, on Rust, is planned.</p>
   <p class="tag" style="margin-top:14px">λHoare is an independent project. It is not affiliated with or endorsed by Meta.</p>
 </section>
 
