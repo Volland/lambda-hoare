@@ -735,6 +735,7 @@ import NoAxioms
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.adler32.hash_holds
 /-- info: 'LambdaHoare.Rust.Out.adler32.do1_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.adler32.do1_holds
+-- @tg: verifies:: [[openspec:rs-std-contracts#Crate case studies#adler32 update is panic-free and computes one Adler-32 step]]
 /-- info: 'LambdaHoare.Rust.Out.adler32.update_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.adler32.update_holds
 /-- info: 'LambdaHoare.Rust.Out.adler32.remove_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/

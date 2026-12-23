@@ -15,10 +15,10 @@ pred lh.rs.std.contract o:string, o:list string, o:string, o:list string.
 /* @tg: implements:: [[openspec:rs-std-contracts#Path mapping]] */
 % Std.Vec.new — Std/Vec.lean
 lh.rs.std.contract "alloc::vec::Vec::<T>::new" [_] "Vec.new" [].
-% Std.Vec.with_capacity — Std/Vec.lean
-lh.rs.std.contract "alloc::vec::Vec::<T>::with_capacity" [_] "Vec.with_capacity" [].
-% Std.Vec.push — Std/Vec.lean
-lh.rs.std.contract "alloc::vec::Vec::<T>::push" [_] "Vec.push" [].
+% Std.Vec.with_capacity — Std/Vec.lean (integers only: the bound on the capacity is in bytes)
+lh.rs.std.contract "alloc::vec::Vec::<T>::with_capacity" [T] "Vec.with_capacity" [T] :- lh.rs.std.int T.
+% Std.Vec.push — Std/Vec.lean (integers only)
+lh.rs.std.contract "alloc::vec::Vec::<T>::push" [T] "Vec.push" [T] :- lh.rs.std.int T.
 % Std.Vec.pop — Std/Vec.lean
 lh.rs.std.contract "alloc::vec::Vec::<T>::pop" [_] "Vec.pop" [].
 

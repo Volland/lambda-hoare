@@ -19,8 +19,9 @@ What supports a contract:
 
 | contract | Rust function | answer |
 |---|---|---|
-| `Vec.new`, `Vec.with_capacity` | `Vec::new`, `Vec::with_capacity` | the empty vector |
-| `Vec.push` | `Vec::push` | the element is appended, unit result |
+| `Vec.new` | `Vec::new` | the empty vector |
+| `Vec.with_capacity` | `Vec::with_capacity`, integer elements | the empty vector; `pre` excludes capacities over `isize::MAX` bytes |
+| `Vec.push` | `Vec::push`, integer elements | the element is appended, unit result; `pre` leaves room for the capacity to double |
 | `Vec.pop` | `Vec::pop` | the last element, or `None` when empty |
 | `Option.unwrap`, `Result.unwrap` | `unwrap` | the value; `pre` excludes `None` and `Err` |
 | `Option.unwrap_or`, `Result.unwrap_or` | `unwrap_or` | the value or the default |
@@ -31,7 +32,7 @@ What supports a contract:
 | `abs` | `abs`, on signed types | the absolute value; `pre` excludes `MIN` |
 | `Cmp.min`, `Cmp.max` | `core::cmp::min`, `core::cmp::max` on integers | the smaller, the larger |
 
-Not modelled: capacity, allocation failure, and the time or memory a call takes.
+Not modelled: allocation failure (the program aborts), the effects of dropping a value, and the time or memory a call takes.
 
 ## Using them
 
@@ -56,12 +57,14 @@ The error `no assumed contract for <path> (called in <function> at <span>)` name
    one line, as for the contracts already there.
 3. **Path.** Add one clause to `rust/elpi/lh_rs_std.elpi`, headed by the contract's name. The path is
    the one in the error message.
-4. **Conformance.** Add a test to `rust/tests/std-conformance/tests/events.rs` and run
+4. **Panics.** Read the "Panics" section of the function's documentation, and make the generator draw
+   calls at that limit. The first `with_capacity` was wrong there and passed every recorded event.
+5. **Conformance.** Add a test to `rust/tests/std-conformance/tests/events.rs` and run
    `python3 -I scripts/run-std-conformance.py`. It fails for a mapped contract without events. When an
    event fails, the real `std` wins: fix the contract, and keep the event in `events/regressions/`.
-5. **Mapping test.** Call the function in `rust/tests/fixtures/r4` and translate it again.
-6. **Audit.** Add the theorems to `rust/tests/Axioms.lean`.
-7. **Review.** Add a line to the checklist below, and leave its box empty for the reviewer.
+6. **Mapping test.** Call the function in `rust/tests/fixtures/r4` and translate it again.
+7. **Audit.** Add the theorems to `rust/tests/Axioms.lean`.
+8. **Review.** Add a line to the checklist below, and leave its box empty for the reviewer.
 
 <a id="limits"></a>
 ## Limits
@@ -81,11 +84,14 @@ For each contract, the reviewer compares the model with the documentation of the
 asks: is the result right for every argument `pre` admits? Does `pre` exclude every call that
 panics? Is anything promised that `std` does not document?
 
-**Status: not reviewed yet.** An empty box means that nobody has reviewed the contract.
+**Status: reviewed by the agent on 2026-12-23, not by a person.** An empty box means that no person has
+reviewed the contract. The agent read each model against the documentation and source of `std` and
+found two wrong bounds, in `with_capacity` and `push`, now fixed. It found nothing wrong in the others.
+It also assumes a 64-bit target (`usize` has 64 bits in the semantics).
 
 - [ ] `Vec.new` (`Std/Vec.lean`)
-- [ ] `Vec.with_capacity`: says nothing about capacity, or about a capacity the allocator refuses
-- [ ] `Vec.push`: `pre` keeps the length below `2^63`
+- [ ] `Vec.with_capacity`: at most `isize::MAX` bytes; an allocation that fails is not modelled
+- [ ] `Vec.push`: `(len + 1) * 2 * size < 2^63`
 - [ ] `Vec.pop`
 - [ ] `Option.unwrap` (`Std/Option.lean`)
 - [ ] `Option.unwrap_or`

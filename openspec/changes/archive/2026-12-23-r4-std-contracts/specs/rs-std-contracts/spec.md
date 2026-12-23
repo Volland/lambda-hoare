@@ -58,15 +58,15 @@ The command `#lh_rs_assumptions <theorem>` SHALL print the contracts in the theo
 
 #### Scenario: Assumptions of push2
 - **WHEN** `#lh_rs_assumptions push2_holds` runs under `#guard_msgs`
-- **THEN** it prints `assumed: LambdaHoare.Rust.Std.Vec.push (alloc::vec::Vec::<T>::push, rustc <pinned>)` and nothing else
+- **THEN** it prints `assumed: LambdaHoare.Rust.Std.Vec.push u32 (alloc::vec::Vec::<u32>::push, rustc <pinned>)` and nothing else
 
 ### Requirement: Crate case studies
 The project SHALL verify two or three published crates that meet the selection criteria of the R4 design. For each `pub` function it SHALL record `FnHolds` with its contracts and `ext`, or a reason why the function is not done. The results SHALL be in `rust/case-studies/<crate>/REPORT.md` and `bench/results/R4.json`.
 
-#### Scenario: fnv write is panic-free and computes FNV-1a
-- **WHEN** `fnv` is selected and `FnvHasher::write` is given `#[lh::ensures(self.0 == fnv1a_fold(old(self.0), bytes))]`, with `fnv1a_fold` written via `ensures_lean` as a Lean fold over `0x100000001b3`
-- **THEN** `fnv_write_holds : FnHolds ext … write.spec` is accepted, with `ext` holding only the slice-iterator contracts it uses
-- **AND** `#print axioms fnv_write_holds` lists at most `propext`, `Classical.choice` and `Quot.sound`
+#### Scenario: adler32 update is panic-free and computes one Adler-32 step
+- **WHEN** `RollingAdler32::update(byte)` of `adler32` 1.2.0 is given a contract for a state with `a, b < 65521`: `a' = (a + byte) mod 65521` and `b' = (b + a') mod 65521`
+- **THEN** `update_holds : FnHolds ext … update.spec` is accepted, with `ext` holding only the `<u32 as From<u8>>::from` contract
+- **AND** `#print axioms update_holds` lists at most `propext`, `Classical.choice` and `Quot.sound`
 
 #### Scenario: Unsupported function is reported, not hidden
 - **WHEN** a case-study `pub` function takes `&dyn Hasher`

@@ -1538,7 +1538,7 @@ Assumed `std` contracts are data over trace events, each with a check, a check-i
 - motivated_by:: [[glossary#Assumed contract]]
 - motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
 
-Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/r4-std-contracts/`).
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`).
 
 ## std conformance by recorded events
 
@@ -1547,7 +1547,7 @@ Each contract is checked on events recorded from the real `std`, natively and un
 - motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
 - motivated_by:: [[decisions#Charon front end with an ELPI translator]]
 
-Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/r4-std-contracts/`).
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`).
 
 ## Case studies are adler2 and adler32
 
@@ -1555,7 +1555,7 @@ R4 verifies `adler2` 2.0.1 and `adler32` 1.2.0, chosen by the criteria written i
 
 - motivated_by:: [[decisions#Rust scope is real crates]]
 
-Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/r4-std-contracts/`). Chosen by the owner after the inspection below.
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`). Chosen by the owner after the inspection below.
 
 The criteria: published, `#![forbid(unsafe_code)]`, only `std` and `core`, at most about 2,000 lines, mostly integers, slices and structs, at least five `pub` functions. About 30 crates were screened on 2026-12-23.
 
@@ -1571,4 +1571,13 @@ The translator replaces a read of a `const` whose initializer is one integer lit
 
 - motivated_by:: [[decisions#Rust scope is real crates]]
 
-Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/r4-std-contracts/`). Added to R4 by the owner. The translator is untrusted and the signature is unchanged; conformance runs check the value.
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`). Added to R4 by the owner. The translator is untrusted and the signature is unchanged; conformance runs check the value.
+
+## Contracts for functions on shared references wait
+
+`std` functions that take or return `&` (`len`, `is_some`, slice iterators, range indexing) get no contract in R4. They wait for a separate, reviewed change of the trusted signature.
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+
+Status: accepted, 2026-12-23, by the agent on the owner's delegation. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`). An opaque call sees a `&` argument as a loan, not the value behind it, so a contract could say nothing. The cost: `update_buffer`, the main loop of `adler32`, stays unverified.

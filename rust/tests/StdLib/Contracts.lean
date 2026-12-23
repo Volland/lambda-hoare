@@ -14,14 +14,15 @@ namespace LambdaHoare.Rust.Std
 
 -- @tg: verifies:: [[openspec:rs-std-contracts#Assumed contract library#Vec::push contract]]
 /-- `Vec.push`: the vector behind `&mut self` grows by `x` at the end, and the result is unit. -/
-example {l : Num} {es x : Val} {r : Ret} {o : Val}
-    (h : Vec.push.post (vlist [.v_mborrow l (.v_array es), x]) r o) (hl : isList es = true)
-    (hn : es.len + 1 < 2 ^ 63) :
+example {t : Ity} {l : Num} {es x : Val} {r : Ret} {o : Val}
+    (h : (Vec.push t).post (vlist [.v_mborrow l (.v_array es), x]) r o) (hl : isList es = true)
+    (hn : (es.len + 1) * 2 * Vec.bytes t < 2 ^ 63) :
     r = .r_val unit ∧ ∃ es', o = vlist [.v_array es'] ∧ toList es' = toList es ++ [x] :=
   Vec.push_post h hl hn
-example : Val → Ret → Val → Bool := Vec.push.check
-example (a : Val) (r : Ret) (o : Val) :
-    Vec.push.check a r o = true ↔ (Vec.push.pre a → Vec.push.post a r o) := Vec.push.check_iff a r o
+example : Ity → Val → Ret → Val → Bool := Vec.push.check
+example (t : Ity) (a : Val) (r : Ret) (o : Val) :
+    Vec.push.check t a r o = true ↔ ((Vec.push t).pre a → (Vec.push t).post a r o) :=
+  Vec.push.check_iff t a r o
 
 -- @tg: verifies:: [[openspec:rs-std-contracts#Assumed contract library#Option::unwrap contract]]
 /-- `Option.unwrap` may be called exactly on `Some v` (variant 1), and returns `v`. -/
@@ -33,11 +34,11 @@ example {v : Val} {r : Ret} {o : Val}
 
 -- @tg: verifies:: [[openspec:rs-std-contracts#Contracts are satisfiable#push is satisfiable]]
 /-- Every call `Vec.push.pre` admits has an allowed outcome: the longer vector. -/
-example (l : Num) (es x : Val) (hl : isList es = true) (hn : es.len + 1 < 2 ^ 63) :
-    Vec.push.post (vlist [.v_mborrow l (.v_array es), x]) (.r_val unit)
+example (t : Ity) (l : Num) (es x : Val) (hl : isList es = true) (hn : (es.len + 1) * 2 * Vec.bytes t < 2 ^ 63) :
+    (Vec.push t).post (vlist [.v_mborrow l (.v_array es), x]) (.r_val unit)
       (vlist [.v_array (vlist (toList es ++ [x]))]) := by
   intro v o' h
-  have : Vec.pushF (vlist [.v_mborrow l (.v_array es), x]) = some (unit,
+  have : Vec.pushF t (vlist [.v_mborrow l (.v_array es), x]) = some (unit,
       vlist [.v_array (vlist (toList es ++ [x]))]) := by
     show (if _ then _ else _) = _; rw [ite_eq_left ⟨hl, hn⟩]
   rw [this] at h; cases h; exact ⟨rfl, rfl⟩
@@ -65,21 +66,21 @@ def all.ext : ExtContract := std_ext% all.opaques
 @[reducible] def push2.spec : Spec where
   pre args := ArgsTy args [.mut (.slice (.int .u32))] ∧
     (match args with
-     | [.mut (.v_array es)] => Std.isList es = true ∧ es.len + 1 < 2 ^ 63
+     | [.mut (.v_array es)] => Std.isList es = true ∧ (es.len + 1) * 2 * Std.Vec.bytes .u32 < 2 ^ 63
      | _ => False)
   post args _ fs := match args, fs with
     | [.mut (.v_array es)], [some (.v_array es')] =>
         Std.toList es' = Std.toList es ++ [.v_int .u32 (Std.ofNat 32 2)]
     | _, _ => False
 def push2.ext : ExtContract := std_ext% push2.opaques
-/-- `push2` appends `2`, for a vector of any length, given the contract of `Vec::push`. -/
+/-- `push2` appends `2`, for a vector of any length whose doubled size fits `isize::MAX` bytes, given the contract of `Vec::push`. -/
 theorem push2_holds : FnHolds push2.ext push2.table push2.id push2.spec := by lh_rs_wp
 -- @tg: verifies:: [[openspec:rs-std-contracts#Contracts are hypotheses, never axioms#Axiom audit of a case-study theorem]]
 /-- info: 'LambdaHoare.Rust.Out.r4_fixtures.push2_holds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms push2_holds
 
 -- @tg: verifies:: [[openspec:rs-std-contracts#Assumption report#Assumptions of push2]]
-/-- info: assumed: LambdaHoare.Rust.Std.Vec.push (alloc::vec::Vec::<T>::push, rustc nightly-2026-11-25) -/
+/-- info: assumed: LambdaHoare.Rust.Std.Vec.push u32 (alloc::vec::Vec::<u32>::push, rustc nightly-2026-11-25) -/
 #guard_msgs in #lh_rs_assumptions push2_holds
 
 @[reducible] def unwrap_it.spec : Spec where

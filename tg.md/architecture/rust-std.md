@@ -14,7 +14,7 @@ How a proof about a crate's code uses `std`: a library of assumed contracts, a m
 - defines:: [[openspec:rs-std-contracts#Contracts are satisfiable]]
 - defines:: [[openspec:rs-std-contracts#Contracts are hypotheses, never axioms]]
 
-The shape is [[decisions#Contracts are data over trace events]]. `rust/tests/NoAxioms.lean` walks the environment and finds no axiom in the sub-package. `rust/docs/std.md` lists the contracts, how to add one, and the review checklist, which only a person ticks.
+The shape is [[decisions#Contracts are data over trace events]]. `rust/tests/NoAxioms.lean` walks the environment and finds no axiom in the sub-package. `rust/docs/std.md` lists the contracts, how to add one, and the review checklist, which only a person ticks: so far only the agent has reviewed them.
 
 ## Path mapping
 
@@ -29,7 +29,7 @@ The map is untrusted: a wrong clause changes the `ext` in the theorem's statemen
 
 An opaque call sees a `&` argument as a loan, never the value behind it. So `len`, `is_some`, slice iterators and range indexing have no contract.
 
-Changing this means changing the trusted signature, which needs its own reviewed change. Until then the main loops of both case studies stay out of reach.
+Changing this means changing the trusted signature: [[decisions#Contracts for functions on shared references wait]]. Until then the main loops of both case studies stay out of reach.
 
 ## Std conformance
 

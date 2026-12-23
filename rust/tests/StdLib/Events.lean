@@ -20,6 +20,19 @@ def Vec.pop_draft.check : Val → Ret → Val → Bool := (computes_checked popD
 /-- error: std conformance: Std.Vec.pop_draft fails on event #0 {"args":[{"mut":{"vec":[]}}],"outs":[{"vec":[]}],"ret":{"adt":[0,[]]}} (1 of 1 fail) — the real std wins; fix the contract -/
 #guard_msgs in #lh_rs_check_events Vec.pop_draft "tests/std-conformance/events/regressions/vec_pop_empty.json"
 
+/-- info: std conformance: Std.Vec.with_capacity: 2 events pass, 1 of them inside pre (tested, not proved complete) -/
+#guard_msgs in #lh_rs_check_events (Vec.with_capacity .u32) "tests/std-conformance/events/regressions/vec_with_capacity_overflow.json"
+
+/-- The library's first `with_capacity`, which allowed every capacity: the real one panics above
+`isize::MAX` bytes. Found in review, since the first recordings had small capacities only. -/
+def Vec.with_capacity_draftF : Val → Option (Val × Val)
+  | .v_cons (.v_int .usize _) .v_nil => some (.v_array .v_nil, .v_nil)
+  | _ => none
+def Vec.with_capacity_draft : Contract := computes with_capacity_draftF
+def Vec.with_capacity_draft.check : Val → Ret → Val → Bool := (computes_checked with_capacity_draftF).check
+/-- error: std conformance: Std.Vec.with_capacity_draft fails on event #1 {"args":[{"usize":"18446744073709551615"}],"outs":[],"ret":"panic"} (1 of 2 fail) — the real std wins; fix the contract -/
+#guard_msgs in #lh_rs_check_events Vec.with_capacity_draft "tests/std-conformance/events/regressions/vec_with_capacity_overflow.json"
+
 /-- A contract whose `pre` admits no recorded call has not been tested. -/
 def Vec.pop_none : Contract := computes fun _ => none
 def Vec.pop_none.check : Val → Ret → Val → Bool := (computes_checked fun _ => none).check

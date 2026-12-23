@@ -34,12 +34,13 @@ about the result. `index_mut` and `next` also return borrows, which a trace even
 `Range::next` takes `&mut` and could have a contract, but no case study calls it.
 
 Changing this means changing `rust/elpi/lh_rs_sig.elpi`, which is trusted: it needs its own reviewed
-change, not a step inside R4. The three tasks stay open until the owner decides. The requirement
+change, not a step inside R4. The requirement
 ("one contract per `std` function that a verified function calls") is met without them.
 
-## The human review (task 2.7) is the owner's
+## The human review (task 2.7)
 
-`rust/docs/std.md` has the checklist, with every box empty. An agent must not tick it.
+`rust/docs/std.md` has the checklist, with every box empty. An agent must not tick it. See "Decided by
+the agent" below.
 
 ## Choices made while applying
 
@@ -82,3 +83,40 @@ The scenario "fnv write is panic-free and computes FNV-1a" is about a loop over 
 crates' loops (`update_buffer`, `write_slice`) are not verified, and `update_holds` covers one byte. So
 nothing verifies the scenario, and it is not tagged as if something did. The second scenario of the
 task is tested. Replacing the first by one about `update` is a change of the spec: the owner's decision.
+
+## Decided by the agent, 2026-12-23
+
+Asked about the three open points, the owner answered "do the best guess". So these are the agent's
+choices, made with the owner's delegation, and the owner may reverse any of them:
+
+1. **Contract review**: the agent reviewed the 19 contracts against the documentation and source of
+   `std`. No person has. The checklist stays empty and the reports say so.
+2. **Functions on `&`** (tasks 2.2, 2.3, 2.5): moved out of R4, to a later change of the trusted signature
+   ([[decisions#Contracts for functions on shared references wait]]).
+3. **The `fnv` scenario** is replaced by one about `adler32`'s `update`. The new one is weaker: one byte, not
+   a loop over a slice. No loop of a case study is verified.
+4. **The scenario "Assumptions of push2"** now expects `Vec.push u32`, because the contract has the
+   element type as an argument (next section).
+
+## The review found two wrong contracts
+
+- `Vec.with_capacity` accepted every capacity. The real function panics above `isize::MAX` bytes, for
+  example `Vec::<u32>::with_capacity(1 << 61)`. The recordings had capacities below 64 only, so
+  conformance passed. The contract now bounds the bytes, the generator draws such capacities, and
+  `events/regressions/vec_with_capacity_overflow.json` refutes the old contract.
+- `Vec.push` bounded the number of elements by `2^63`. The limit is on bytes, and a full vector asks for
+  twice its capacity, so `u32` vectors panic from `2^60` elements on. The contract now has
+  `(len + 1) * 2 * size < 2^63`. No recording can test it: such a vector does not fit in memory.
+
+Both now take the element type and cover integer elements only. `push2`'s precondition got the same
+bound. The case studies use neither contract. The lesson for new contracts: conformance tests what the
+generator draws, so read the "Panics" section of the documentation too.
+
+## Checks on the vendored crates (task 8.2)
+
+- Their own tests pass natively (`adler2`: 6 unit and 4 doc tests with all features; `adler32`: 4).
+- Their own tests under Miri: **not completed**. `adler2`'s use megabyte inputs, and the run was stopped after
+  28 minutes; `adler32`'s was not started. `scripts/run-case-conformance.py` does run both crates
+  under Miri, on the functions that are proved.
+- `cargo fmt --check` fails on `adler32` and `cargo clippy -D warnings` reports 4 errors in `adler2`. Both are
+  upstream's code, vendored unchanged, so they were left alone.

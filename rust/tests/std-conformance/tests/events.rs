@@ -39,15 +39,21 @@ fn vec_new() {
 
 #[test]
 fn vec_with_capacity() {
-    record("vec_with_capacity", "Vec.with_capacity", |rng| {
-        let n = rng.below(64);
+    record("vec_with_capacity", "Vec.with_capacity .u32", |rng| {
+        // above `isize::MAX` bytes the call panics before it allocates; what lies between is not
+        // called, since the allocator would refuse it and abort
+        let n = if rng.below(4) == 0 {
+            rng.pick(&[1 << 61, usize::MAX / 4, usize::MAX - 1, usize::MAX])
+        } else {
+            rng.below(64)
+        };
         pure(vec![n.v()], call(|| Vec::<u32>::with_capacity(n)))
     });
 }
 
 #[test]
 fn vec_push() {
-    record("vec_push", "Vec.push", |rng| {
+    record("vec_push", "Vec.push .u32", |rng| {
         let (mut v, x) = (draw_vec(rng), u32::draw(rng));
         let args = vec![V::Mut(Box::new(v.v())), x.v()];
         let ret = call(|| v.push(x));

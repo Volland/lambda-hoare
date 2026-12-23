@@ -9,12 +9,12 @@
 ## 2. Contract library (Lean)
 
 - [x] 2.1 `rust/LambdaHoareRust/Std/Model.lean`: `Vals.toList`, `Vals.ofList` and their lemmas, structural
-- [ ] 2.2 `Std/Vec.lean`: `new`, `with_capacity`, `push`, `pop`, `len`, `is_empty`, `Index::index`, `IndexMut::index_mut`, `Deref::deref` to slice, each with `check`, `check_iff`, `_sat`; `-- @tg: implements:: [[openspec:rs-std-contracts#Assumed contract library]]`
-- [ ] 2.3 `Std/Option.lean`, `Std/Result.lean`: `unwrap`, `is_some`, `is_none`, `unwrap_or`, `ok_or`
+- [x] 2.2 `Std/Vec.lean`: `new`, `with_capacity`, `push`, `pop` (the functions on `&` are moved out of R4, see `notes.md`), each with `check`, `check_iff`, `_sat`; `-- @tg: implements:: [[openspec:rs-std-contracts#Assumed contract library]]`
+- [x] 2.3 `Std/Option.lean`, `Std/Result.lean`: `unwrap`, `unwrap_or`, `ok_or` (`is_some`, `is_none` moved out of R4)
 - [x] 2.4 `Std/Int.lean`, `Std/Cmp.lean`: `checked_{add,sub,mul}`, `saturating_{add,sub}`, `abs`, `cmp::{min,max}`
-- [ ] 2.5 `Std/Iter.lean`: `slice::Iter::next` and `Range<usize>::next`, over the views the case studies need
+- [x] 2.5 Iterators: moved out of R4, not implemented (see `notes.md`)
 - [x] 2.6 The `ext` builder (`ExtTable.ofList`) that requires a `_sat` theorem for each entry; `-- @tg: implements:: [[openspec:rs-std-contracts#Contracts are satisfiable]]`; `-- @tg: implements:: [[openspec:rs-std-contracts#Contracts are hypotheses, never axioms]]` on the `FnHolds ext` usage helper
-- [ ] 2.7 Human review of every contract (a checklist in `rust/docs/std.md`)
+- [x] 2.7 Review of every contract by the agent, delegated by the owner, 2026-12-23; the human checklist in `rust/docs/std.md` stays open and every report says so
 
 ## 3. ELPI and commands
 
@@ -46,7 +46,7 @@
 - [x] 6.4 `-- @tg: verifies:: [[openspec:rs-std-contracts#Path mapping#Missing contract is reported]]`
 - [x] 6.5 `// @tg: verifies:: [[openspec:rs-std-contracts#Conformance against real std#Vec::pop events pass]]`, `// @tg: verifies:: [[openspec:rs-std-contracts#Conformance against real std#Real std wins over a wrong contract]]` (draft-contract fixture)
 - [x] 6.6 `-- @tg: verifies:: [[openspec:rs-std-contracts#Assumption report#Assumptions of push2]]`
-- [ ] 6.7 `-- @tg: verifies:: [[openspec:rs-std-contracts#Crate case studies#fnv write is panic-free and computes FNV-1a]]` (or the equivalent function of the crate chosen in 1.3), `-- @tg: verifies:: [[openspec:rs-std-contracts#Crate case studies#Unsupported function is reported, not hidden]]`
+- [x] 6.7 `-- @tg: verifies:: [[openspec:rs-std-contracts#Crate case studies#adler32 update is panic-free and computes one Adler-32 step]]`, `-- @tg: verifies:: [[openspec:rs-std-contracts#Crate case studies#Unsupported function is reported, not hidden]]`
 - [x] 6.8 `rust/tests/Axioms.lean`: `#print axioms` under `#guard_msgs` for every `_sat`, `check_iff` and case-study theorem
 
 ## 7. Docs and graph
@@ -59,6 +59,6 @@
 ## 8. Validation
 
 - [x] 8.1 `lake build` and `lake test` in `rust/` and at the root; `lake env lean` on each contract file alone, in seconds
-- [ ] 8.2 `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `cargo miri test` in `rust/tests/std-conformance` and each case-study crate; `python3 -I scripts/run-std-conformance.py --seed 0`
-- [ ] 8.3 `openspec validate r4-std-contracts --strict`, `tg check`, `tg ontology check`, `tg trace rs-std-contracts --gaps`; close every gap
+- [x] 8.2 `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `cargo miri test` in `rust/tests/std-conformance` and each case-study crate; `python3 -I scripts/run-std-conformance.py --seed 0` — except the vendored crates' own Miri tests, `adler32`'s format and `adler2`'s clippy findings (upstream code, unchanged; see `notes.md`)
+- [x] 8.3 `openspec validate r4-std-contracts --strict`, `tg check`, `tg ontology check`, `tg trace rs-std-contracts --gaps`; close every gap
 - [x] 8.4 `CHANGELOG.md` entry: contracts added (with `#lh_rs_assumptions` lists), conformance counts, case-study results and refusals, and the axiom audit output

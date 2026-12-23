@@ -21,7 +21,7 @@
   "u32_from_u8"
  ],
  "errors": [],
- "events": 20201,
+ "events": 20203,
  "files": [
   {
    "contract": "abs .i128",
@@ -618,25 +618,31 @@
    "inside_pre": 200
   },
   {
-   "contract": "Vec.push",
+   "contract": "Vec.push .u32",
    "events": 200,
    "file": "vec_push.json",
    "inside_pre": 200
   },
   {
-   "contract": "Vec.with_capacity",
+   "contract": "Vec.with_capacity .u32",
    "events": 200,
    "file": "vec_with_capacity.json",
-   "inside_pre": 200
+   "inside_pre": 149
   },
   {
    "contract": "Vec.pop",
    "events": 1,
    "file": "vec_pop_empty.json",
    "inside_pre": 1
+  },
+  {
+   "contract": "Vec.with_capacity .u32",
+   "events": 2,
+   "file": "vec_with_capacity_overflow.json",
+   "inside_pre": 1
   }
  ],
- "inside_pre": 19926,
+ "inside_pre": 19876,
  "miri": "nightly-2026-11-25",
  "seed": 0
 }

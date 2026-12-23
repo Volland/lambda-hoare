@@ -25,10 +25,10 @@
    "u32_from_u16",
    "u32_from_u8"
   ],
-  "human_review": "pending",
+  "review": "agent only, human review pending",
   "seed": 0,
-  "events": 20201,
-  "events_inside_pre": 19926,
+  "events": 20203,
+  "events_inside_pre": 19876,
   "errors": 0,
   "runs": [
    "native",

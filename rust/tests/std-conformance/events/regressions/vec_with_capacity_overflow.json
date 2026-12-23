@@ -1,0 +1,4 @@
+{"contract":"Vec.with_capacity .u32","events":[
+{"args":[{"usize":"0"}],"outs":[],"ret":{"vec":[]}},
+{"args":[{"usize":"18446744073709551615"}],"outs":[],"ret":"panic"}
+]}

@@ -2,17 +2,18 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
-## R4 — std contracts and case studies (`r4-std-contracts`), in progress
+## R4 — std contracts and case studies (`r4-std-contracts`), 2026-12-23
 
-- **Contract library** (`rust/LambdaHoareRust/Std/`): 19 assumed contracts for `Vec`, `Option`, `Result`, integer operations and `cmp`, each with `_sat`, `check` and `check_iff`. They are hypotheses of the theorems that use them, never axioms. **The human review is still open** (`rust/docs/std.md`).
-- **No contract for functions that take `&`** (`len`, `is_some`, slice iterators, range indexing): the semantics shows an opaque call a loan, not the value behind it.
+- **Contract library** (`rust/LambdaHoareRust/Std/`): 19 assumed contracts for `Vec`, `Option`, `Result`, integer operations and `cmp`, each with `_sat`, `check` and `check_iff`. They are hypotheses of the theorems that use them, never axioms. **Reviewed by the agent only; the human review is still open** (`rust/docs/std.md`). `Vec` contracts that allocate cover integer elements.
+- **Two wrong contracts found in that review and fixed**: `Vec::with_capacity` promised no panic at any capacity, and `Vec::push` bounded elements instead of bytes. The recorded events had missed both; a panicking capacity is now recorded and kept as a regression.
+- **No contract for functions that take `&`** (`len`, `is_some`, slice iterators, range indexing): the semantics shows an opaque call a loan, not the value behind it. This waits for its own change.
 - **Commands**: `std_ext% f.opaques` builds `ext` through `rust/elpi/lh_rs_std.elpi` and refuses a contract without `_sat`; `#lh_rs_assumptions` lists what a theorem assumes; `#lh_rs_check_events` decides recorded events. A missing contract is reported with path, caller and span.
-- **Conformance against the real `std`**: 20,201 events, 19,926 of them inside `pre`, natively and under Miri, no failure (seed 0). Tested, not proved complete.
+- **Conformance against the real `std`**: 20,203 events, 19,876 of them inside `pre`, natively and under Miri, no failure (seed 0). Tested, not proved complete.
 - **Case studies**, vendored unchanged: `adler32` 1.2.0, 5 of 8 public functions proved; `adler2` 2.0.1, 3 of 6. **Neither crate's main checksum loop is verified**; each `REPORT.md` gives the reason for every function not done. The images agree with the crates on 921 seeded inputs, natively and under Miri.
 - **Assumed by the case studies**: `LambdaHoare.Rust.Std.u32_from_u8` (`update`, `remove`, `do1`) and `LambdaHoare.Rust.Std.u32_from_u16` (`checksum`); the other theorems assume nothing.
 - **A bug in the published `adler32`**: `remove` gives a wrong hash for a `size` well above 65521, confirmed by running the crate. Not reported upstream.
 - **Translator**: a `const` whose initializer is one integer literal becomes that literal (owner's decision); images list their opaque calls.
-- **Tactic**: evaluates contracts at symbolic arguments; `push2` is proved for a vector of any length. `sum_slice` now takes 30 s (587 s in R3) and `max_index` 114 s (2802 s).
+- **Tactic**: evaluates contracts at symbolic arguments; `push2` is proved for a vector of symbolic contents and length. `sum_slice` now takes 30 s (587 s in R3) and `max_index` 114 s (2802 s).
 - **Audit**: 101 new entries in `rust/tests/Axioms.lean`, none beyond `propext`, `Classical.choice`, `Quot.sound`; `rust/tests/NoAxioms.lean` walks the environment and finds no `axiom` in the sub-package.
 - The theorems are about the translated programs under our semantics, conformance-tested against rustc and Miri, not about rustc's output.
 

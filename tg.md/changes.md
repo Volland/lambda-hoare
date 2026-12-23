@@ -200,7 +200,7 @@ A reviewed library of assumed contracts for the std API, conformance-tested agai
 - cites:: [[decisions#Case studies are adler2 and adler32]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Integer constants are translated to their literal]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/r4-std-contracts/`, Track B. Status: applied in part, 2026-12-23. 19 contracts pass 20,201 events of the real `std`, natively and under Miri, which is not a proof that they are right. 8 of 14 public functions of `adler32` and `adler2` are proved; the main loops are not. Open: the owner's review of the contracts, the `std` functions that take `&`, and the spec's `fnv` scenario, which no chosen crate meets. See [[rust-std]].
+OpenSpec change `openspec/changes/archive/2026-12-23-r4-std-contracts/`, Track B. Status: archived, 2026-12-23. 19 contracts pass 20,203 events of the real `std`, natively and under Miri, which is not a proof that they are right. The agent reviewed them and fixed two; no person has. 8 of 14 public functions of `adler32` and `adler2` are proved; the main loops are not. `std` functions on `&` wait: [[decisions#Contracts for functions on shared references wait]]. See [[rust-std]].
 
 ## P1 — Paper
 
