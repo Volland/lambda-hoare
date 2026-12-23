@@ -202,6 +202,15 @@ A reviewed library of assumed contracts for the std API, conformance-tested agai
 
 OpenSpec change `openspec/changes/archive/2026-12-23-r4-std-contracts/`, Track B. Status: archived, 2026-12-23. 19 contracts pass 20,203 events of the real `std`, natively and under Miri, which is not a proof that they are right. The agent reviewed them and fixed two; no person has. 8 of 14 public functions of `adler32` and `adler2` are proved; the main loops are not. `std` functions on `&` wait: [[decisions#Contracts for functions on shared references wait]]. See [[rust-std]].
 
+
+## R1d — Values behind shared call arguments
+
+An opaque call's event shows the value behind a `&` argument, so that contracts for `Vec::is_empty`, `Option::is_some` and the like can be written.
+
+- cites:: [[decisions#Contracts for functions on shared references wait]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Safe Rust with std as contract hypotheses]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/r1d-shared-call-args/`, Track B. Status: proposed, 2026-12-23. It changes the trusted signature, so no task starts before the owner's review. Functions that return a borrow are out of scope.
 ## P1 — Paper
 
 Paper P1 drafted ahead of its results: a LaTeX source whose every measured number is read from `bench/results/*.json`, so a draft prints pending markers and a final build refuses them.
