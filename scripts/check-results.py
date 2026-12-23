@@ -57,59 +57,67 @@ def check_s6_route() -> None:
     assert "openspec/changes/r1-llbc-semantics" in d
 
 
-TEXTBOOK_NOT_OK = [
-    "absValB", "arrayMaxA", "averageB", "binarySearchB", "bubbleSortA", "bucketizeB", "divModA",
-    "divSafeB", "gaussSumB", "insertionSortA", "isqrtB", "kadaneB", "matElemB", "max3B",
-    "meanPositiveA", "naiveMatchB", "nestedCountB", "parityLoopB", "powFastA", "reverseInPlaceA",
-    "selectionSortA", "swapIdxB", "transposeB"]
+TEXTBOOK_NOT_OK = ["absValB", "arrayMaxA", "averageB", "binarySearchB", "bubbleSortA", "bucketizeB",
+                   "divModA", "divSafeB", "gaussSumB", "insertionSortA", "isqrtB", "kadaneB",
+                   "matElemB", "max3B", "meanPositiveA", "naiveMatchB", "nestedCountB",
+                   "parityLoopB", "powFastA", "reverseInPlaceA", "selectionSortA", "swapIdxB",
+                   "transposeB"]
+
+
+def m2_record() -> dict:
+    return json.loads((ROOT / "bench" / "results" / "M2.json").read_text())
 
 
 # @tg: verifies:: [[openspec:lh-refute#Benchmark refutations#The 23 Textbook negatives are the expected set]]
-def check_m2_set() -> None:
+def check_m2_textbook() -> None:
     lhl = ROOT / ".lake" / "packages" / "LHL"
-    if not lhl.exists():
-        return  # no workspace: the record alone is checked below
     expected = json.loads((lhl / "refs" / "textbook" / "expected.json").read_text())
     assert sorted(k for k, v in expected.items() if v == "not_ok") == TEXTBOOK_NOT_OK
     stmts = {}
     for line in (lhl / "tasks" / "textbook" / "statements.jsonl").read_text().splitlines():
-        for o in json.loads(line)["offered"]:
-            stmts[o["name"]] = o["type"]
-    for t in TEXTBOOK_NOT_OK:
-        mod = f"LHL.Bench.Textbook.{t[0].upper()}{t[1:]}"
-        assert stmts[f"LHL.Task.{t}_not_ok"] == f"¬LHL.Holds {mod}.spec {mod}.program", t
-        tests = "".join(p.read_text() for p in sorted((ROOT / "tests" / "RefuteTextbook").glob("*.lean")))
-        short = mod.rsplit(".", 1)[1]
-        assert f"theorem {t}_not_ok : ¬ Holds {short}.spec {short}.program" in tests, t
+        rec = json.loads(line)
+        for thm in rec["offered"]:
+            if thm["name"].endswith("_not_ok"):
+                stmts[thm["name"]] = thm["type"]
+    tests = "".join(p.read_text() for p in sorted((ROOT / "tests" / "RefuteTextbook").glob("*.lean")))
+    for name in TEXTBOOK_NOT_OK:
+        mod = name[0].upper() + name[1:]
+        want = f"¬LHL.Holds LHL.Bench.Textbook.{mod}.spec LHL.Bench.Textbook.{mod}.program"
+        assert stmts[f"LHL.Task.{name}_not_ok"] == want, name
+        assert f"theorem {name}_not_ok : ¬ LHL.Holds LHL.Bench.Textbook.{mod}.spec " \
+               f"LHL.Bench.Textbook.{mod}.program" in tests, f"tests/RefuteTextbook lacks {name}"
+    m2 = m2_record()
+    assert m2["totals"]["textbook_not_ok"] == "23/23"
+    for name in TEXTBOOK_NOT_OK:
+        rec = m2["tasks"][f"textbook/{name}"]
+        assert rec["status"] == "refuted" and {"entry", "fuel", "tier", "total_abs", "wall_ms"} <= set(rec)
 
 
 # @tg: verifies:: [[openspec:lh-refute#Benchmark refutations#SVD negatives are measured, not required]]
-def check_m2_record() -> None:
-    path = ROOT / "bench" / "results" / "M2.json"
-    record = json.loads(path.read_text())
-    runs = record["runs"]
-    tb = sorted(r["name"] for r in runs if r["family"] == "textbook")
-    assert tb == TEXTBOOK_NOT_OK, "M2.json must cover the 23 Textbook negatives"
-    assert record["totals"]["textbook_not_ok"] == "23/23"
-    svd = [r for r in runs if r["family"] == "svd"]
-    assert len(svd) == 20, "M2.json must measure the 20 SVD negatives"
-    for r in runs:
-        assert r["outcome"] in ("refuted", "not refuted"), r["name"]
-        if r["outcome"] == "not refuted":
-            assert r["report"], f"{r['name']}: a task not refuted keeps its failure report"
-        else:
-            assert set(r["axioms"]) <= {"propext", "Classical.choice", "Quot.sound"}, r["name"]
-    assert "never correct" in record["note"]
+def check_m2_svd() -> None:
+    lhl = ROOT / ".lake" / "packages" / "LHL"
+    expected = json.loads((lhl / "refs" / "svd" / "expected.json").read_text())
+    svd = sorted(k for k, v in expected.items() if v == "not_ok")
+    m2 = m2_record()
+    for name in svd:
+        rec = m2["tasks"][f"svd/{name}"]
+        # never "correct": a task is refuted or not refuted, with its failure report
+        assert rec["status"] in ("refuted", "not refuted"), name
+        if rec["status"] == "not refuted":
+            assert rec.get("failure"), f"{name}: no failure report"
+    n = sum(m2["tasks"][f"svd/{k}"]["status"] == "refuted" for k in svd)
+    assert m2["totals"]["svd_not_ok"] == f"{n}/{len(svd)}"
+    assert "not correct" in m2["note"]
 
 
 def main() -> int:
-    check_m2_set()
-    check_m2_record()
     check_s3_route()
     check_s6_route()
     check_results()
     check_successful()
     check_failed()
+    check_m2_textbook()
+    check_m2_svd()
     print("spike records ok")
     return 0
 

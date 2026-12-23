@@ -10,5 +10,6 @@ pub mod charon;
 pub mod cli;
 pub mod diag;
 pub mod jterm;
+pub mod opaque;
 pub mod spec;
 pub mod translate;

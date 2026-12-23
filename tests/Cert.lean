@@ -2,7 +2,7 @@ import LHL.WP.WPHelpers
 import LambdaHoare.WP
 import LambdaHoare.Hoare
 import LambdaHoare.Audit
-import RefuteCheck
+import Expect
 import arrayMax
 import clampProg
 import searchProg

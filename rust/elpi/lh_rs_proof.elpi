@@ -1,0 +1,90 @@
+% λHoare Rust proof planner: the `Wp` rule (rust/LambdaHoareRust/Proof/Wp.lean) for each statement
+% of a body, one clause per rule. Loaded after rust/elpi/lh_rs_sig.elpi by `lh_rs_wp`
+% (Proof/Plan.lean), never exported to Lean: it is untrusted. Its answer, a `plan`, is run by
+% Proof/Tactic.lean, where each rule's premises are closed and the kernel checks the result.
+%
+% `wpplan S K0 K1 P`: `P` proves `Wp F Γ S Q St` for any `Q` and `St` the rules' premises allow;
+% `K0`/`K1` number the loops in pre-order (the certificate's invariant indices). A sequence's
+% assertion `M` is not part of the plan: it is `fun τ => Wp F Γ B Q τ`, found by Lean's
+% higher-order pattern unification when `Wp.seq` is applied.
+
+/* @tg: implements:: [[openspec:rs-proof#Proof plans built in ELPI]] */
+rname : type.
+r_nop : rname.
+r_assign : rname.
+r_live : rname.
+r_dead : rname.
+r_mention : rname.
+r_drop : rname.
+r_assert : rname.
+r_brk : rname.
+r_cont : rname.
+r_ret : rname.
+r_call_rel : rname.
+r_call : rname.
+r_switch : rname.
+r_switchd : rname.
+r_absurd : rname.
+
+plan : type.
+plans : type.
+pl_leaf : rname -> plan.
+pl_seq : plan -> plan -> plan.
+pl_loop : num -> plan -> plan.
+pl_switch : rname -> plans -> plan.
+pl_nil : plans.
+pl_cons : plan -> plans -> plans.
+
+wpplan : stmt -> num -> num -> plan -> type.
+wpcases : stmt -> num -> num -> plans -> type.
+
+% Wp.nop — Proof/Wp.lean:L63
+wpplan_nop : wpplan s_nop K K (pl_leaf r_nop).
+% Wp.assign — Proof/Wp.lean:L65
+wpplan_assign : wpplan (s_assign P R) K K (pl_leaf r_assign).
+% Wp.live — Proof/Wp.lean:L68
+wpplan_live : wpplan (s_live N) K K (pl_leaf r_live).
+% Wp.dead — Proof/Wp.lean:L70
+wpplan_dead : wpplan (s_dead N) K K (pl_leaf r_dead).
+% Wp.mention — Proof/Wp.lean:L72
+wpplan_mention : wpplan (s_mention P) K K (pl_leaf r_mention).
+% Wp.drop — Proof/Wp.lean:L74
+wpplan_drop : wpplan (s_drop P) K K (pl_leaf r_drop).
+% Wp.assert — Proof/Wp.lean:L76
+wpplan_assert : wpplan (s_assert C E Fk) K K (pl_leaf r_assert).
+% Wp.switch — Proof/Wp.lean:L79
+wpplan_switch : wpplan (s_switch Op Cs) K0 K1 (pl_switch r_switch Ps) <- wpcases Cs K0 K1 Ps.
+% Wp.switchd — Proof/Wp.lean:L82
+wpplan_switchd : wpplan (s_switchd P T Cs) K0 K1 (pl_switch r_switchd Ps) <- wpcases Cs K0 K1 Ps.
+% Wp.seq — Proof/Wp.lean:L86
+wpplan_seq : wpplan (s_seq A B) K0 K2 (pl_seq PA PB) <- wpplan A K0 K1 PA <- wpplan B K1 K2 PB.
+% Wp.loop — Proof/Wp.lean:L89
+wpplan_loop : wpplan (s_loop B) K0 K1 (pl_loop K0 PB) <- wpplan B (s K0) K1 PB.
+% Wp.brk — Proof/Wp.lean:L92
+wpplan_brk : wpplan (s_break N) K K (pl_leaf r_brk).
+% Wp.cont — Proof/Wp.lean:L94
+wpplan_cont : wpplan (s_continue N) K K (pl_leaf r_cont).
+% Wp.ret — Proof/Wp.lean:L96
+wpplan_ret : wpplan s_return K K (pl_leaf r_ret).
+% The functions the certificate gives a contract (`Γ G = some c`): `hascontract G` facts, added by
+% `lh_rs_wp` when it loads this file.
+hascontract : num -> type.
+% Wp.call — Proof/Wp.lean:L99
+wpplan_call : wpplan (s_call G Os P) K K (pl_leaf r_call) <- hascontract G.
+% Wp.call_rel — Proof/Wp.lean:L105
+wpplan_call_rel : wpplan (s_call G Os P) K K (pl_leaf r_call_rel).
+
+% Unreachable — no Wp rule: `s_ub`, `s_panic` and `s_nomatch` fault, so a proof must show the
+% statement is not reached (its context is contradictory: `rs_inv` refutes it).
+wpplan_ub : wpplan s_ub K K (pl_leaf r_absurd).
+wpplan_panic : wpplan s_panic K K (pl_leaf r_absurd).
+wpplan_nomatch : wpplan s_nomatch K K (pl_leaf r_absurd).
+
+% WpCases.case — Proof/Wp.lean:L111
+wpcases_case : wpcases (s_case C B Rest) K0 K2 (pl_cons PB Ps) <- wpplan B K0 K1 PB <- wpcases Rest K1 K2 Ps.
+% WpCases.default — Proof/Wp.lean:L114
+wpcases_default : wpcases (s_default B) K0 K1 (pl_cons PB pl_nil) <- wpplan B K0 K1 PB.
+
+% The plan of function `G`'s body in table `F`.
+fnplan : fntable -> num -> plan -> type.
+fnplan_def : fnplan F G P <- lookup_fn F G (fd_body N B) <- wpplan B z K P.

@@ -11,9 +11,10 @@ set_option linter.unusedVariables false
   lh::ensures_lean(o = .v_adt .z .v_nil → result = .v_int .u32 (bitsN 32 0))
 -/
 @[reducible] def get_or_zero.spec : LambdaHoare.Rust.Spec where
-  pre := fun args => match args with
+  pre := fun args => ArgsTy args [(.val (.adt [List.nil, [(.int .u32)]]))] ∧
+    (fun args => match args with
     | [a_o] => let o : Val := (match a_o with | .val v | .mut v | .shr v => v); True
-    | _ => False
+    | _ => False) args
   post := fun args r fs => match args, r, fs with
     | [a_o], r, List.nil => let o : Val := (match a_o with | .val v | .mut v | .shr v => v); let result : Val := r; (o = .v_adt .z .v_nil → result = .v_int .u32 (bitsN 32 0))
     | _, _, _ => False

@@ -1,6 +1,7 @@
 # lh-proof-layer Specification
 
 ## Purpose
+
 The higher-order ELPI machinery shared by λHoare's proof methods: one clause per rule of a method's judgment, each emitting that rule's constructor term; assertions as ELPI functions over reflected states; intermediate assertions as logic variables solved by higher-order pattern unification under `pi`; residual goals handed to Lean; a check that every proof stays inside its LHL arm; and one structured error format.
 
 ## Requirements

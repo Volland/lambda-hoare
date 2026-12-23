@@ -1,0 +1,3 @@
+# Recorded on every run; only regressions/ is kept.
+/events/*.json
+/target/

@@ -165,7 +165,7 @@ lh.vc.evalb B S (lx.ap [lx.t "LHL.evalBExpr", {lh.bexpr.lx B}, S]).
 pred lh.vc.evala i:list lh.expr, i:lx, o:lx.
 lh.vc.evala As S (lx.ap [lx.t "LHL.evalArgs", {lh.exprs.lx As}, S]).
 pred lh.vc.i0 i:lx, i:lx, o:lx.
-lh.vc.i0 S VS (lx.anon [{lh.st.glob S}, VS]).
+lh.vc.i0 S VS (lx.anon [{lh.sx.glob S}, VS]).
 % `{ glob := e.state.glob, loc := l }`
 pred lh.vc.after i:lx, i:lx, o:lx.
 lh.vc.after E L (lx.ap [lx.t "LHL.State.mk", lx.ap [lx.t "LHL.State.glob", lx.ap [lx.t "LHL.Exit.state", E]], L]).
@@ -178,24 +178,24 @@ pred lh.rel i:lh.ix, i:lh.acmd, i:lx, i:lx, o:lx.
 lh.rel _ ac.skip S S1 (lx.eq S1 S).
 % rel.lassign — Vcgen/Vcgen.lean:L458
 lh.rel _ (ac.lassign X E) S S1 F :-
-  lh.vc.evale E S R, (pi v\ sigma U\ lh.st.updl S X v U, B v = lx.eq S1 U),
+  lh.vc.evale E S R, (pi v\ sigma U\ lh.sx.updl S X v U, B v = lx.eq S1 U),
   lh.vc.okthen R B F.
 % rel.gassign — Vcgen/Vcgen.lean:L459
 lh.rel _ (ac.gassign X E) S S1 F :-
-  lh.vc.evale E S R, (pi v\ sigma U\ lh.st.updg S X v U, B v = lx.eq S1 U),
+  lh.vc.evale E S R, (pi v\ sigma U\ lh.sx.updg S X v U, B v = lx.eq S1 U),
   lh.vc.okthen R B F.
 % rel.store — Vcgen/Vcgen.lean:L460
 lh.rel _ (ac.store A I E) S S1 F :-
   lh.vc.evale I S RI, lh.vc.evale E S RE,
-  (pi i\ pi v\ sigma U\ lh.st.upda S A i v U, B i v = lx.eq S1 U),
+  (pi i\ pi v\ sigma U\ lh.sx.upda S A i v U, B i v = lx.eq S1 U),
   (pi i\ lh.vc.okthen RE (B i) (G i)),
   lh.vc.okthen RI G F.
 % rel.havocL — Vcgen/Vcgen.lean:L463
 lh.rel _ (ac.havocl X) S S1 (lx.ex "v" "Int" B) :-
-  pi v\ sigma U\ lh.st.updl S X v U, B v = lx.eq S1 U.
+  pi v\ sigma U\ lh.sx.updl S X v U, B v = lx.eq S1 U.
 % rel.havocG — Vcgen/Vcgen.lean:L464
 lh.rel _ (ac.havocg X) S S1 (lx.ex "v" "Int" B) :-
-  pi v\ sigma U\ lh.st.updg S X v U, B v = lx.eq S1 U.
+  pi v\ sigma U\ lh.sx.updg S X v U, B v = lx.eq S1 U.
 % rel.assert — Vcgen/Vcgen.lean:L465
 lh.rel _ (ac.assert _) S S1 (lx.eq S1 S).
 % rel.assume — Vcgen/Vcgen.lean:L466
@@ -209,14 +209,14 @@ lh.rel _ ac.ret _ _ (lx.t "False").
 lh.rel _ (ac.retv _) _ _ (lx.t "False").
 % rel.call — Vcgen/Vcgen.lean:L470
 lh.rel (ix _ _ _ _ _ C _ _) (ac.call P As) S S1 F :- N is C + 1,
-  lh.vc.evala As S R, lh.vc.G G, lh.nm P PN, lh.st.locs S L,
+  lh.vc.evala As S R, lh.vc.G G, lh.nm P PN, lh.sx.locs S L,
   (pi e\ sigma U\ lh.vc.after e L U, K e = lx.eq S1 U),
   (pi vs\ sigma I\ lh.vc.i0 S vs I,
      B vs = lx.ap [lx.t "LHL.Vcgen.callPost", G, PN, I, lx.t {lh.i2s N}, lx.lam "e" K]),
   lh.vc.okthen R B F.
 % rel.lcall — Vcgen/Vcgen.lean:L473
 lh.rel (ix _ _ _ _ _ C _ _) (ac.lcall X P As) S S1 F :- N is C + 1,
-  lh.vc.evala As S R, lh.vc.G G, lh.nm P PN, lh.nm X XN, lh.st.locs S L,
+  lh.vc.evala As S R, lh.vc.G G, lh.nm P PN, lh.nm X XN, lh.sx.locs S L,
   (pi e\ pi v\ sigma U\ lh.vc.after e (lx.ap [lx.t "LHL.upd", L, XN, v]) U,
      W e v = lx.and (lx.eq (lx.ap [lx.t "LHL.Exit.retVal", e]) (lx.ap [lx.t "some", v])) (lx.eq S1 U)),
   (pi vs\ sigma I\ lh.vc.i0 S vs I,
@@ -245,8 +245,8 @@ lh.rel (ix _ _ _ _ _ _ _ L) (ac.while I B C) S S1 (lx.and HI (lx.and HW HG)) :-
 
 pred lh.vc.join i:int, i:string, i:lx, o:lx.
 lh.vc.join N B P (lx.ap [lx.t "LHL.Vcgen.Join", lx.t {lh.i2s N}, lx.t B, P]).
-pred lh.st.locs i:lx, o:lx.
-lh.st.locs S (lx.ap [lx.t "LHL.State.loc", S]).
+pred lh.sx.locs i:lx, o:lx.
+lh.sx.locs S (lx.ap [lx.t "LHL.State.loc", S]).
 
 % ---------------------------------------------------------------------------------------------
 % Conditions: LHL's markers, conjunctions, hypotheses, binders, `OkThen` with the value ELPI
@@ -275,26 +275,26 @@ lh.vcj _ ac.skip Kont S _ (Kont S).
 % vcj.lassign — Vcgen/Vcgen.lean:L519
 lh.vcj (ix A _ _ _ _ _ _ _) (ac.lassign X E) Kont S _ (vc.at "assign" N (vc.ok R V H B)) :-
   N is A + 1, lh.val E S V H, lh.vc.evale E S R,
-  pi v\ sigma U\ lh.st.updl S X v U, B v = vc.rest (Kont U).
+  pi v\ sigma U\ lh.sx.updl S X v U, B v = vc.rest (Kont U).
 % vcj.gassign — Vcgen/Vcgen.lean:L521
 lh.vcj (ix A _ _ _ _ _ _ _) (ac.gassign X E) Kont S _ (vc.at "assign" N (vc.ok R V H B)) :-
   N is A + 1, lh.val E S V H, lh.vc.evale E S R,
-  pi v\ sigma U\ lh.st.updg S X v U, B v = vc.rest (Kont U).
+  pi v\ sigma U\ lh.sx.updg S X v U, B v = vc.rest (Kont U).
 % vcj.store — Vcgen/Vcgen.lean:L523
 lh.vcj (ix _ St _ _ _ _ _ _) (ac.store A I E) Kont S _ (vc.at "store" N (vc.ok RI VI HI B)) :-
   N is St + 1, lh.val I S VI HI, lh.val E S VE HE,
-  lh.vc.evale I S RI, lh.vc.evale E S RE, lh.st.arr S A Arr,
-  (pi i\ pi v\ sigma U\ lh.st.upda S A i v U,
+  lh.vc.evale I S RI, lh.vc.evale E S RE, lh.sx.arr S A Arr,
+  (pi i\ pi v\ sigma U\ lh.sx.upda S A i v U,
      C i v = vc.and (vc.lbl "bounds" (vc.prop (lx.and (lx.op "≤" (lx.t "(0 : Int)") i)
                 (lx.op "<" (lx.ap [lx.t "Int.toNat", i]) (lx.ap [lx.t "List.length", Arr])))))
              (vc.rest (Kont U))),
   pi i\ B i = vc.ok RE VE HE (C i).
 % vcj.havocL — Vcgen/Vcgen.lean:L527
 lh.vcj _ (ac.havocl X) Kont S _ (vc.all "v" "Int" B) :-
-  pi v\ sigma U\ lh.st.updl S X v U, B v = Kont U.
+  pi v\ sigma U\ lh.sx.updl S X v U, B v = Kont U.
 % vcj.havocG — Vcgen/Vcgen.lean:L528
 lh.vcj _ (ac.havocg X) Kont S _ (vc.all "v" "Int" B) :-
-  pi v\ sigma U\ lh.st.updg S X v U, B v = Kont U.
+  pi v\ sigma U\ lh.sx.updg S X v U, B v = Kont U.
 % vcj.assert — Vcgen/Vcgen.lean:L529
 lh.vcj (ix _ _ As _ _ _ _ _) (ac.assert B) Kont S _ (vc.at "assert" N (vc.ok R V H G)) :-
   N is As + 1, lh.bval B S V H, lh.vc.evalb B S R,
@@ -312,12 +312,12 @@ lh.vcj (ix _ _ _ _ Rt _ _ _) (ac.retv E) _ S Q (vc.at "ret" N (vc.ok R V H B)) :
   pi v\ sigma X\ lh.x.retv v S X, B v = vc.prop (lx.ap [Q, X]).
 % vcj.call — Vcgen/Vcgen.lean:L536
 lh.vcj (ix _ _ _ _ _ C _ _) (ac.call P As) Kont S _ (vc.at "call" N (vc.ok R (lx.list Vs) H B)) :-
-  N is C + 1, lh.vals As S Vs H, lh.vc.evala As S R, lh.st.locs S L,
+  N is C + 1, lh.vals As S Vs H, lh.vc.evala As S R, lh.sx.locs S L,
   (pi e\ sigma U\ lh.vc.after e L U, K e = vc.rest (Kont U)),
   pi vs\ sigma I\ lh.vc.i0 S vs I, lh.vc.callvc P I N K (B vs).
 % vcj.lcall — Vcgen/Vcgen.lean:L540
 lh.vcj (ix _ _ _ _ _ C _ _) (ac.lcall X P As) Kont S _ (vc.at "call" N (vc.ok R (lx.list Vs) H B)) :-
-  N is C + 1, lh.vals As S Vs H, lh.vc.evala As S R, lh.st.locs S L, lh.nm X XN,
+  N is C + 1, lh.vals As S Vs H, lh.vc.evala As S R, lh.sx.locs S L, lh.nm X XN,
   (pi e\ pi v\ sigma U\ lh.vc.after e (lx.ap [lx.t "LHL.upd", L, XN, v]) U,
      W e v = vc.rest (Kont U)),
   pi vs\ sigma I K\ lh.vc.i0 S vs I, (pi e\ lh.vc.retthen P N I e (W e) (K e)),

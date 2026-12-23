@@ -1,0 +1,22 @@
+\begin{abstract}
+\noindent
+Leanified Hoare Logic (\LHL) embeds a small imperative language in Lean together with three program
+logics (Hoare logic, weakest preconditions and verification-condition generation), each proved sound
+and relatively complete, and a fourth method that reasons on the operational semantics directly. The
+kernel checks every proof, and an AI agent is only an untrusted helper~\citep{pichardie2026lhl}.
+\LHL's experiments ask which method makes the agent's work easiest. In the Hoare and WP methods the
+agent drives the derivation one rule at a time and closes every side goal itself. In VCGen it writes
+invariants and optional cuts, then proves the generated conditions.
+
+We present \lh, a λProlog companion to \LHL built with lean-elpi. Its semantics and proof rules are
+written as clauses, one per rule. The clauses run programs, checked against \LHL's verified
+interpreter, and search for counterexamples, each closed into a kernel-checked refutation through
+\LHL's interpreter-soundness lemma. They also build proofs. Given a certificate of loop invariants and
+contracts in \LHL's \code{Annots} type, the clauses are designed to build a complete derivation of the
+Hoare or WP judgment with no agent in the loop. Pattern unification fixes the intermediate assertions,
+and a fixed closer per method discharges the side goals. A task whose side goals need a lemma that
+the closer cannot find fails by design, and we report such failures by cause. Nothing \lh adds is
+trusted. Every result is a Lean theorem about \LHL's definitions alone, re-checked by \LHL's grader.
+
+This draft fixes the design, the trust argument and an evaluation plan on \LHL's Textbook benchmark.
+\end{abstract}

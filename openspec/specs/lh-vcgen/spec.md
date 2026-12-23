@@ -1,6 +1,7 @@
 # lh-vcgen Specification
 
 ## Purpose
+
 The `lh_vcgen` tactic: proofs of LHL's VCGen task statement `LHL.Vcgen.ProgramProvable S P` (`LHL/Vcgen/Vcgen.lean:610`) whose verification conditions are computed by ELPI clauses mirroring `LHL.Vcgen.vcj` and checked against it by definitional equality, from the same certificates as `lh_wp` and `lh_hoare`.
 
 ## Requirements

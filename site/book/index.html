@@ -29,7 +29,7 @@
 <h1 style="text-align:center;font-size:2.4rem;margin:0.2em 0">The Little Book of λHoare</h1>
 <p class="lede" style="text-align:center">How Hoare logic becomes clauses, how clauses become proofs,
   and why the kernel only has to check them. Ten short chapters, about twenty minutes.</p>
-<p class="tag" style="text-align:center">Volodymyr Pavlyshyn · December 2026 · Track A built through M4; Track B planned</p>
+<p class="tag" style="text-align:center">Volodymyr Pavlyshyn · December 2026 · Track A built through M6c; Track B built through R4</p>
 
 <h2 id="contents">Contents</h2>
 <ol class="toc">
@@ -240,9 +240,8 @@ def arrayMax.cert : Annots :=
 <!-- 9 -->
 <section class="chapter" id="c9"><span class="num">CHAPTER 9</span>
 <h2>Safe Rust</h2>
-<p>Track B points the same machinery at real Rust crates. It is planned, not yet built. Spikes S5
-  (Charon keeps the contracts) and S6 (an LLBC fragment as an LF signature, exported to Lean and proved
-  panic-free) tested the route.</p>
+<p>Track B points the same machinery at real Rust crates. It is built through
+  milestone R4: small functions with loops are proved, and two published crates are verified in part.</p>
 <pre>Rust crate ─cargo lh─► Charon LLBC JSON ─ELPI translator─► LLBC term
            ─lh.rs.* proof layer─► proof over the exported LLBC semantics ─► Lean kernel</pre>
 <ol>
@@ -255,9 +254,10 @@ def arrayMax.cert : Annots :=
     <code>#[lh_spec::requires(..)]</code> and <code>#[lh_spec::ensures(..)]</code>, with <code>old</code>, <code>result</code>,
     <code>forall</code> and <code>exists</code>. They reach Charon as <code>lh::</code> tool attributes under
     <code>cfg(lh_verify)</code>, so a normal build never sees them.</li>
-  <li><strong>Proof rules (R3).</strong> WP and Hoare-style rules over LLBC, proved sound in Lean against the exported semantics.</li>
+  <li><strong>Proof rules (R3).</strong> WP rules over LLBC, proved sound in Lean against the exported semantics.</li>
   <li><strong>Real crates (R4).</strong> <code>std</code> functions enter as <em>assumed contracts</em>, which are hypotheses in the
-    theorem statement and never axioms. Two or three real crates will be verified end to end.</li>
+    theorem statement and never axioms. In <code>adler32</code> and <code>adler2</code>,
+    8 of 14 public functions are proved. Their main checksum loops are not.</li>
 </ol>
 <h3>Why it's "meta"</h3>
 <p>The Rust semantics is not hand-coded in Lean. It is a <em>signature</em> in a logical framework, so it is a description of a
@@ -281,8 +281,8 @@ def arrayMax.cert : Annots :=
 <p>That is the aim, not a guarantee. A task whose side goals need a lemma the closer cannot find fails by
   design, and those failures are reported by cause. Where needed, an optional <code>using</code> tactic adds one.
   A smaller, typed target is easier for a model to hit and easier for a human to review. The kernel stays the
-  judge either way. The evaluation (milestone M5) is pre-registered and runs through LHL's own grader, with and
-  without an LLM, so the numbers can be compared directly with Meta's.</p>
+  judge either way. The evaluation (milestone M5) runs through LHL's own grader. Only the part without an LLM
+  has been run so far.</p>
 </section>
 
 <!-- glossary -->

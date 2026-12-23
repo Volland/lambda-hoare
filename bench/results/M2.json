@@ -1,1164 +1,629 @@
 {
-  "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
-  "lean_toolchain": "leanprover/lean4:v4.35.0",
-  "lhl_rev": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
-  "machine": "Darwin arm64 arm",
-  "note": "A task not refuted is 'not refuted', never correct. Refutations are kernel-checked theorems about the program under LHL's semantics.",
-  "runs": [
-    {
+  "change": "m2-refutations",
+  "note": "A task not refuted is 'not refuted', not correct. Refutations are about the program under LHL's semantics (LHL @1cd8c69).",
+  "tasks": {
+    "svd/arraysArrayAssertLoopDep": {
+      "candidates": 0,
+      "failure": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.ArraysArrayAssertLoopDep.spec LHL.Bench.Svd.ArraysArrayAssertLoopDep.program\n  domain:   ints {-3, …, 3} ∪ {9, 10, 11, 19, 20, 21, 14999, 15000, 15001, 99999, 100000, 100001}; array lengths 0..4; at most 0 havoc choices per run\n  harvest:  program {0, 1, 10, 20, 15000, 100000}, spec {}, BitVec widths none\n  searched: 0 candidates up to |·| = 100001 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 45.8 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "name": "arraysArrayAssertLoopDep",
-      "outcome": "not refuted",
-      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a has 100000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysArrayAssertLoopDep.spec LHL.Bench.Svd.ArraysArrayAssertLoopDep.program\n  domain:   ints {-3, …, 3} ∪ {9, 10, 11, 19, 20, 21, 14999, 15000, 15001, 99999, 100000, 100001}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.2 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 2905
+      "heartbeats": 202547,
+      "kernel_ms": 248,
+      "process_s": 49.22,
+      "search_ms": 45866,
+      "status": "not refuted",
+      "task": "arraysArrayAssertLoopDep",
+      "wall_ms": 46114
     },
-    {
+    "svd/arraysArrayPtrSingleElemInit": {
+      "candidates": 0,
+      "failure": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.ArraysArrayPtrSingleElemInit.spec LHL.Bench.Svd.ArraysArrayPtrSingleElemInit.program\n  domain:   ints {-3, …, 3} ∪ {14999, 15000, 15001, 99999, 100000, 100001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 4 havoc choices per run\n  harvest:  program {0, 1, 2, 15000, 100000, 2147483648, 4294967296}, spec {}, BitVec widths none\n  searched: 0 candidates up to |·| = 4294967297 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 46.6 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "name": "arraysArrayPtrSingleElemInit",
-      "outcome": "not refuted",
-      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a has 100000 cells, b has 100000 cells, c has 100000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysArrayPtrSingleElemInit.spec LHL.Bench.Svd.ArraysArrayPtrSingleElemInit.program\n  domain:   ints {-3, …, 3} ∪ {14999, 15000, 15001, 99999, 100000, 100001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 2957
+      "heartbeats": 207133,
+      "kernel_ms": 260,
+      "process_s": 50.0,
+      "search_ms": 46675,
+      "status": "not refuted",
+      "task": "arraysArrayPtrSingleElemInit",
+      "wall_ms": 46935
     },
-    {
+    "svd/arraysCopysome1B": {
+      "candidates": 0,
+      "failure": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.ArraysCopysome1B.spec LHL.Bench.Svd.ArraysCopysome1B.program\n  domain:   ints {-3, …, 3} ∪ {149999, 150000, 150001, 150002, 199999, 200000, 200001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 4 havoc choices per run\n  harvest:  program {0, 1, 150000, 150001, 200000, 2147483648, 4294967296}, spec {}, BitVec widths none\n  searched: 0 candidates up to |·| = 4294967297 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 46.8 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "name": "arraysCopysome1B",
-      "outcome": "not refuted",
-      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a1 has 200000 cells, a2 has 200000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysCopysome1B.spec LHL.Bench.Svd.ArraysCopysome1B.program\n  domain:   ints {-3, …, 3} ∪ {149999, 150000, 150001, 150002, 199999, 200000, 200001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 2968
+      "heartbeats": 206957,
+      "kernel_ms": 267,
+      "process_s": 50.22,
+      "search_ms": 46879,
+      "status": "not refuted",
+      "task": "arraysCopysome1B",
+      "wall_ms": 47146
     },
-    {
+    "svd/arraysCopysome2A": {
+      "candidates": 0,
+      "failure": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.ArraysCopysome2A.spec LHL.Bench.Svd.ArraysCopysome2A.program\n  domain:   ints {-3, …, 3} ∪ {149999, 150000, 150001, 199999, 200000, 200001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 4 havoc choices per run\n  harvest:  program {0, 1, 150000, 200000, 2147483648, 4294967296}, spec {}, BitVec widths none\n  searched: 0 candidates up to |·| = 4294967297 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 46.7 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "name": "arraysCopysome2A",
-      "outcome": "not refuted",
-      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a1 has 200000 cells, a2 has 200000 cells, a3 has 200000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysCopysome2A.spec LHL.Bench.Svd.ArraysCopysome2A.program\n  domain:   ints {-3, …, 3} ∪ {149999, 150000, 150001, 199999, 200000, 200001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 3006
+      "heartbeats": 209758,
+      "kernel_ms": 284,
+      "process_s": 50.09,
+      "search_ms": 46743,
+      "status": "not refuted",
+      "task": "arraysCopysome2A",
+      "wall_ms": 47027
     },
-    {
+    "svd/arraysStandardCopy8GroundB": {
+      "candidates": 0,
+      "failure": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.ArraysStandardCopy8GroundB.spec LHL.Bench.Svd.ArraysStandardCopy8GroundB.program\n  domain:   ints {-3, …, 3} ∪ {99999, 100000, 100001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 4 havoc choices per run\n  harvest:  program {0, 1, 100000, 2147483648, 4294967296}, spec {}, BitVec widths none\n  searched: 0 candidates up to |·| = 4294967297 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 47.4 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "name": "arraysStandardCopy8GroundB",
-      "outcome": "not refuted",
-      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a1 has 100000 cells, a2 has 100000 cells, a3 has 100000 cells, a4 has 100000 cells, a5 has 100000 cells, a6 has 100000 cells, a7 has 100000 cells, a8 has 100000 cells, a9 has 100000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysStandardCopy8GroundB.spec LHL.Bench.Svd.ArraysStandardCopy8GroundB.program\n  domain:   ints {-3, …, 3} ∪ {99999, 100000, 100001, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.4 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 3155
+      "heartbeats": 257859,
+      "kernel_ms": 260,
+      "process_s": 52.34,
+      "search_ms": 47474,
+      "status": "not refuted",
+      "task": "arraysStandardCopy8GroundB",
+      "wall_ms": 47734
     },
-    {
+    "svd/arraysStandardInit2GroundB": {
+      "candidates": 0,
+      "failure": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.ArraysStandardInit2GroundB.spec LHL.Bench.Svd.ArraysStandardInit2GroundB.program\n  domain:   ints {-3, …, 3} ∪ {41, 42, 43, 44, 99999, 100000, 100001}; array lengths 0..4; at most 0 havoc choices per run\n  harvest:  program {0, 1, 42, 43, 100000}, spec {}, BitVec widths none\n  searched: 0 candidates up to |·| = 100001 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 45.1 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "name": "arraysStandardInit2GroundB",
-      "outcome": "not refuted",
-      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   a has 100000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.ArraysStandardInit2GroundB.spec LHL.Bench.Svd.ArraysStandardInit2GroundB.program\n  domain:   ints {-3, …, 3} ∪ {41, 42, 43, 44, 99999, 100000, 100001}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.2 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 2901
+      "heartbeats": 236728,
+      "kernel_ms": 238,
+      "process_s": 49.23,
+      "search_ms": 45185,
+      "status": "not refuted",
+      "task": "arraysStandardInit2GroundB",
+      "wall_ms": 45423
     },
-    {
+    "svd/bvRecHanoi03": {
+      "candidates": 340,
+      "failure": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.BvRecHanoi03.spec LHL.Bench.Svd.BvRecHanoi03.program\n  domain:   ints {-3, …, 3} ∪ {-2147483648, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 1 havoc choices per run\n  harvest:  program {0, 1, 2, 2147483648, 4294967296}, spec {}, BitVec widths {32}\n  searched: 340 candidates up to |·| = 9 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 10.0 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "name": "bvRecHanoi03",
-      "outcome": "not refuted",
-      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.BvRecHanoi03.spec LHL.Bench.Svd.BvRecHanoi03.program\n  domain:   ints {-3, …, 3} ∪ {-2147483648, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; no arrays\n  searched: 267 candidates up to |·| = 7 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 10.0 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 12643
+      "heartbeats": 71393,
+      "kernel_ms": 288,
+      "process_s": 14.05,
+      "search_ms": 10032,
+      "status": "not refuted",
+      "task": "bvRecHanoi03",
+      "wall_ms": 10320
     },
-    {
+    "svd/ecaProblem10": {
+      "failure": "lh_refute: the Lean process exceeded 600 s",
       "family": "svd",
-      "name": "ecaProblem10",
-      "outcome": "not refuted",
-      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.EcaProblem10.spec LHL.Bench.Svd.EcaProblem10.program\n  domain:   ints {-3, …, 3} ∪ {4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 31, 32, 33, 34, 35, 36, 37, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 1 candidates up to |·| = 1 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 14.5 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 17145
+      "heartbeats": null,
+      "process_s": 600.03,
+      "status": "not refuted",
+      "task": "ecaProblem10",
+      "wall_ms": null
     },
-    {
-      "family": "svd",
-      "name": "loopsArray2A",
-      "outcome": "not refuted",
-      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   A has 2048 cells, B has 2048 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsArray2A.spec LHL.Bench.Svd.LoopsArray2A.program\n  domain:   ints {-3, …, 3} ∪ {2047, 2048, 2049, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 2683
-    },
-    {
-      "family": "svd",
-      "name": "loopsDeepNested",
-      "outcome": "not refuted",
-      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsDeepNested.spec LHL.Bench.Svd.LoopsDeepNested.program\n  domain:   ints {-3, …, 3} ∪ {4294967294, 4294967295, 4294967296}; no arrays\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 61.4 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 63629
-    },
-    {
-      "family": "svd",
-      "name": "loopsMono1_1B",
-      "outcome": "not refuted",
-      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsMono1_1B.spec LHL.Bench.Svd.LoopsMono1_1B.program\n  domain:   ints {-3, …, 3} ∪ {9999999, 10000000, 10000001, 99999999, 100000000, 100000001, 100000002}; no arrays\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 22.3 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 24360
-    },
-    {
-      "family": "svd",
-      "name": "loopsSimple2B",
-      "outcome": "not refuted",
-      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsSimple2B.spec LHL.Bench.Svd.LoopsSimple2B.program\n  domain:   ints {-3, …, 3} ∪ {268435454, 268435455, 268435456, 4294967295, 4294967296, 4294967297}; no arrays\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 15.1 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 17451
-    },
-    {
-      "family": "svd",
-      "name": "loopsSimple4B",
-      "outcome": "not refuted",
-      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsSimple4B.spec LHL.Bench.Svd.LoopsSimple4B.program\n  domain:   ints {-3, …, 3} ∪ {268435440, 268435441, 268435442}; no arrays\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 15.2 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 17598
-    },
-    {
-      "family": "svd",
-      "name": "loopsSimpleArrayIndexValue1A",
-      "outcome": "not refuted",
-      "report": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  arrays:   array has 10000 cells, more than the 1024 the search builds: no candidate was run\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.LoopsSimpleArrayIndexValue1A.spec LHL.Bench.Svd.LoopsSimpleArrayIndexValue1A.program\n  domain:   ints {-3, …, 3} ∪ {9999, 10000, 10001, 4294967295, 4294967296, 4294967297}; array lengths 0..4 where not fixed\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 0.2 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 2674
-    },
-    {
-      "abs": 0,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
+    "svd/loopsArray2A": {
       "candidates": 1,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "main.return",
-              0
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "assertionFailed"
-      },
+      "failure": "lh_refute: no counterexample found\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.LoopsArray2A.spec LHL.Bench.Svd.LoopsArray2A.program\n  domain:   ints {-3, …, 3} ∪ {2047, 2048, 2049, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 4 havoc choices per run\n  harvest:  program {0, 1, 2, 2048, 2147483648, 4294967296}, spec {}, BitVec widths none\n  searched: 1 candidates up to |·| = 4294967297 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 1 out of fuel), fuel ≤ 10000, timeout 10 s, 29.8 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 2466,
-      "kernel_ms": 236,
-      "name": "recAfterrec2callsA",
-      "outcome": "refuted",
-      "search_ms": 265,
-      "tier": 0,
-      "wall_ms": 2758
+      "heartbeats": 197279,
+      "kernel_ms": 279,
+      "process_s": 34.75,
+      "search_ms": 29894,
+      "status": "not refuted",
+      "task": "loopsArray2A",
+      "wall_ms": 30173
     },
-    {
-      "abs": 0,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
+    "svd/loopsDeepNested": {
       "candidates": 1,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "main.return",
-              0
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "assertionFailed"
-      },
+      "failure": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.LoopsDeepNested.spec LHL.Bench.Svd.LoopsDeepNested.program\n  domain:   ints {-3, …, 3} ∪ {4294967294, 4294967295, 4294967296}; array lengths 0..4; at most 5 havoc choices per run\n  harvest:  program {0, 1, 2, 4294967295}, spec {}, BitVec widths none\n  searched: 1 candidates up to |·| = 1 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 1 out of fuel), fuel ≤ 10000, timeout 10 s, 70.2 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 2416,
-      "kernel_ms": 231,
-      "name": "recAfterrecA",
-      "outcome": "refuted",
-      "search_ms": 256,
-      "tier": 0,
-      "wall_ms": 2930
+      "heartbeats": 421648,
+      "kernel_ms": 238,
+      "process_s": 74.56,
+      "search_ms": 70272,
+      "status": "not refuted",
+      "task": "loopsDeepNested",
+      "wall_ms": 70510
     },
-    {
-      "abs": 0,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
+    "svd/loopsMono1_1B": {
       "candidates": 1,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "main.return",
-              0
-            ],
-            [
-              "fibo1.return",
-              0
-            ],
-            [
-              "fibo2.return",
-              0
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "assertionFailed"
-      },
+      "failure": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.LoopsMono1_1B.spec LHL.Bench.Svd.LoopsMono1_1B.program\n  domain:   ints {-3, …, 3} ∪ {9999999, 10000000, 10000001, 99999999, 100000000, 100000001, 100000002}; array lengths 0..4; at most 0 havoc choices per run\n  harvest:  program {0, 1, 2, 10000000, 100000000, 100000001}, spec {}, BitVec widths none\n  searched: 1 candidates up to |·| = 1 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 1 out of fuel), fuel ≤ 10000, timeout 10 s, 25.0 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 17904,
-      "kernel_ms": 987,
-      "name": "recFibo2calls10B",
-      "outcome": "refuted",
-      "search_ms": 1189,
-      "tier": 0,
-      "wall_ms": 4643
+      "heartbeats": 147469,
+      "kernel_ms": 252,
+      "process_s": 29.02,
+      "search_ms": 25059,
+      "status": "not refuted",
+      "task": "loopsMono1_1B",
+      "wall_ms": 25311
     },
-    {
-      "abs": 0,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
+    "svd/loopsSimple2B": {
       "candidates": 1,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "main.return",
-              0
-            ],
-            [
-              "id.return",
-              0
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "assertionFailed"
-      },
+      "failure": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.LoopsSimple2B.spec LHL.Bench.Svd.LoopsSimple2B.program\n  domain:   ints {-3, …, 3} ∪ {268435454, 268435455, 268435456, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 1 havoc choices per run\n  harvest:  program {1, 268435455, 4294967296}, spec {}, BitVec widths none\n  searched: 1 candidates up to |·| = 1 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 1 out of fuel), fuel ≤ 10000, timeout 10 s, 16.8 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
       "family": "svd",
-      "filtered_pre": 0,
+      "heartbeats": 99446,
+      "kernel_ms": 269,
+      "process_s": 21.27,
+      "search_ms": 16804,
+      "status": "not refuted",
+      "task": "loopsSimple2B",
+      "wall_ms": 17073
+    },
+    "svd/loopsSimple4B": {
+      "candidates": 1,
+      "failure": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.LoopsSimple4B.spec LHL.Bench.Svd.LoopsSimple4B.program\n  domain:   ints {-3, …, 3} ∪ {268435440, 268435441, 268435442}; array lengths 0..4; at most 0 havoc choices per run\n  harvest:  program {0, 1, 2, 268435441}, spec {}, BitVec widths none\n  searched: 1 candidates up to |·| = 1 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 1 out of fuel), fuel ≤ 10000, timeout 10 s, 17.9 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
+      "family": "svd",
+      "heartbeats": 99441,
+      "kernel_ms": 243,
+      "process_s": 23.13,
+      "search_ms": 17911,
+      "status": "not refuted",
+      "task": "loopsSimple4B",
+      "wall_ms": 18154
+    },
+    "svd/loopsSimpleArrayIndexValue1A": {
+      "candidates": 0,
+      "failure": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.LoopsSimpleArrayIndexValue1A.spec LHL.Bench.Svd.LoopsSimpleArrayIndexValue1A.program\n  domain:   ints {-3, …, 3} ∪ {9999, 10000, 10001, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 4 havoc choices per run\n  harvest:  program {0, 1, 10000, 4294967296}, spec {}, BitVec widths none\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 15.7 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
+      "family": "svd",
+      "heartbeats": 90517,
+      "kernel_ms": 284,
+      "process_s": 20.53,
+      "search_ms": 15792,
+      "status": "not refuted",
+      "task": "loopsSimpleArrayIndexValue1A",
+      "wall_ms": 16076
+    },
+    "svd/recAfterrec2callsA": {
+      "candidates": 1,
+      "entry": "⟨⟨fun _ => 0, fun _ => []⟩, fun _ => 0⟩",
+      "family": "svd",
       "fuel": 100,
-      "heartbeats_k": 4340,
-      "kernel_ms": 323,
-      "name": "recIdI20O20A",
-      "outcome": "refuted",
-      "search_ms": 356,
+      "heartbeats": 2639,
+      "kernel_ms": 391,
+      "oracle": [],
+      "process_s": 5.39,
+      "search_ms": 127,
+      "status": "refuted",
+      "task": "recAfterrec2callsA",
       "tier": 0,
-      "wall_ms": 3095
+      "total_abs": 0,
+      "wall_ms": 518
     },
-    {
+    "svd/recAfterrecA": {
+      "candidates": 1,
+      "entry": "⟨⟨fun _ => 0, fun _ => []⟩, fun _ => 0⟩",
       "family": "svd",
-      "name": "recMcCarthy91A",
-      "outcome": "not refuted",
-      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.RecMcCarthy91A.spec LHL.Bench.Svd.RecMcCarthy91A.program\n  domain:   ints {-3, …, 3} ∪ {9, 10, 11, 12, 90, 91, 92, 99, 100, 101, 102, 103, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; no arrays\n  searched: 9 candidates up to |·| = 2 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, 12.1 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 14368
+      "fuel": 100,
+      "heartbeats": 2534,
+      "kernel_ms": 239,
+      "oracle": [],
+      "process_s": 5.97,
+      "search_ms": 54,
+      "status": "refuted",
+      "task": "recAfterrecA",
+      "tier": 0,
+      "total_abs": 0,
+      "wall_ms": 293
     },
-    {
+    "svd/recFibo2calls10B": {
+      "candidates": 1,
+      "entry": "⟨⟨fun _ => 0, fun _ => []⟩, fun _ => 0⟩",
       "family": "svd",
-      "name": "xcspAllInterval009",
-      "outcome": "not refuted",
-      "report": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬ LHL.Holds LHL.Bench.Svd.XcspAllInterval009.spec LHL.Bench.Svd.XcspAllInterval009.program\n  domain:   ints {-3, …, 3} ∪ {7, 8, 9, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; no arrays\n  searched: 1 candidates up to |·| = 1 (0 filtered by pre (elpi), 0 filtered by pre (lean), 1 blocked by assume, 0 out of fuel), fuel ≤ 10000, 11.9 s\n  limits:   fuel ≤ 10000, timeout 10 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct.",
-      "wall_ms": 14112
-    },
-    {
-      "abs": 1,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 3,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "x",
-              -1
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 0,
       "fuel": 100,
-      "heartbeats_k": 6120,
-      "kernel_ms": 839,
-      "name": "absValB",
-      "outcome": "refuted",
-      "search_ms": 305,
-      "tier": 1,
-      "wall_ms": 7230
+      "heartbeats": 12751,
+      "kernel_ms": 849,
+      "oracle": [],
+      "process_s": 7.18,
+      "search_ms": 1004,
+      "status": "refuted",
+      "task": "recFibo2calls10B",
+      "tier": 0,
+      "total_abs": 0,
+      "wall_ms": 1853
     },
-    {
-      "abs": 2,
-      "axioms": [
-        "propext",
-        "Classical.choice",
-        "Quot.sound"
-      ],
-      "candidates": 6,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                -1
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 3,
+    "svd/recIdI20O20A": {
+      "candidates": 1,
+      "entry": "⟨⟨fun _ => 0, fun _ => []⟩, fun _ => 0⟩",
+      "family": "svd",
       "fuel": 100,
-      "heartbeats_k": 13436,
-      "kernel_ms": 1991,
-      "name": "arrayMaxA",
-      "outcome": "refuted",
-      "search_ms": 382,
-      "tier": 1,
-      "wall_ms": 8469
+      "heartbeats": 3776,
+      "kernel_ms": 329,
+      "oracle": [],
+      "process_s": 3.83,
+      "search_ms": 166,
+      "status": "refuted",
+      "task": "recIdI20O20A",
+      "tier": 0,
+      "total_abs": 0,
+      "wall_ms": 495
     },
-    {
-      "abs": 3,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 11,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              2
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0,
-                1
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 4,
-      "fuel": 100,
-      "heartbeats_k": 16911,
-      "kernel_ms": 2576,
-      "name": "averageB",
-      "outcome": "refuted",
-      "search_ms": 502,
-      "tier": 1,
-      "wall_ms": 9168
-    },
-    {
-      "abs": 3,
-      "axioms": [
-        "propext",
-        "Classical.choice",
-        "Quot.sound"
-      ],
-      "candidates": 34,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              2
-            ],
-            [
-              "key",
-              0
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                -1,
-                0
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 11,
-      "fuel": 100,
-      "heartbeats_k": 25526,
-      "kernel_ms": 4063,
-      "name": "binarySearchB",
-      "outcome": "refuted",
-      "search_ms": 834,
-      "tier": 1,
-      "wall_ms": 11012
-    },
-    {
-      "abs": 3,
-      "axioms": [
-        "propext",
-        "Classical.choice",
-        "Quot.sound"
-      ],
+    "svd/recMcCarthy91A": {
       "candidates": 12,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              2
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0,
-                -1
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 3,
-      "fuel": 100,
-      "heartbeats_k": 9246,
-      "kernel_ms": 1455,
-      "name": "bubbleSortA",
-      "outcome": "refuted",
-      "search_ms": 527,
-      "tier": 1,
-      "wall_ms": 5122
+      "failure": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.RecMcCarthy91A.spec LHL.Bench.Svd.RecMcCarthy91A.program\n  domain:   ints {-3, …, 3} ∪ {9, 10, 11, 12, 90, 91, 92, 99, 100, 101, 102, 103, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 1 havoc choices per run\n  harvest:  program {0, 10, 11, 91, 100, 102, 2147483648, 4294967296}, spec {}, BitVec widths none\n  searched: 12 candidates up to |·| = 2 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 10.3 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
+      "family": "svd",
+      "heartbeats": 51354,
+      "kernel_ms": 328,
+      "process_s": 14.26,
+      "search_ms": 10375,
+      "status": "not refuted",
+      "task": "recMcCarthy91A",
+      "wall_ms": 10703
     },
-    {
-      "abs": 2,
-      "axioms": [
-        "propext",
-        "Classical.choice",
-        "Quot.sound"
-      ],
-      "candidates": 16,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ],
-            [
-              "b",
-              1
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0
-              ]
-            ],
-            [
-              "c",
-              [
-                0
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "moduloByZero"
-      },
-      "family": "textbook",
-      "filtered_pre": 11,
-      "fuel": 100,
-      "heartbeats_k": 15371,
-      "kernel_ms": 2382,
-      "name": "bucketizeB",
-      "outcome": "refuted",
-      "search_ms": 587,
-      "tier": 0,
-      "wall_ms": 6430
+    "svd/xcspAllInterval009": {
+      "candidates": 0,
+      "failure": "lh_refute: timeout after 10 s\n  rule:     search (decisions#Refutation search with harvested constants)\n  goal:     ¬LHL.Holds LHL.Bench.Svd.XcspAllInterval009.spec LHL.Bench.Svd.XcspAllInterval009.program\n  domain:   ints {-3, …, 3} ∪ {7, 8, 9, 2147483647, 2147483648, 2147483649, 4294967295, 4294967296, 4294967297}; array lengths 0..4; at most 19 havoc choices per run\n  harvest:  program {0, 1, 8, 2147483648, 4294967296}, spec {}, BitVec widths none\n  searched: 0 candidates up to |·| = 0 (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000, timeout 10 s, 13.9 s\n  doc:      tg.md/architecture/refutations.md#Reading a failed search",
+      "family": "svd",
+      "heartbeats": 100382,
+      "kernel_ms": 328,
+      "process_s": 17.66,
+      "search_ms": 13942,
+      "status": "not refuted",
+      "task": "xcspAllInterval009",
+      "wall_ms": 14270
     },
-    {
-      "abs": 2,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 8,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "x",
-              1
-            ],
-            [
-              "y",
-              1
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 5,
-      "fuel": 100,
-      "heartbeats_k": 9202,
-      "kernel_ms": 1330,
-      "name": "divModA",
-      "outcome": "refuted",
-      "search_ms": 355,
-      "tier": 1,
-      "wall_ms": 5521
-    },
-    {
-      "abs": 0,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 1,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "x",
-              0
-            ],
-            [
-              "y",
-              0
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "divisionByZero"
-      },
-      "family": "textbook",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 2169,
-      "kernel_ms": 244,
-      "name": "divSafeB",
-      "outcome": "refuted",
-      "search_ms": 270,
-      "tier": 0,
-      "wall_ms": 3821
-    },
-    {
-      "abs": 1,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 2,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 5313,
-      "kernel_ms": 715,
-      "name": "gaussSumB",
-      "outcome": "refuted",
-      "search_ms": 289,
-      "tier": 1,
-      "wall_ms": 4195
-    },
-    {
-      "abs": 3,
-      "axioms": [
-        "propext",
-        "Classical.choice",
-        "Quot.sound"
-      ],
-      "candidates": 12,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              2
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0,
-                -1
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 3,
-      "fuel": 100,
-      "heartbeats_k": 9336,
-      "kernel_ms": 1387,
-      "name": "insertionSortA",
-      "outcome": "refuted",
-      "search_ms": 440,
-      "tier": 1,
-      "wall_ms": 4997
-    },
-    {
-      "abs": 1,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 2,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 7619,
-      "kernel_ms": 1135,
-      "name": "isqrtB",
-      "outcome": "refuted",
-      "search_ms": 287,
-      "tier": 1,
-      "wall_ms": 4429
-    },
-    {
-      "abs": 2,
-      "axioms": [
-        "propext",
-        "Classical.choice",
-        "Quot.sound"
-      ],
-      "candidates": 6,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                -1
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 3,
-      "fuel": 100,
-      "heartbeats_k": 22412,
-      "kernel_ms": 3382,
-      "name": "kadaneB",
-      "outcome": "refuted",
-      "search_ms": 688,
-      "tier": 3,
-      "wall_ms": 7017
-    },
-    {
-      "abs": 4,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 320,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "r",
-              1
-            ],
-            [
-              "c",
-              2
-            ],
-            [
-              "i",
-              0
-            ],
-            [
-              "j",
-              1
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0,
-                0
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "readOutOfBounds"
-      },
-      "family": "textbook",
-      "filtered_pre": 308,
-      "fuel": 100,
-      "heartbeats_k": 15031,
-      "kernel_ms": 2375,
-      "name": "matElemB",
-      "outcome": "refuted",
-      "search_ms": 3972,
-      "tier": 0,
-      "wall_ms": 9384
-    },
-    {
-      "abs": 2,
-      "axioms": [
-        "propext",
-        "Classical.choice",
-        "Quot.sound"
-      ],
-      "candidates": 19,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "x",
-              1
-            ],
-            [
-              "y",
-              -1
-            ],
-            [
-              "z",
-              0
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 11584,
-      "kernel_ms": 1738,
-      "name": "max3B",
-      "outcome": "refuted",
-      "search_ms": 507,
-      "tier": 1,
-      "wall_ms": 5349
-    },
-    {
-      "abs": 2,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 5,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                1
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "divisionByZero"
-      },
-      "family": "textbook",
-      "filtered_pre": 4,
-      "fuel": 100,
-      "heartbeats_k": 7895,
-      "kernel_ms": 1102,
-      "name": "meanPositiveA",
-      "outcome": "refuted",
-      "search_ms": 429,
-      "tier": 0,
-      "wall_ms": 4227
-    },
-    {
-      "abs": 2,
-      "axioms": [
-        "propext",
-        "Classical.choice",
-        "Quot.sound"
-      ],
-      "candidates": 16,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ],
-            [
-              "m",
-              1
-            ]
-          ],
-          [
-            [
-              "t",
-              [
-                0
-              ]
-            ],
-            [
-              "p",
-              [
-                0
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 11,
-      "fuel": 100,
-      "heartbeats_k": 91691,
-      "kernel_ms": 13671,
-      "name": "naiveMatchB",
-      "outcome": "refuted",
-      "search_ms": 1197,
-      "tier": 2,
-      "wall_ms": 18010
-    },
-    {
-      "abs": 3,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 20,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              2
-            ],
-            [
-              "m",
-              1
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 11,
-      "fuel": 100,
-      "heartbeats_k": 6612,
-      "kernel_ms": 910,
-      "name": "nestedCountB",
-      "outcome": "refuted",
-      "search_ms": 535,
-      "tier": 1,
-      "wall_ms": 4555
-    },
-    {
-      "abs": 1,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 2,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 8265,
-      "kernel_ms": 1216,
-      "name": "parityLoopB",
-      "outcome": "refuted",
-      "search_ms": 332,
-      "tier": 1,
-      "wall_ms": 4699
-    },
-    {
-      "abs": 1,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 2,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "b",
-              0
-            ],
-            [
-              "e",
-              1
-            ]
-          ],
-          []
-        ],
-        "oracle": [],
-        "result": "ok"
-      },
-      "family": "textbook",
-      "filtered_pre": 0,
-      "fuel": 100,
-      "heartbeats_k": 5501,
-      "kernel_ms": 735,
-      "name": "powFastA",
-      "outcome": "refuted",
-      "search_ms": 332,
-      "tier": 1,
-      "wall_ms": 4223
-    },
-    {
-      "abs": 1,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
+    "textbook/absValB": {
       "candidates": 3,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "readOutOfBounds"
-      },
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"x\" (-1), fun _ => []⟩, fun _ => 0⟩",
       "family": "textbook",
-      "filtered_pre": 1,
       "fuel": 100,
-      "heartbeats_k": 5641,
-      "kernel_ms": 755,
-      "name": "reverseInPlaceA",
-      "outcome": "refuted",
-      "search_ms": 299,
-      "tier": 0,
-      "wall_ms": 4287
+      "heartbeats": 3161,
+      "kernel_ms": 290,
+      "oracle": [],
+      "process_s": 3.79,
+      "search_ms": 90,
+      "status": "refuted",
+      "task": "absValB",
+      "tier": 1,
+      "total_abs": 1,
+      "wall_ms": 380
     },
-    {
-      "abs": 1,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
+    "textbook/arrayMaxA": {
       "candidates": 3,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "readOutOfBounds"
-      },
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, LHL.upd (fun _ => []) \"a\" [-1]⟩, fun _ => 0⟩",
       "family": "textbook",
-      "filtered_pre": 1,
       "fuel": 100,
-      "heartbeats_k": 5742,
-      "kernel_ms": 787,
-      "name": "selectionSortA",
-      "outcome": "refuted",
-      "search_ms": 346,
-      "tier": 0,
-      "wall_ms": 3851
+      "heartbeats": 4418,
+      "kernel_ms": 320,
+      "oracle": [],
+      "process_s": 4.01,
+      "search_ms": 232,
+      "status": "refuted",
+      "task": "arrayMaxA",
+      "tier": 1,
+      "total_abs": 2,
+      "wall_ms": 552
     },
-    {
-      "abs": 1,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
+    "textbook/averageB": {
       "candidates": 7,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "n",
-              1
-            ],
-            [
-              "i",
-              0
-            ],
-            [
-              "j",
-              0
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "readOutOfBounds"
-      },
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 2, LHL.upd (fun _ => []) \"a\" [0, 1]⟩, fun _ => 0⟩",
       "family": "textbook",
-      "filtered_pre": 6,
       "fuel": 100,
-      "heartbeats_k": 11178,
-      "kernel_ms": 1701,
-      "name": "swapIdxB",
-      "outcome": "refuted",
-      "search_ms": 363,
-      "tier": 0,
-      "wall_ms": 5352
+      "heartbeats": 6253,
+      "kernel_ms": 329,
+      "oracle": [],
+      "process_s": 4.13,
+      "search_ms": 416,
+      "status": "refuted",
+      "task": "averageB",
+      "tier": 1,
+      "total_abs": 3,
+      "wall_ms": 745
     },
-    {
-      "abs": 3,
-      "axioms": [
-        "propext",
-        "Quot.sound"
-      ],
-      "candidates": 30,
-      "counterexample": {
-        "entry": [
-          [
-            [
-              "r",
-              1
-            ],
-            [
-              "c",
-              2
-            ]
-          ],
-          [
-            [
-              "a",
-              [
-                0,
-                0
-              ]
-            ],
-            [
-              "b",
-              [
-                0,
-                0
-              ]
-            ]
-          ]
-        ],
-        "oracle": [],
-        "result": "writeOutOfBounds"
-      },
+    "textbook/binarySearchB": {
+      "candidates": 23,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 2, LHL.upd (fun _ => []) \"a\" [-1, 0]⟩, fun _ => 0⟩",
       "family": "textbook",
-      "filtered_pre": 24,
       "fuel": 100,
-      "heartbeats_k": 21913,
-      "kernel_ms": 3479,
-      "name": "transposeB",
-      "outcome": "refuted",
-      "search_ms": 749,
+      "heartbeats": 13753,
+      "kernel_ms": 352,
+      "oracle": [],
+      "process_s": 4.93,
+      "search_ms": 1187,
+      "status": "refuted",
+      "task": "binarySearchB",
+      "tier": 1,
+      "total_abs": 3,
+      "wall_ms": 1539
+    },
+    "textbook/bubbleSortA": {
+      "candidates": 9,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 2, LHL.upd (fun _ => []) \"a\" [0, -1]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 5472,
+      "kernel_ms": 294,
+      "oracle": [],
+      "process_s": 4.46,
+      "search_ms": 382,
+      "status": "refuted",
+      "task": "bubbleSortA",
+      "tier": 1,
+      "total_abs": 3,
+      "wall_ms": 676
+    },
+    "textbook/bucketizeB": {
+      "candidates": 5,
+      "entry": "⟨⟨LHL.upd (LHL.upd (fun _ => 0) \"n\" 1) \"b\" 1, LHL.upd (LHL.upd (fun _ => []) \"a\" [0]) \"c\" [0]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 7187,
+      "kernel_ms": 295,
+      "oracle": [],
+      "process_s": 4.51,
+      "search_ms": 613,
+      "status": "refuted",
+      "task": "bucketizeB",
       "tier": 0,
-      "wall_ms": 7381
+      "total_abs": 2,
+      "wall_ms": 908
+    },
+    "textbook/divModA": {
+      "candidates": 3,
+      "entry": "⟨⟨LHL.upd (LHL.upd (fun _ => 0) \"x\" 1) \"y\" 1, fun _ => []⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 3967,
+      "kernel_ms": 281,
+      "oracle": [],
+      "process_s": 3.91,
+      "search_ms": 169,
+      "status": "refuted",
+      "task": "divModA",
+      "tier": 1,
+      "total_abs": 2,
+      "wall_ms": 450
+    },
+    "textbook/divSafeB": {
+      "candidates": 1,
+      "entry": "⟨⟨fun _ => 0, fun _ => []⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 2584,
+      "kernel_ms": 237,
+      "oracle": [],
+      "process_s": 3.46,
+      "search_ms": 69,
+      "status": "refuted",
+      "task": "divSafeB",
+      "tier": 0,
+      "total_abs": 0,
+      "wall_ms": 306
+    },
+    "textbook/gaussSumB": {
+      "candidates": 2,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, fun _ => []⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 3250,
+      "kernel_ms": 250,
+      "oracle": [],
+      "process_s": 3.86,
+      "search_ms": 98,
+      "status": "refuted",
+      "task": "gaussSumB",
+      "tier": 1,
+      "total_abs": 1,
+      "wall_ms": 348
+    },
+    "textbook/insertionSortA": {
+      "candidates": 9,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 2, LHL.upd (fun _ => []) \"a\" [0, -1]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 5345,
+      "kernel_ms": 299,
+      "oracle": [],
+      "process_s": 4.04,
+      "search_ms": 405,
+      "status": "refuted",
+      "task": "insertionSortA",
+      "tier": 1,
+      "total_abs": 3,
+      "wall_ms": 704
+    },
+    "textbook/isqrtB": {
+      "candidates": 2,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, fun _ => []⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 3581,
+      "kernel_ms": 275,
+      "oracle": [],
+      "process_s": 3.58,
+      "search_ms": 122,
+      "status": "refuted",
+      "task": "isqrtB",
+      "tier": 1,
+      "total_abs": 1,
+      "wall_ms": 397
+    },
+    "textbook/kadaneB": {
+      "candidates": 3,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, LHL.upd (fun _ => []) \"a\" [-1]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 18914,
+      "kernel_ms": 563,
+      "oracle": [],
+      "process_s": 4.41,
+      "search_ms": 797,
+      "status": "refuted",
+      "task": "kadaneB",
+      "tier": 3,
+      "total_abs": 2,
+      "wall_ms": 1360
+    },
+    "textbook/matElemB": {
+      "candidates": 12,
+      "entry": "⟨⟨LHL.upd (LHL.upd (LHL.upd (fun _ => 0) \"r\" 1) \"c\" 2) \"j\" 1, LHL.upd (fun _ => []) \"a\" [0, 0]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 28913,
+      "kernel_ms": 271,
+      "oracle": [],
+      "process_s": 8.56,
+      "search_ms": 4433,
+      "status": "refuted",
+      "task": "matElemB",
+      "tier": 0,
+      "total_abs": 4,
+      "wall_ms": 4704
+    },
+    "textbook/max3B": {
+      "candidates": 19,
+      "entry": "⟨⟨LHL.upd (LHL.upd (fun _ => 0) \"x\" 1) \"y\" (-1), fun _ => []⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 6351,
+      "kernel_ms": 334,
+      "oracle": [],
+      "process_s": 4.65,
+      "search_ms": 550,
+      "status": "refuted",
+      "task": "max3B",
+      "tier": 1,
+      "total_abs": 2,
+      "wall_ms": 884
+    },
+    "textbook/meanPositiveA": {
+      "candidates": 1,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, LHL.upd (fun _ => []) \"a\" [1]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 5085,
+      "kernel_ms": 293,
+      "oracle": [],
+      "process_s": 4.17,
+      "search_ms": 409,
+      "status": "refuted",
+      "task": "meanPositiveA",
+      "tier": 0,
+      "total_abs": 2,
+      "wall_ms": 702
+    },
+    "textbook/naiveMatchB": {
+      "candidates": 5,
+      "entry": "⟨⟨LHL.upd (LHL.upd (fun _ => 0) \"n\" 1) \"m\" 1, LHL.upd (LHL.upd (fun _ => []) \"t\" [0]) \"p\" [0]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 10334,
+      "kernel_ms": 610,
+      "oracle": [],
+      "process_s": 4.86,
+      "search_ms": 697,
+      "status": "refuted",
+      "task": "naiveMatchB",
+      "tier": 2,
+      "total_abs": 2,
+      "wall_ms": 1307
+    },
+    "textbook/nestedCountB": {
+      "candidates": 9,
+      "entry": "⟨⟨LHL.upd (LHL.upd (fun _ => 0) \"n\" 2) \"m\" 1, fun _ => []⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 5059,
+      "kernel_ms": 275,
+      "oracle": [],
+      "process_s": 4.37,
+      "search_ms": 339,
+      "status": "refuted",
+      "task": "nestedCountB",
+      "tier": 1,
+      "total_abs": 3,
+      "wall_ms": 614
+    },
+    "textbook/parityLoopB": {
+      "candidates": 2,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, fun _ => []⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 3786,
+      "kernel_ms": 292,
+      "oracle": [],
+      "process_s": 4.04,
+      "search_ms": 150,
+      "status": "refuted",
+      "task": "parityLoopB",
+      "tier": 1,
+      "total_abs": 1,
+      "wall_ms": 442
+    },
+    "textbook/powFastA": {
+      "candidates": 2,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"e\" 1, fun _ => []⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 3356,
+      "kernel_ms": 254,
+      "oracle": [],
+      "process_s": 3.54,
+      "search_ms": 122,
+      "status": "refuted",
+      "task": "powFastA",
+      "tier": 1,
+      "total_abs": 1,
+      "wall_ms": 376
+    },
+    "textbook/reverseInPlaceA": {
+      "candidates": 2,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, LHL.upd (fun _ => []) \"a\" [0]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 3148,
+      "kernel_ms": 256,
+      "oracle": [],
+      "process_s": 3.4,
+      "search_ms": 115,
+      "status": "refuted",
+      "task": "reverseInPlaceA",
+      "tier": 0,
+      "total_abs": 1,
+      "wall_ms": 371
+    },
+    "textbook/selectionSortA": {
+      "candidates": 2,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, LHL.upd (fun _ => []) \"a\" [0]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 3370,
+      "kernel_ms": 253,
+      "oracle": [],
+      "process_s": 3.23,
+      "search_ms": 148,
+      "status": "refuted",
+      "task": "selectionSortA",
+      "tier": 0,
+      "total_abs": 1,
+      "wall_ms": 401
+    },
+    "textbook/swapIdxB": {
+      "candidates": 1,
+      "entry": "⟨⟨LHL.upd (fun _ => 0) \"n\" 1, LHL.upd (fun _ => []) \"a\" [0]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 4310,
+      "kernel_ms": 255,
+      "oracle": [],
+      "process_s": 3.16,
+      "search_ms": 251,
+      "status": "refuted",
+      "task": "swapIdxB",
+      "tier": 0,
+      "total_abs": 1,
+      "wall_ms": 506
+    },
+    "textbook/transposeB": {
+      "candidates": 6,
+      "entry": "⟨⟨LHL.upd (LHL.upd (fun _ => 0) \"r\" 1) \"c\" 2, LHL.upd (LHL.upd (fun _ => []) \"a\" [0, 0]) \"b\" [0, 0]⟩, fun _ => 0⟩",
+      "family": "textbook",
+      "fuel": 100,
+      "heartbeats": 8001,
+      "kernel_ms": 275,
+      "oracle": [],
+      "process_s": 4.08,
+      "search_ms": 685,
+      "status": "refuted",
+      "task": "transposeB",
+      "tier": 0,
+      "total_abs": 3,
+      "wall_ms": 960
     }
-  ],
-  "spike": "M2",
+  },
   "totals": {
     "svd_not_ok": "4/20",
     "svd_tiers": {

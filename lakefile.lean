@@ -31,10 +31,10 @@ input_dir elpiSources where
 lean_lib Tests where
   needs := #[`@/elpiSources]
   srcDir := "tests"
-  roots := #[`Axioms, `Specs, `Lemmas, `WP, `Hoare, `Vcgen, `Opsem, `ArmCheck, `Errors, `Cert, `Export, `ConcMirror, `ConcDifferential, `ConcRefute, `ConcRG, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
+  roots := #[`Axioms, `Expect, `Specs, `Lemmas, `WP, `Hoare, `Vcgen, `Opsem, `ArmCheck, `Errors, `Cert, `Export, `ConcMirror, `ConcDifferential, `ConcRefute, `ConcRG, `Differential, `Differential.Harness, `Differential.Examples, `Differential.Gen,
     `Differential.Random, `Exec.Mirror, `Exec.Run, `Exec.Reflect, `Exec.Havoc, `Exec.Reify, `Exec.Fuel,
-    `RefuteCheck, `Refute, `RefuteDomain, `RefuteFailures, `RefuteScope,
-    `RefuteTextbook.T1, `RefuteTextbook.T2, `RefuteTextbook.T3, `RefuteTextbook.T4, `RefuteSplice.ArrayMaxA]
+    `Refute, `RefuteDomain, `RefuteFailures, `RefuteScope, `RefuteScope.ArrayMaxASplice,
+    `RefuteTextbook.Part1, `RefuteTextbook.Part2, `RefuteTextbook.Part3, `RefuteTextbook.Part4]
 
 /-- Certificates: LHL `Annots` values, one file per program (M3). -/
 lean_lib Certs where

@@ -27,7 +27,7 @@ elpi_accumulate lh_rg file "../../elpi/lh_eval.elpi"
 elpi_accumulate lh_rg file "../../elpi/lh_bigstep.elpi"
 elpi_accumulate lh_rg file "../../elpi/lh_show.elpi"
 elpi_accumulate lh_rg file "../../elpi/lh_reify.elpi"
-elpi_accumulate lh_rg file "../../elpi/lh_search.elpi"
+elpi_accumulate lh_rg file "../../elpi/lh_conc_dom.elpi"
 elpi_accumulate lh_rg file "../../elpi/lh_conc.elpi"
 elpi_accumulate lh_rg file "../../elpi/lh_conc_search.elpi"
 elpi_accumulate lh_rg file "../../elpi/lh_conc_rg.elpi"
@@ -78,7 +78,7 @@ unsafe def rgScript (c : Name) : TacticM (Array Lean.Expr × String) := do
       pure (toString (← evalExpr Name (mkConst ``Name) (← instantiateMVars h)))
     return (anns, nT, nI, hints)
   let q := s!"lh.rg.main \{\{{p}}} \"{c}\" [{", ".intercalate anns.toList}] Out"
-  let out ← match (← Elpi.query lh_rg q LambdaHoare.Refute.searchSteps).head? with
+  let out ← match (← Elpi.query lh_rg q LambdaHoare.Conc.Common.searchSteps).head? with
     | some (.ok sol) => match (sol.get? "Out" : Option String) with
       | some s => pure s
       | none => throwError "lh_rg: no script"
@@ -137,7 +137,7 @@ syntax (name := lhRgNodes) "#lh_rg_nodes " ident : command
 @[command_elab lhRgNodes] unsafe def elabLhRgNodes : Command.CommandElab := fun stx =>
   Command.liftTermElabM do
     let p ← realizeGlobalConstNoOverloadWithInfo stx[1]
-    match (← Elpi.query lh_rg s!"lh.rg.nodes.main \{\{{p}}} Out" LambdaHoare.Refute.searchSteps).head? with
+    match (← Elpi.query lh_rg s!"lh.rg.nodes.main \{\{{p}}} Out" LambdaHoare.Conc.Common.searchSteps).head? with
     | some (.ok sol) => logInfo m!"{(sol.get? "Out" : Option String).getD ""}"
     | some (.error e) => throwError "#lh_rg_nodes: {e}"
     | none => throwError "#lh_rg_nodes: {p} is not a concurrent program the mirror reads"

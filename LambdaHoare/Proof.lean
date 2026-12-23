@@ -36,6 +36,7 @@ elpi_program lh_proof
 elpi_accumulate lh_proof lp%{ accumulate lean. }%
 elpi_accumulate lh_proof file "../elpi/lh_ast.elpi"
 elpi_accumulate lh_proof file "../elpi/lh_reflect.elpi"
+elpi_accumulate lh_proof file "../elpi/lh_eval.elpi"
 elpi_accumulate lh_proof file "../elpi/lh_assn.elpi"
 elpi_accumulate lh_proof file "../elpi/lh_cert.elpi"
 elpi_accumulate lh_proof file "../elpi/lh_wp.elpi"

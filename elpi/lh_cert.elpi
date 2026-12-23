@@ -90,10 +90,10 @@ lh.frame.base _ V _ V.
 
 % The frame as a formula over the loop state `T`, relative to the loop's start state `S`.
 pred lh.frame.eq i:lx, i:lx, i:lh.slot, o:lx.
-lh.frame.eq S T (sl.loc X) (lx.eq {lh.st.loc T X} {lh.st.loc S X}).
-lh.frame.eq S T (sl.gvar X) (lx.eq {lh.st.gv T X} {lh.st.gv S X}).
-lh.frame.eq S T (sl.arr X) (lx.eq {lh.st.arr T X} {lh.st.arr S X}).
-lh.frame.eq S T sl.glob (lx.eq {lh.st.glob T} {lh.st.glob S}).
+lh.frame.eq S T (sl.loc X) (lx.eq {lh.sx.loc T X} {lh.sx.loc S X}).
+lh.frame.eq S T (sl.gvar X) (lx.eq {lh.sx.gv T X} {lh.sx.gv S X}).
+lh.frame.eq S T (sl.arr X) (lx.eq {lh.sx.arr T X} {lh.sx.arr S X}).
+lh.frame.eq S T sl.glob (lx.eq {lh.sx.glob T} {lh.sx.glob S}).
 
 pred lh.frame.conj i:list lx, o:lx.
 lh.frame.conj [] lx.true.

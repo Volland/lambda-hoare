@@ -1593,7 +1593,28 @@ fncall : fntable -> num -> val -> st -> cres -> type.
 fcall : fntable -> num -> fdef -> val -> st -> cres -> type.
 fbody : fntable -> stmt -> val -> bit -> st -> cres -> type.
 retc : outcome -> cres -> type.
-opq : num -> val -> st -> cres -> type.
+/* @tg: implements:: [[openspec:rs-semantics#Argument views of opaque calls]] */
+% argview S A R: what an opaque call's event shows of the argument A — the value behind a `&`, or A
+% itself; cargs does so for a list of arguments. A fault when a `&` cannot be read — helper
+argview : st -> val -> vres -> type.
+argvk : vres -> vres -> type.
+cargs : st -> val -> vres -> type.
+cargsh : st -> vres -> val -> vres -> type.
+cargst : val -> vres -> vres -> type.
+argview_sborrow : argview S (v_sborrow L P) VR <- rdloc S (lc_shr L P) R1 <- argvk R1 VR.
+argview_other : argview S A (vr_ok A) <- kind A K <- kne K kd_sborrow.
+argvk_ok : argvk (vr_ok V) (vr_ok W) <- strip V W.
+argvk_flt : argvk (vr_flt K) (vr_flt K).
+cargs_nil : cargs S v_nil (vr_ok v_nil).
+cargs_cons : cargs S (v_cons A As) VR <- argview S A R1 <- cargsh S R1 As VR.
+cargsh_ok : cargsh S (vr_ok B) As VR <- cargs S As R2 <- cargst B R2 VR.
+cargsh_flt : cargsh S (vr_flt K) As (vr_flt K).
+cargst_ok : cargst B (vr_ok Bs) (vr_ok (v_cons B Bs)).
+cargst_flt : cargst B (vr_flt K) (vr_flt K).
+
+% opq G As Bs S C: the call of G with arguments As, whose views are Bs
+opqv : num -> val -> vres -> st -> cres -> type.
+opq : num -> val -> val -> st -> cres -> type.
 opk : ret -> ores -> cres -> type.
 thd : type.
 hd_none : thd.
@@ -1690,8 +1711,11 @@ retc_fault : retc (o_fault K) (co_fault K).
 retc_env : retc o_env co_env.
 /* @tg: implements:: [[openspec:rs-semantics#Opaque calls read a trace]] */
 % fcall_opaque — a call to a function without a body (decisions#Calls without a body read an external trace)
-fcall_opaque : fcall F G fd_opaque As S C <- opq G As S C.
-opq_head : opq G As (st_mk Fs N Tr) C <- thead Tr H <- evmatch G As H K <- opqk K As H (st_mk Fs N Tr) C.
+fcall_opaque : fcall F G fd_opaque As S C <- cargs S As VR <- opqv G As VR S C.
+opqv_ok : opqv G As (vr_ok Bs) S C <- opq G As Bs S C.
+opqv_flt : opqv G As (vr_flt K) S (co_fault K).
+% opq_head — the event is matched against the views; its answer is written through the arguments
+opq_head : opq G As Bs (st_mk Fs N Tr) C <- thead Tr H <- evmatch G Bs H K <- opqk K As H (st_mk Fs N Tr) C.
 % call_opaque — the head event answers the call: it is consumed
 call_opaque : opqk k1 As (hd_ev (ev G Bs Ret Xs)) (st_mk Fs N (tr_cons E Tr)) C <- outs As Xs (st_mk Fs N Tr) R <- opk Ret R C.
 % call_opaque_env — the trace is empty or its head names another call: the environment did not answer

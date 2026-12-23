@@ -1,6 +1,7 @@
 # lh-conc Specification
 
 ## Purpose
+
 Concurrency in λHoare: find bugs in `LHLConc` programs by backtracking over interleavings of LHL's concurrent small-step semantics, as kernel-checked `¬ LHL.Conc.CHolds`, as kernel-checked theorems; a search that finds nothing is a bounded statement, never a proof of correctness.
 
 ## Requirements

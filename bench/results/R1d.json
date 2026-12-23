@@ -1,0 +1,64 @@
+{
+ "change": "r1d-shared-call-args",
+ "lean_toolchain": "leanprover/lean4:v4.35.0",
+ "rust_toolchain": "nightly-2026-11-25",
+ "seed": 0,
+ "std_conformance": {
+  "contracts": 25,
+  "events": 21404,
+  "inside_pre": 21077,
+  "errors": 0,
+  "details": "R1d-std.json",
+  "review": "new contracts: agent only, human review pending"
+ },
+ "image_conformance": {
+  "functions": 8,
+  "inputs": 1712,
+  "agreed": 1712,
+  "disagreements": 0
+ },
+ "case_study_conformance": {
+  "cases": 921,
+  "functions": 9,
+  "disagreements": 0
+ },
+ "proof_wall_s": {
+  "tests/StdLib/Contracts.lean (push2)": {
+   "before": [
+    14.1
+   ],
+   "after": [
+    10.3
+   ]
+  },
+  "case-studies/Adler32.lean (update, remove)": {
+   "before": [
+    44.6
+   ],
+   "after": [
+    47.5
+   ]
+  },
+  "tests/Proof/Loops/SumSlice.lean": {
+   "before": [
+    34.8
+   ],
+   "after": [
+    31.9
+   ]
+  },
+  "tests/Proof/Loops/MaxIndex.lean": {
+   "before": [
+    141.8,
+    113
+   ],
+   "after": [
+    205.1,
+    134
+   ]
+  },
+  "note": "machine under other load; max_index makes the same 646 rs_inv and 570 tryArith calls before and after, and the added stripTyped pass costs about 1 s"
+ },
+ "axioms": "propext, Classical.choice, Quot.sound at most (rust/tests/Axioms.lean)",
+ "caveat": "Theorems are about the translated programs under our semantics; agreement on these inputs is not a proof."
+}

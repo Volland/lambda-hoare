@@ -1,6 +1,7 @@
 # rs-semantics Specification
 
 ## Purpose
+
 The trusted semantics of safe Rust for Track B: an LF signature over Charon's LLBC, written in ELPI and exported by lean-elpi to the Lean namespace `LambdaHoare.Rust.Llbc`, plus the reviewed statement file that defines `Safe`, `Contract` and `FnHolds` over it.
 
 ## Requirements
@@ -94,11 +95,11 @@ The signature SHALL give rules, not trace events, to the few core functions whos
 - **THEN** it returns `v_int u8 44`
 
 ### Requirement: Statement file
-`rust/LambdaHoareRust/Statement.lean` SHALL define, in at most 150 lines, `LambdaHoare.Rust.Contract`, `ExtContract`, `EntryState`, `Safe`, `TraceOk` and `FnHolds`, and the numeric views contracts read (`Num.toNat`, `Bits.toNat`, `Bits.toInt`, `Val.len`, `Val.nth`), as the requirement `Safe, TraceOk and FnHolds` states. It SHALL import only `LambdaHoareRust.Llbc`. Track B theorem statements SHALL mention only these, the export and the program or spec under test.
+`rust/LambdaHoareRust/Statement.lean` SHALL define, in at most 220 lines, `LambdaHoare.Rust.Contract`, `ExtContract`, `EntryState`, `Safe`, `TraceOk` and `FnHolds`, the numeric views contracts read (`Num.toNat`, `Bits.toNat`, `Bits.toInt`, `Val.len`, `Val.nth` and the like) and the argument types of `ArgsTy`. It SHALL import only `LambdaHoareRust.Llbc`. Track B theorem statements SHALL mention only these, the export and the program or spec under test.
 
 #### Scenario: Statement file is small and self-contained
 - **WHEN** CI checks `Statement.lean`
-- **THEN** it has at most 150 lines, imports only `LambdaHoareRust.Llbc`, and `lake env lean rust/LambdaHoareRust/Statement.lean` succeeds
+- **THEN** it has at most 220 lines, imports only `LambdaHoareRust.Llbc`, and `lake env lean rust/LambdaHoareRust/Statement.lean` succeeds
 
 #### Scenario: Safe is not vacuous for a stuck image
 - **WHEN** `rust/tests/Semantics.lean` proves `¬ LambdaHoare.Rust.Safe F s st (fun _ => True)` for the hand-built stuck image above, from its certified `Exec … (o_fault f_stuck)` derivation
@@ -134,3 +135,35 @@ The project SHALL prove `Llbc.exec_deterministic : Exec F s st o₁ → Exec F s
 #### Scenario: Determinism is axiom-clean
 - **WHEN** `rust/tests/Axioms.lean` runs `#print axioms LambdaHoare.Rust.Llbc.exec_deterministic` under `#guard_msgs`
 - **THEN** it lists at most `propext`, `Classical.choice` and `Quot.sound`
+
+### Requirement: Exec is total on loop-free code
+The project SHALL prove `exec?_loopfree_total`: for a well-formed statement with no `s_loop` and no `s_call` and a well-formed state, `exec? n F s st` is `some o` for every `n` above a bound computed from the statement's depth and the state's size. Well-formed: every integer has its type's width, every array body is a list, no value is lent to nobody. Helper judgments SHALL run on the fuel of `exec?`, not on a constant. The theorem SHALL be axiom-clean.
+
+#### Scenario: Loop-free totality is axiom-clean
+- **WHEN** `rust/tests/Axioms.lean` runs `#print axioms LambdaHoare.Rust.Llbc.exec?_loopfree_total` under `#guard_msgs`
+- **THEN** it lists at most `propext`, `Classical.choice` and `Quot.sound`
+
+#### Scenario: An ill-formed state has no outcome
+- **WHEN** `exec?` runs `s_drop` on a local that holds a value lent to nobody
+- **THEN** `strayLender_none` proves the result is `none` at every fuel
+
+### Requirement: Totality of expression judgments
+`eval_operand`, `eval_rvalue`, `read_place` and `write_place` SHALL each have a kernel-checked totality theorem over well-formed inputs: from lean-elpi's `#total` where its coverage checker accepts the family, otherwise proved by hand in `rust/LambdaHoareRust/Totality.lean`. No totality claim SHALL be added without a proof.
+
+#### Scenario: Totality theorems exist and are axiom-clean
+- **WHEN** the export and `Totality.lean` are built
+- **THEN** `LambdaHoare.Rust.Llbc.eval_rvalue_total` exists
+- **AND** `#print axioms` on it lists at most `propext`, `Classical.choice` and `Quot.sound`
+
+#### Scenario: Missing fault rule breaks totality
+- **WHEN** the rule `binop_div_zero` is removed
+- **THEN** either `#total` reports the uncovered case for `eval_rvalue` on `BinaryOp (Div _)`, or the proof of `eval_rvalue_total` fails to check
+- **AND** CI fails, naming `eval_rvalue_total`
+
+### Requirement: Argument views of opaque calls
+The argument views an opaque call's event is matched against SHALL be, for a top-level shared-borrow argument, the value it points to with loans stripped, and for any other argument the argument itself. A shared borrow whose value cannot be read SHALL be a fault of the call, not `o_env`.
+
+#### Scenario: A shared argument shows its value
+- **WHEN** the image of `fn e(v: &Vec<u32>) -> bool { v.is_empty() }` runs on a borrow of `v_array [1]` with the trace `[ev vec_is_empty [v_array [1]] (v_bool false) []]`
+- **THEN** it returns `v_bool false`
+- **AND** with an event whose argument is `v_array []` the outcome is `o_env`

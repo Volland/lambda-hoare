@@ -4,78 +4,71 @@ openspec: [lh-refute]
 ---
 # Refutations
 
-`lh_refute` closes `¬ LHL.Holds S P` with a counterexample: ELPI searches entry states and havoc choices smallest first, Lean decides and cross-checks, and the kernel replays one run through LHL's `not_holds_of_runRefutes`.
+`lh_refute` searches for a run of the program that faults or breaks the postcondition, and turns it into a kernel-checked proof of `¬ LHL.Holds S P`. See [[glossary#Refutation]].
 
-A refutation is a [[glossary#Refutation]]. The search and the driver are untrusted: only the kernel's check of the built term makes the theorem. A failed search proves nothing and claims nothing.
+The search (`elpi/lh_search.elpi`, `elpi/lh_assn.elpi`) is untrusted: it only proposes a candidate. The tactic (`LambdaHoare/Refute.lean`) elaborates the proof term in Lean, and the kernel replays the run.
 
-## Search domain
+- defines:: [[openspec:lh-refute#Refutation through the verified interpreter]]
 
-Integers `-3..3`, every integer constant of the program and of the spec with its neighbours, and the BitVec boundaries of every width the program uses.
+## Domain
+
+The integer domain is `-3..3`, the integer constants of the program and of the unfolded `pre`/`post` with their neighbours ±1, and the BitVec boundaries of each width the program uses.
 
 - defines:: [[openspec:lh-refute#Search domain with harvested constants]]
 
-Program constants come from the reflected AST (`lh.search.prog.consts`): `Expr.lit`, the values of `bvLit`, and the widths of BitVec operators. Spec constants come from `pre` and `post` after unfolding the definitions of the spec's own namespace (`lh.search.spec.consts`), so `LenIs` and `IsMax` contribute and LHL's notation does not. `lh_refute (trace := true)` prints the domain and both harvests. Decisions: [[decisions#Refutation search with harvested constants]], [[decisions#Refutation search details]].
+Array lengths range over `0..4` where a size reads a global, and declared constant sizes are kept. The trace (`lh_refute (trace := true)`) prints the domain as `{-3, …, 3} ∪ {…}` and lists what was harvested from the program and from the spec. For `svBug` the domain is `{-3, …, 3} ∪ {99, 100, 101}`; a width-8 and width-32 program adds `127, -128, 255` and `2147483647, -2147483648, 4294967295`.
 
-## Candidate order and fuel
+## Order and fuel
 
-Candidates are ordered by total absolute value over globals, array cells and havoc choices, then by fuel cost and a fixed key, so the first counterexample is a minimal one.
+Candidates are enumerated by total absolute value of global inputs, array cells and havoc choices, smallest first, so the first counterexample is a minimal one.
 
 - defines:: [[openspec:lh-refute#Minimal-first candidate order and fuel deepening]]
 
-Arrays sized by a literal keep their size (a program with one over 1024 cells is not searched, and the report says so); arrays sized by a global get lengths `0..4`, and the global follows. Havoc choices come from a `srch` oracle that fills M1's `lh.havoc.choose` from the domain within the remaining budget. Each candidate runs at fuel `100`, `1000`, `10000` (capped by `(fuel := N)`) until it no longer runs out of fuel. The wall-clock limit (`(timeout := S)`, default 10 s) is checked between candidates by the Lean driver, which reads ELPI's solutions lazily.
+A level that yields no candidate jumps to the next total any value can reach. Havoc oracles are explicit lists, at most one entry per havoc command when no havoc sits in a loop or a callee, else at most 4. Each candidate runs on the M1 mirror at fuel 100, 1,000 and 10,000, capped by `(fuel := N)`. The first fuel whose run ends is `run`'s `n` in the proof. The wall clock (`(timeout := S)`, default 10 s) is checked while a level is enumerated, between runs and between fuel levels; a single run is bounded by its fuel only, so one run over thousands of array cells (SVD's 2,048-element arrays) can overrun it. A candidate is dropped when `assume` blocks it, when it runs out of fuel at the cap, or when it leaves oracle entries unused (a shorter oracle already covers it).
 
 ## Precondition filter
 
-`pre` is reflected into decidable formulas over `σ.gv`, `σ.lv`, `σ.arr`, lengths and literals and evaluated in ELPI; otherwise Lean decides it with a compiled `Decidable` instance; otherwise `lh_refute` refuses.
+`pre` is reflected into decidable connectives over `σ.gv`, `σ.lv`, `σ.arr`, lengths and literals and evaluated in ELPI. If that fails, a Lean `decide` of the unfolded `pre` is used. If neither is possible, the search stops.
 
 - defines:: [[openspec:lh-refute#Precondition filtering]]
 
-ELPI reads `pre` applied to an opaque marker state (`LambdaHoare.Refute.entryMark`), unfolding definitions one head at a time so instances such as `LE.le` stay readable. Candidates the filter rejects are counted as `filtered by pre (elpi)` or `(lean)`.
+The trace counts candidates filtered in ELPI and in Lean separately. The `hpre` of the proof is always proved in Lean, never taken from ELPI.
 
-## Proof term
+## Witness tiers
 
-The term is `LHL.Interp.not_holds_of_runRefutes` with the fuel, the oracle, an explicit entry state, `bad`, `rfl`, the entry-state proof, the precondition proof, the witness and `by decide`.
-
-- defines:: [[openspec:lh-refute#Refutation through the verified interpreter]]
-- defines:: [[openspec:lh-refute#Refutations stay in every arm's scope]]
-
-ELPI writes the term as Lean source (`lh.refute.term`) and elaborates it; the tactic elaborates the same source against the goal. The term uses only `Init`, `LHL.Core`, `LHL.Notation`, `LHL.Interp.Sound` and the program's module, so `lh_refute?`'s output pastes into a benchmark template ([[decisions#Refutation terms with an explicit entry state]]).
-
-## Postcondition witness
-
-A fault needs no witness (`bad := fun _ => false`); otherwise tier 1 decides `¬ post`, tier 2 fixes the observed exit values and closes the goal with `simp`/`omega`, tier 3 runs the `using` tactic.
+A fault needs no witness (tier 0, `bad := fun _ => false`). A normal exit needs `hbad : ∀ e, bad e = true → ¬ S.post σ₀ e`, tried in three tiers.
 
 - defines:: [[openspec:lh-refute#Postcondition witness]]
 
-Each candidate is tried at every tier available before the next one; a candidate no tier closes is kept as the first undecided one for the report. See [[decisions#Postcondition witness by decided negation]].
-
-## Kernel replay
-
-Every run ELPI reports is run again by LHL's compiled interpreter, the function the kernel's `decide` evaluates; a different outcome stops the tactic with a mirror disagreement.
+Tier 1 decides the negated post, tier 2 tests the concrete values the post reads and closes `hbad` with `simp`, `omega` or `decide`, and tier 3 hands the open goal to `lh_refute using tac`. A post without a `Decidable` instance is checked during the search by a bounded guess (`BDec`), which never enters the proof. Before any witness, `decide +kernel` must prove the run's `runRefutes`; if it does not, the tactic reports a mirror disagreement and stops.
 
 - defines:: [[openspec:lh-refute#Kernel replay is the reference]]
 
-The report names the program, the entry, the oracle and the fuel. The case goes to `tests/Differential.lean` before the clause is fixed, as `svSafe/oracle-99` did for the wrong-clause test.
+## Error formats
 
-## Reading a failed search
-
-A failure says what was searched, never that the program is correct: the domain, the array lengths, the candidates up to which total, how many were filtered, blocked by `assume` or out of fuel, the fuel bound and the time.
+Every failure starts with `lh_refute:` and names what happened. A search that found nothing ends with "This does not mean the program is correct."
 
 - defines:: [[openspec:lh-refute#Honest failure reports]]
 
-| Report | What it means | What to try |
-|---|---|---|
-| `no counterexample found` | every candidate of the domain was run | a larger domain is a new decision, not a flag |
-| `timeout after S s` | the search stopped at the total shown | `(timeout := S)` |
-| many `out of fuel` | runs needed more than the fuel bound | `(fuel := N)` |
-| `precondition is not decidable` | neither ELPI nor Lean can evaluate `pre` | a decidable restatement, reviewed |
-| `postcondition witness needs a proof (tier 3)` | counterexamples run, but `post` was not refuted on them | `lh_refute using tac`, with the open goal printed |
-| `mirror disagreement` | an ELPI clause is wrong | add the regression, fix the clause |
+| Message | Meaning |
+| --- | --- |
+| `no counterexample found` | the domain was exhausted |
+| `timeout after S s` | the wall clock stopped the search; `candidates up to \|·\| = k` says how far it got |
+| `precondition is not decidable (…): P` | `pre` neither reflects nor has a `Decidable` instance |
+| `postcondition witness needs a proof (tier 3)` | a counterexample was found; tiers 1 and 2 failed; the message gives the counterexample and the goal for `using` |
+| `mirror disagreement: ELPI says X, kernel run says Y (P, oracle hs, fuel n)` | the M1 mirror and `LHL.Interp.run` differ: a mirror bug, to be fixed with a regression case in `tests/Differential.lean` |
+| `the goal is not of the form ¬ LHL.Holds S P` | wrong goal shape |
+
+## Reading a failed search
+
+A failed search says what was searched, not that the program is correct. Read the report's lines in order to decide what to try next.
+
+`domain` and `harvest` show which values were tried. A bug that needs a value outside them, such as a large loop bound or an overflow at a width the program does not name, cannot be found. `searched` gives the counters. Many `blocked by assume` mean the havoc values rarely satisfy the program's assumptions. Many `out of fuel` mean the loops need more than the fuel cap, so raise `(fuel := N)`. A `filtered by pre` count close to the number tried means the precondition rejects almost every small input. `exits unchecked` means the post had no decider and the search could only find faults. A timeout reports the total absolute value it reached, so `(timeout := S)` with a larger `S` searches further. None of these outcomes is evidence of correctness: such a task stays "not refuted".
 
 ## Benchmarks
 
-`bench/refute_tasks.py` runs `lh_refute` on the `not_ok` tasks of LHL's Textbook-83 and SVD-100 and writes `bench/results/M2.json`.
+`tests/RefuteTextbook/*.lean` proves the 23 Textbook-83 negatives, and `bench/refute_tasks.py` writes `bench/results/M2.json` with each task's counterexample, total absolute value, fuel, tier and times.
 
 - defines:: [[openspec:lh-refute#Benchmark refutations]]
 
-All 23 Textbook negatives are theorems in `tests/RefuteTextbook/`. SVD tasks are measured, not required; a task not refuted is reported as "not refuted" with its report. Every refutation is about the program under LHL's semantics.
+The SVD-100 negatives are measured but not required. A task the search does not refute is reported as "not refuted", never as correct.

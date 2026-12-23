@@ -257,7 +257,7 @@ Safe Rust plus `unsafe` blocks: needs a UB memory model (Tree Borrows, provenanc
 
 <consequence kind="risk">
 
-A wrong assumed contract makes a theorem vacuous or misleading. Assumed contracts are reviewed, kept in one library, and conformance-tested against the real `std` like the translator.
+A wrong assumed contract makes a theorem vacuous or misleading. Assumed contracts are reviewed, kept in one library, and conformance-tested against the real `std` like the translator: [[decisions#Contracts are data over trace events]], [[decisions#std conformance by recorded events]].
 
 </consequence>
 
@@ -376,6 +376,8 @@ ELPI fact files with `{{ }}` Lean quotations (HANDOVER draft): a format of our o
 LHL's `Annots` in Lean, plus a λHoare candidate-list extension.
 
 </option>
+
+Track B uses the analogous type `RsAnnots` over the LLBC state: [[decisions#Rust certificates have the shape of LHL Annots]].
 
 ## Certificates hold no cuts
 
@@ -704,37 +706,65 @@ The spike modules verify scenarios of the archived `lh-workspace` capability, an
 
 ## Refutation terms with an explicit entry state
 
-Refutations apply `LHL.Interp.not_holds_of_runRefutes` with an explicit entry state `⟨⟨G, A⟩, fun _ => 0⟩`, because `mkEntry` and `not_holds_of_runMain` are outside every method's import scope.
+`lh_refute` closes `¬ LHL.Holds S P` with `LHL.Interp.not_holds_of_runRefutes`, given an explicit entry state built from `upd` chains and an `IsEntryState` proof with one case per declared array.
 
 - motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
-- motivated_by:: [[constraints#Benchmark refutations see only Core and Interp.Sound]]
 - motivated_by:: [[decisions#Refutation search with harvested constants]]
+- motivated_by:: [[constraints#Benchmark refutations see only Core and Interp.Sound]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M2 (`elpi/lh_search.elpi` `lh.refute.term`, `LambdaHoare/Refute.lean`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M2 (`LambdaHoare/Refute.lean`).
 
-`G` and `A` are `LHL.upd` chains over the candidate's non-default values. `IsEntryState` is proved as LHL's `arrayMaxBuggy_not_holds` does: `⟨_, _, rfl, fun ga => …⟩`, with one `by_cases` per declared array and a `simp` over the program's own definitions for every other name. `hmain` is `rfl`, `hpre` is `trivial`, a `dsimp`/`decide` on the unfolded `pre`, or `simp`; the run is `by decide`. The tactic builds the term as Lean source, elaborates it in ELPI (`lean.elab`, `lean.infer`, `lean.defeq`) and again in the goal's context, so the theorem is the checked term and nothing else. `tests/RefuteScope.lean` audits every refutation's constants against the import closure of `Init`, `LHL.Core`, `LHL.Notation`, `LHL.Interp.Sound` and the statement's modules, and splices `ArrayMaxA`'s printed proof into LHL's task template. Building source text rather than `{{ }}` quotations is a deviation from the design: quotations elaborate in the query's private state, so the checked term would lose its auxiliary declarations.
+`mkEntry` and `not_holds_of_runMain` (`LHL.Interp.Entry`) are outside every arm's import scope, so the term uses only `Init`, `LHL.Core`, `LHL.Interp.Sound` and the program's module. `tests/RefuteScope.lean` audits the constants of all 27 refutations transitively, and the term for `arrayMaxA` checks inside a copy of LHL's WP task template under the template's own imports. `hmain` is `rfl`, `hpre` a fixed `first | trivial | decide | simp … | omega` chain, and the run is replayed by `decide +kernel`, which keeps `Lean.ofReduceBool` out.
+
+<consequence kind="good">
+
+A printed refutation (`lh_refute?`) pastes into any arm's `_not_ok` template unchanged.
+
+</consequence>
 
 ## Postcondition witness by decided negation
 
-A refutation shows the postcondition fails in up to three tiers: the decided negation of `post` (1), an exit-state observation closed by `simp`/`omega` (2), or `lh_refute using tac` (3). Faults need none (0).
+`bad` is tried in tiers: the decided negation of the post (1), a test of the values the post reads (2), a proof given by `lh_refute using tac` (3). A fault uses `bad := fun _ => false` (tier 0).
 
 - motivated_by:: [[decisions#Refutation search with harvested constants]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M2 (`LambdaHoare/Refute.lean`, `elpi/lh_search.elpi` `lh.refute.wit`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M2 (`LambdaHoare/Refute.lean`).
 
-Tier 1 is `bad := fun e => @decide (¬ S.post σ₀ e) inst` with the instance found after `dsimp only` over the spec's own definitions, and `hbad := fun _ hb => @of_decide_eq_true _ inst hb`. Lean decides the same negation on each candidate with a compiled closure, so the search never builds a term that the kernel would reject. Tier 2 fixes the observed exit values (`bad := fun e => decide (… ∧ e.state.lv "m" = v)`) and closes `∀ e, bad e = true → ¬ post σ₀ e` with `simp_all` and `omega`/`decide`. When neither works on any candidate, `lh_refute` stops with the first undecided candidate and the open goal. On the 23 Textbook negatives: tier 0 for 8, tier 1 for 13, tier 2 for `naiveMatchB`, tier 3 for `kadaneB` (`IsMaxSlice` has an unbounded `∃`).
+Tier 1 passes the `Decidable` instance it elaborated (after `dsimp` with the spec module's definitions) to both `decide` and `of_decide_eq_true`. Tier 2's `bad` compares the exit's locals, globals, arrays and return value read by the post with their concrete values, and `hbad` is closed by `simp`/`omega`/`decide`. On Textbook-83 the 23 negatives use tier 0 eight times, tier 1 thirteen times, tier 2 once (`naiveMatchB`) and tier 3 once (`kadaneB`, whose `IsMaxSlice` quantifies over unbounded `Nat`s).
+
+For a post with no `Decidable` instance, the search uses a bounded guess (`LambdaHoare.Refute.BDec`: `Nat` quantifiers over `0..7`, `Int` over `-32..32`) to recognise a bad exit. The guess only steers the search and never appears in a proof term: tier 2 or 3 proves the witness, and the kernel checks it.
+
+<option id="witness-elpi" outcome="rejected">
+
+Evaluate the post in ELPI and trust the verdict: an ELPI verdict is not a proof, and the witness must be a Lean term.
+
+</option>
 
 ## Refutation search details
 
-Amends [[decisions#Refutation search with harvested constants]]: candidates of equal total absolute value are ordered deterministically, array sizes fixed by the program are kept, fuel is `run`'s `n` from a schedule, and spec constants are harvested after unfolding the spec's own definitions.
+Amends [[decisions#Refutation search with harvested constants]]. Ties are broken by fewer and shorter arrays. Free array sizes are bounded by `0..4` and fixed sizes are kept. Fuel is `run`'s `n`, and spec constants are harvested after unfolding the spec module's definitions.
 
-- motivated_by:: [[decisions#Refutation search with harvested constants]]
+- motivated_by:: [[decisions#Refutation search with harvested constants]] {note: "amends ties, sizes, fuel and spec constants"}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M2 (`elpi/lh_search.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M2 (`elpi/lh_search.elpi`).
 
-Within one total, candidates are ordered by fuel cost, then by the key `[total length | value indices]` in the domain's order (`|v|`, then the positive first). An array whose declared size depends only on literals keeps that size; one whose size reads a global gets lengths `0..4`, and the global follows from the size. Fuel is tried at `100, 1000, 10000`, capped by `(fuel := N)`; the emitted `n` is the first level at which LHL's `run` completes. With at most three value slots the levels are the sums of three domain magnitudes, so `svBug`'s search jumps to `99` without walking every total. Spec constants are the `OfNat`/`Neg` literals of `pre` and `post` after unfolding constants of the spec's namespace (`LenIs`, `IsMax`), never LHL's or Init's.
+Candidates are enumerated level by level, one level per total absolute value of global inputs, array cells and havoc choices. A level that yields nothing jumps to the smallest larger total any value could reach, so `svBug` goes from 3 to 99 in one step. Each candidate runs at fuel 100, 1,000 and 10,000, each capped by `(fuel := N)`, and the emitted `n` is the first level whose run ends. Havoc oracles are enumerated before the run as explicit lists, at most one entry per havoc command when no havoc is under a loop or in a callee, else at most 4; M1's oracle-mode `run` replays them, so the search needs no hook into `lh.havoc.choose`. A run that leaves oracle entries unused is a duplicate of a shorter oracle and is skipped. Ordering by total absolute value makes the first counterexample a minimal one: `svBug` gives `[99]` and `arrayMaxBuggy` gives `n = 1`, `a = [-1]`, as in Meta's hand-written refutations.
 
-A program with a fixed-size array of more than 1024 cells (`lh.search.maxcells`) is not searched: SVD's `arraysCopysome1B` declares two arrays of 200000 cells, which neither the mirror nor the kernel's `decide` can run in a goal's time. The report names the arrays and says no candidate was run.
+## Refutation terms elaborated from source, checked in Lean
+
+ELPI reports the counterexample (entry, oracle, fuel, outcome) and parts of the proof as Lean source. Lean parses and elaborates each candidate term against the goal, and a rejected tier falls through to the next.
+
+- motivated_by:: [[decisions#Reified derivations are checked by elaboration]]
+
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M2 (`LambdaHoare/Refute.lean`). Amends the M2 design, which had ELPI check the term with `lean.infer`.
+
+In lean-elpi 0.4.6, `lean.elab` inside ELPI logs an elaboration error to Lean's message log and still succeeds. A term checked in ELPI could therefore be wrong without ELPI seeing it. `elabSrc` elaborates in Lean with `withoutErrToSorry`, restores the state and the message log on failure, and rejects terms with `sorry` or metavariables. The same holds for the Lean deciders of `pre` and `post`, which are elaborated in Lean before ELPI uses them. Kernel replay comes before any witness. If `decide +kernel` does not prove the run's `runRefutes`, the tactic stops with a mirror-disagreement error naming the program, oracle and fuel, and does not try another candidate.
+
+<consequence kind="bad">
+
+Each witness tier costs one elaboration; tier 2 is reached only after tier 1 fails.
+
+</consequence>
 
 ## Assertions are ELPI functions over reflected states
 
@@ -743,7 +773,7 @@ An assertion is an ELPI function over a reflected state, applied under `pi`; int
 - motivated_by:: [[glossary#Intermediate assertion]] {weight: primary}
 - motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_assn.elpi`, `elpi/lh_wp.elpi`, `elpi/lh_hoare.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_assn.elpi`, `elpi/lh_wp.elpi`, `elpi/lh_hoare.elpi`).
 
 <option id="lean-mvars" outcome="rejected">
 
@@ -765,7 +795,7 @@ In `seq`, ELPI derives the second command before the first, so the intermediate 
 
 - motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]] {note: "proof-term size risk"}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_wp.elpi` `WpD.seq`, `elpi/lh_hoare.elpi` `HoareP.seq` through `seq_bw`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_wp.elpi` `WpD.seq`, `elpi/lh_hoare.elpi` `HoareP.seq` through `seq_bw`).
 
 <option id="trivial-m" outcome="rejected">
 
@@ -786,7 +816,7 @@ The proof layer conjoins to each certificate invariant the frame of LHL's VCGen,
 - motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_cert.elpi` `lh.frame.slots`, `lh.framed.inv`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`elpi/lh_cert.elpi` `lh.frame.slots`, `lh.framed.inv`).
 
 The frame is computed against the whole body, not after the loop: `maxInv` omits `σ.glob = σ₀.glob`, and the frame supplies it for both methods.
 
@@ -796,7 +826,7 @@ WP closes residual goals with `wp_eval_omega | omega | simp_all`, Hoare with `ho
 
 - motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/WP.lean`, `LambdaHoare/Hoare.lean`, `LambdaHoare/Proof.lean` `closeResidual`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/WP.lean`, `LambdaHoare/Hoare.lean`, `LambdaHoare/Proof.lean` `closeResidual`).
 
 The `using` hatch was agreed with the owner: `arrayMax`, `factProg` and `searchProg` need it (list membership and `factorial`'s equations); `svSafe` and `clampProg` do not. The `lh.proof` trace and `bench/results/M3.json` count the goals each tactic closed.
 
@@ -807,7 +837,7 @@ Candidate certificates are filtered by loop count and by a concrete run of LHL's
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {note: "candidate-list extension"}
 - motivated_by:: [[decisions#Refutation search with harvested constants]] {weight: secondary}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/Candidates.lean`, `LambdaHoare/Proof.lean` `run`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/Candidates.lean`, `LambdaHoare/Proof.lean` `run`).
 
 Deviation from the design: the run is a Lean interpreter over LHL's evaluation functions, compiled once per goal, not the ELPI execution layer: the filter's domain (scalars in `-2..3`, arrays of their declared size up to 3, entries in `-2..2`) has hundreds of entry states. Decidable invariants are compiled with `decide`; an undecidable one is never rejected. Nothing found is reported with the domain and fuel, and no claim about the program.
 
@@ -823,7 +853,7 @@ A `lean.tactic` builtin in lean-elpi, so ELPI could backtrack on a residual goal
 
 - motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/ArmCheck.lean`, `tests/ArmCheck.lean`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`LambdaHoare/ArmCheck.lean`, `tests/ArmCheck.lean`).
 
 Realized `_simp_N` lemmas belong to whichever imported module realized them first, so a test file imports its arm's scope module first (`LHL.WP.WPHelpers` or `LHL.Hoare.HoareHelpers`), as a graded submission does (`docs/proof-layer.md#arm-imports`). M4 extends the walk's realized-lemma rule, see [[decisions#Realized lemmas count as their definition's]]. `lhl-check` wins any disagreement (M5).
 
@@ -833,7 +863,7 @@ Ten M3 scenarios were amended where the implementation showed them wrong or infe
 
 - motivated_by:: [[decisions#Second premise first]] {note: "the chain n measurement"}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M3 (`openspec/changes/m3-proof-layer/specs/`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M3 (`openspec/changes/archive/2026-12-20-m3-proof-layer/specs/`). On the `site` line, adopted from the first M3 run (`ff21e46` on main) by the owner's decision of 2026-12-20.
 
 The `chain n` scenario now measures linear rule applications and records the `2^(n+1)` residual goals instead of claiming a linear term. The too-weak-invariant example drops `m ∈ a`, because the original (missing `i ≤ n`) is not too weak. The Hoare leaf scenario names `lassign_bw`, the rule as built. Residual goals may keep `evalBExpr` facts for guards ELPI cannot decide. The candidate filter runs in Lean and reports 1-based indices. Three scenarios name the tactic list instead of one tactic, since `using` closes the `arrayMax` exit.
 
@@ -844,7 +874,7 @@ ELPI mirrors `annotAux`, `vcj` and `rel` clause by clause, keeping LHL's markers
 - motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]] {weight: primary}
 - motivated_by:: [[constraints#Results stay comparable with Meta's]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M4 (`elpi/lh_vcgen.elpi`, `LambdaHoare/Vcgen.lean`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`elpi/lh_vcgen.elpi`, `LambdaHoare/Vcgen.lean`).
 
 The kernel sees `ProgramProvable.intro A invs [] procs main` whose parts are typed by LHL's own definitions. The check runs in Lean (`isDefEq` on the elaborated conditions) rather than through `lean.defeq` inside ELPI: the conditions are printed as Lean source, like every other λHoare term. A mismatch names the first marker path where the two part (`vc mismatch at main/while1/wframe`); a fault-injection option (`lh.vcgen.inject`) keeps that path tested. Evaluation facts ELPI cannot reduce become goals of their own (`okThen_of`), and a returning callee's exit is read through its contract (`retThen_returning`).
 
@@ -867,7 +897,7 @@ Trusting ELPI's conditions without the check: an ELPI bug would surface as a ker
 - motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary, note: "opsem scope excludes WpD and Lib.Eval"}
 - motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Opsem/Rules.lean`, `LambdaHoare/Opsem.lean`, `elpi/lh_opsem.elpi`). Built as [[decisions#Opsem rules as an inductive with one soundness theorem]].
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Opsem/Rules.lean`, `LambdaHoare/Opsem.lean`, `elpi/lh_opsem.elpi`). Built as [[decisions#Opsem rules as an inductive with one soundness theorem]].
 
 <option id="through-wpd" outcome="rejected">
 
@@ -894,7 +924,7 @@ ELPI emitting raw `BigStep.casesOn` terms per program: huge terms that neither a
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {weight: primary}
 - motivated_by:: [[decisions#Certificates hold no cuts]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Vcgen.lean` `annotsOf`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Vcgen.lean` `annotsOf`).
 
 ## Opsem rules as an inductive with one soundness theorem
 
@@ -903,7 +933,7 @@ The opsem rules are the constructors of an inductive `SafeD` with `WpD`'s rules,
 - motivated_by:: [[decisions#Opsem through a Safe rule library proved by BigStep inversion]] {weight: primary, note: "how it is built"}
 - motivated_by:: [[constraints#Results stay comparable with Meta's]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Opsem/Rules.lean`), a deviation from design D-M4-2, recorded in the amended `lh-opsem` scenarios.
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/Opsem/Rules.lean`), a deviation from design D-M4-2, recorded in the amended `lh-opsem` scenarios.
 
 A loop's `Safe` cannot be derived rule by rule from `Safe` premises: the body's premise has to hold at every iteration, which is an induction on the derivation of the whole loop. With `SafeD`, that induction is done once, in `safe_of`, and the M3 clauses are reused unchanged through a table (`elpi/lh_opsem.elpi`). Each of the 39 `BigStep` constructors is still inverted exactly once, under its own header.
 
@@ -914,7 +944,7 @@ The arm check counts a lemma Lean realizes on demand for a definition (`congr_si
 - motivated_by:: [[decisions#Arm check reuses LHL's check C7]] {weight: primary, note: "extends its realized-lemma rule"}
 - motivated_by:: [[constraints#Results stay comparable with Meta's]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/ArmCheck.lean` `realizedOf`), a deviation from `grade/LhlCheck.lean:158`.
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`LambdaHoare/ArmCheck.lean` `realizedOf`), a deviation from `grade/LhlCheck.lean:158`.
 
 λHoare's test files import several layers, so `LHL.upd.congr_simp` or `Int.not_lt._simp_2` may be found in `LHL.Lib.Eval` or another layer's module, where a submission importing the arm's scope alone would realize it in its own module. `lhl-check` on an exported submission (M5) wins any disagreement.
 
@@ -924,7 +954,7 @@ Seven M4 scenarios and requirements were amended to the layers as built; no prog
 
 - motivated_by:: [[decisions#Opsem rules as an inductive with one soundness theorem]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M4 (`openspec/changes/m4-vcgen-opsem/specs/`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M4 (`openspec/changes/archive/2026-12-20-m4-vcgen-opsem/specs/`). On the `site` line, adopted from the first M4 run (`bb0d81d` on main) by the owner's decision of 2026-12-20.
 
 The opsem rules are named `SafeD.<rule>` with soundness `safe_of`, not `safe_<rule>`; `arrayMax`'s loop applies `SafeD.whileDo` once. The definitional-equality check runs in Lean (`isDefEq`), not `lean.defeq`. The "Invariant not inductive" example now uses a non-inductive invariant (`maxInv` and `m = a[0]`): dropping `m ∈ a`, as first written, leaves an inductive invariant that fails only at the exit. Evaluation facts are goals of their own (`<…>.eval`), and residual goals go through LHL's `vc_gen` and `vc_intros` first.
 
@@ -935,7 +965,7 @@ LHL's `LICENSE` says it is not intended for use to "evaluate … ML models", so 
 - motivated_by:: [[constraints#Results stay comparable with Meta's]]
 - motivated_by:: [[decisions#P1 evaluates both without and with an LLM]] {note: "narrows its scope"}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn (HANDOVER §11). `llm_evaluation: not-permitted`.
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (HANDOVER §11; confirmed for the `site` line on 2026-12-20). `llm_evaluation: not-permitted`.
 
 `bench/run_lhl_tasks.py llm` reads this section: it starts only when the section is accepted and says `llm_evaluation: permitted`. The adapter, the `check` command and the queue are built and tested with a stand-in `claude` script, so the run can start as soon as Meta permits it; the owner may ask Meta and change the line above.
 
@@ -958,7 +988,7 @@ Run the LLM evaluation reading the clause as aimed at model development only: th
 - motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
 - motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]] {note: "ELPI builds the derivation; export only prints it"}
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M5 (`LambdaHoare/Export.lean`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M5 (`LambdaHoare/Export.lean`).
 
 The term is already Lean source printed by ELPI, so the script has one `refine` for the whole body rather than one per proof node; each node is still a named LHL rule with its arguments explicit. λHoare's helpers the script needs (the `lh_destruct` normalization, the VCGen evaluation lemmas, the certificate's assertions) are copied into the region as its own declarations, none `partial` or `unsafe` (check C6).
 
@@ -987,7 +1017,7 @@ An `lh` attempt submits a certificate; its check runs `lh_hoare`, exports, and g
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {weight: primary}
 - motivated_by:: [[glossary#Intermediate assertion]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M5 (`bench/run_lhl_tasks.py`, `bench/agent/check.py`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M5 (`bench/run_lhl_tasks.py`, `bench/agent/check.py`).
 
 Without an LLM, `lh` and `hoare` run the same tactic on the same certificate, so their solved sets coincide; `lh` adds the unification measure (`bench/results/M5-unif.json`).
 
@@ -1010,7 +1040,7 @@ Every verdict comes from LHL's own `lhl-elab`, `lhl-check` and comparator, built
 - motivated_by:: [[constraints#Results stay comparable with Meta's]] {weight: primary}
 - motivated_by:: [[constraints#LHL is the only trusted semantics]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M5 (`bench/grader.py`, `bench/container.sh`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M5 (`bench/grader.py`, `bench/container.sh`).
 
 Deviation from design D-M5-3: the no-LLM evaluation runs the grader's executables natively, without `lhlrun`'s `bwrap` sandbox, which is Linux-only; the regions graded are λHoare's own exports, not untrusted agent output. The LLM evaluation, which grades agent output, must run the grader in the container built from `runner/Containerfile` (`bench/container.sh`).
 
@@ -1033,7 +1063,7 @@ Ten M5 tasks and scenarios were amended to the benchmark as built; no program sp
 - motivated_by:: [[decisions#Export prints scripts with explicit intermediate assertions]]
 - motivated_by:: [[decisions#LHL's license limits P1 to the no-LLM evaluation]]
 
-Status: accepted, 2026-12-16, owner Volodymyr Pavlyshyn. M5 (`openspec/changes/archive/2026-12-16-m5-benchmarks/`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M5 (`openspec/changes/archive/2026-12-20-m5-benchmarks/`). On the `site` line, adopted from the first M5 run (`6cf5848` on main) by the owner's decision of 2026-12-20.
 
 The export prints the tactic script the driver ran (a `refine` per procedure body with every `R` written out, then the residual tactic), so no ELPI `lh.export.node` trace is needed; the Hoare steps are LHL's backward lemmas (`LHL.Hoare.seq_bw (R := …)`), not `HoareP.seq`. The round-trip runs in a fresh `lean` process. The failing-region and forbidden-constant scenarios are tested through the test-only option `lh.export.inject` (`break-refine`, `forbidden:<constant>`), since no built proof fails either way. In `M5-unif.json` only `seq_bw` needs an intermediate assertion (`ite_bw` and `while_bw` take none). The `lh` arm's no-LLM records copy the hoare arm's grade. Three `ok` benches (mergeSortBU, quickSortIter, quickSortRec) have no certificate yet and count as unsolved. The grader image is scripted (`bench/container.sh`) but not built, and the LLM pilot is not run: both serve only the gated LLM evaluation. `factorial`'s certificate leaves arithmetic on `fact` that the default closers miss, so its unification count comes from a probe (`bench/unif_probes.json`): the same certificate plus a residual `using` tactic. The probe is recorded with `"probe": true` and is never counted as solved. Export tests run with `Elab.async false`, and the recorded script is keyed per `lh_export` run, because Lean elaborates theorem bodies in parallel.
 
@@ -1045,7 +1075,7 @@ The concurrent search switches threads only at steps on shared state and deepens
 - motivated_by:: [[decisions#Refutation search with harvested constants]] {weight: primary}
 - motivated_by:: [[glossary#Refutation]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. M6 (`elpi/lh_conc_search.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M6 (`elpi/lh_conc_search.elpi`, `elpi/lh_conc_dom.elpi`).
 
 Additions to the design, each a heuristic that can hide an execution but never invent one:
 - A thread with no `assert` runs `segment` shared steps (default 1) for free. Running on past them costs one preemption and starts a new segment; switching away once they are spent is free, and the bound lifts when no other thread can step.
@@ -1072,7 +1102,7 @@ A found execution is emitted as an explicit `Reach` chain, one `CStep` construct
 
 - motivated_by:: [[constraints#LHL is the only trusted semantics]] {weight: primary}
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. M6 (`LambdaHoare/Conc/Refute.lean`, `LambdaHoare/Conc/Witness.lean`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M6 (`LambdaHoare/Conc/Refute.lean`, `LambdaHoare/Conc/Witness.lean`).
 
 A step that runs an `atomic` or `await` body is emitted goal by goal through `reach_of_step`, a lemma proved from `Reach.step` and `Reach.fault` that leaves the step's result open. `parLeft` and `parRight` learn their state only from their goal, while their result is computed from the inner step; with `Reach.step` the result is fixed first and the body's `rfl` premises meet an unknown state. `lh_conc_refute from` replays a given execution (entry state, `havoc` values, schedule) through the same path.
 
@@ -1090,7 +1120,7 @@ M6's rely-guarantee half moved unchanged to `m6b-conc-rg`, a quicksort mutant th
 
 - motivated_by:: [[decisions#Preemption-bounded interleaving search]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn (the split is the owner's decision). M6 (`openspec/changes/archive/2026-12-17-m6-concurrency/`, `openspec/changes/archive/2026-12-17-m6b-conc-rg/`, `openspec/changes/archive/2026-12-17-m6c-conc-search/`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the split is the owner's decision, first taken on main on 2026-12-17 and adopted for the `site` line on 2026-12-20). M6 (`openspec/changes/archive/2026-12-20-m6-concurrency/`, `openspec/changes/archive/2026-12-20-m6b-conc-rg/`, `openspec/changes/archive/2026-12-20-m6c-conc-search/`).
 
 The split moved RGCert, `lh_rg`, the `conc-rg` targets, D-M6-3, D-M6-4 and the requirements *Rely-guarantee certificate*, *Rely-guarantee proof terms* and *Concurrent benchmark proofs*. Meta's reference RG proofs are 1,118 lines (`parallelQuickSort`) and 2,727 (`gcCoarse`) over about 5,600 lines of lemmas, far more than the refutation half.
 
@@ -1104,7 +1134,7 @@ Rely-guarantee certificates are a λHoare Lean structure, `LambdaHoare.Conc.RGCe
 
 - motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]] {weight: primary}
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. M6b (`LambdaHoare/Conc/Cert.lean`, `LambdaHoare/Conc/RG.lean`, `elpi/lh_conc_rg.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M6b (`LambdaHoare/Conc/Cert.lean`, `LambdaHoare/Conc/RG.lean`, `elpi/lh_conc_rg.elpi`).
 
 The fields are the ghost type, contract table, rely, guarantee, precondition and entry ghost, then thread specs per `par`, loop invariants, branch preconditions, `seq` cuts, ghost moves, hint lemmas and `uses`: a lemma for a node's whole triple. A `seq`'s middle assertion is a cut, a loop's invariant, a used lemma's postcondition, or the weakest precondition of an assignment that follows, fixed by unification. The certificates of the two benchmarks take their lemma libraries from Meta's reference proofs. They are as long as the references, 873 against 859 lines and 2057 against 2043. `lh_rg` writes the top of the proof, and LHL's grader passes both.
 
@@ -1127,7 +1157,7 @@ A compound atomic body gets `AtomicPost` through `AtomicPost.of_wp` from a `WpD`
 - motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
 - motivated_by:: [[constraints#Results stay comparable with Meta's]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. M6b (`LambdaHoare/Region/ConcRG.lean`). Amended from *Atomic bodies proved by the WP proof layer*. `lh_wp` proves only whole-program goals (`LHL.WP.ProgramProvable`). An atomic body is a loop-free `Cmd` under an empty contract table, so `lh_rg_wpd` applies the `WpD` constructors with `rfl` evaluations, and the exits go to the closer.
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. M6b (`LambdaHoare/Region/ConcRG.lean`). Amended from *Atomic bodies proved by the WP proof layer*. `lh_wp` proves only whole-program goals (`LHL.WP.ProgramProvable`). An atomic body is a loop-free `Cmd` under an empty contract table, so `lh_rg_wpd` applies the `WpD` constructors with `rfl` evaluations, and the exits go to the closer.
 
 <option id="unfold-safe" outcome="rejected">
 
@@ -1141,7 +1171,7 @@ The M6b scenario *Lock with a ghost* allows the two lock-holding cuts per thread
 
 - motivated_by:: [[decisions#RG certificates as a λHoare Lean structure]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn (the amendment is the owner's decision). M6b (`tests/ConcRG.lean` `locked_ok`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the amendment is the owner's decision, taken on main on 2026-12-17 and confirmed for the `site` line on 2026-12-20). M6b (`tests/ConcRG.lean` `locked_ok`).
 
 Without cuts, the middle assertion `lh_rg` infers before `UNLOCK m` is the weakest precondition of the release. It allows `holder = none`, and the other thread's `LOCK` can then take the lock, so the assertion is not stable under the thread's rely. The cuts state that the thread holds the lock, which is stable.
 
@@ -1158,7 +1188,7 @@ M6c records a profiled speedup of the interleaving search and its baseline. Unai
 - motivated_by:: [[decisions#Preemption-bounded interleaving search]]
 - motivated_by:: [[decisions#Concurrency witnesses replayed as Reach derivations]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn (the scope is the owner's decision). M6c (`elpi/lh_conc_search.elpi`, `bench/results/M6c.json`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the scope is the owner's decision, taken on main on 2026-12-17 and confirmed for the `site` line on 2026-12-20). M6c (`elpi/lh_conc_search.elpi`, `bench/results/M6c.json`).
 
 The visited key's liveness canonicalisation recomputed each `while tt` fixpoint per configuration: 70 ms of about 100 ms along the gcNoShade witness. It now computes each loop's live-in set once per search (21 ms). From the known gcNoShade entry state the search still expands about one configuration per 1.4 s and does not reach the witness in 900 s. That is three to four orders of magnitude short on lean-elpi.
 
@@ -1181,7 +1211,7 @@ A place starts at the local's number, loan identifiers come from a counter in th
 - motivated_by:: [[decisions#Charon front end with an ELPI translator]]
 - motivated_by:: [[constraints#Rust semantics is the exported signature]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`). Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
 
 LLBC declares every local up front and reuses it across `StorageLive` and `StorageDead`, so a binder gives no scoping, and lookup over variable keys would need a disequality LF cannot state. Identifiers (locals, loans, fields, variants) are unary numerals `z`, `s N`, which the exporter accepts as an ordinary syntax family.
 
@@ -1197,7 +1227,7 @@ An integer of a type of width `w` is `v_int T B`, `B` its two's-complement bit p
 
 - motivated_by:: [[constraints#Rust semantics is the exported signature]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn (the amendment is the owner's decision). R1 (`rust/elpi/lh_rs_sig.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the amendment is the owner's decision). R1 (`rust/elpi/lh_rs_sig.elpi`). Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
 
 The design bridged a family `nat` to Lean's `Nat` and computed with core `Nat` functions. lean-elpi 0.4.6 (pinned `707b200`) cannot export a bridged type inside a value constructor. Its export orders syntax families without counting bridged ones, so `v_int : ity -> nat -> val` fails. Patched locally, it then emits an unknown `Bt.Nat` and `sorry` for the arithmetic. Fixed-width bits stay in the exportable fragment. Overflow is a carry or a sign test, equality is structural, and the kernel checks each operation as a derivation of size proportional to the width (verified: `200 + 100` on 8-bit numerals, axiom-free).
 
@@ -1219,7 +1249,7 @@ Reading `v_bot`, an access whose loan cannot be ended, a projection that does no
 
 - motivated_by:: [[glossary#Panic freedom]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`). Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
 
 `Safe := ∀ o, Exec … o → …` would hold vacuously for any image a translator bug makes stuck if such states had no derivation, as `assume false` has none in LHL. A theorem about a wrong image must fail.
 
@@ -1236,7 +1266,7 @@ The state carries a trace of events `ev F Args Ret Outs`. A call to an opaque fu
 - motivated_by:: [[glossary#Assumed contract]]
 - motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1 (`rust/elpi/lh_rs_sig.elpi`). Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
 
 `TraceOk` constrains only events of contracted functions, so a head naming another function must not be a fault, or every `FnHolds` with an opaque call would be false. Slice `len`, `Box::new` and `wrapping_{add,sub,mul}` are structural and get `builtin_*` rules instead of events.
 
@@ -1252,7 +1282,7 @@ No rule for opaque calls: every such call would have no derivation, and `Safe` w
 
 - motivated_by:: [[constraints#Rust semantics is the exported signature]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. R1.
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1. Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
 
 `Safe` quantifies over all outcomes and is not an inductive judgment, so `lf_export` cannot produce it. LHL's trusted `Core.lean` holds `Safe`, `Holds` and `ProcHolds` beside `BigStep` for the same reason.
 
@@ -1262,7 +1292,7 @@ Clauses of the LLBC signature write their `<-` premises in the order the search 
 
 - motivated_by:: [[constraints#Rust semantics is the exported signature]]
 
-Status: accepted, 2026-12-17, owner Volodymyr Pavlyshyn. R1. A lean-elpi defect, to be reported upstream.
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R1. A lean-elpi defect, to be reported upstream. Adopted for the `site` line from the first R1 run (`bf84584` on main) by the owner's decision of 2026-12-20.
 
 lean-elpi 0.4.6 stores `a <- b <- c` as the telescope `c → b → a`. Its mode checker reads that telescope front to back, so it checks `c` before `b`, while the search solves `b` before `c`. A clause that is mode-correct for the search is rejected (`call_body`), and the order the checker accepts makes the search loop on an unbound command.
 
@@ -1273,7 +1303,7 @@ lean-elpi 0.4.6 stores `a <- b <- c` as the telescope `c → b → a`. Its mode 
 
 - motivated_by:: [[decisions#Charon front end with an ELPI translator]]
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R2 (`rust/crates/cargo-lh/src/jterm.rs`, `rust/elpi/lh_rs_translate.elpi`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2 (`rust/crates/cargo-lh/src/jterm.rs`, `rust/elpi/lh_rs_translate.elpi`). Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
 
 Numbers keep their written digits (`serde_json` with `arbitrary_precision`), so `u128` constants above 2^64 survive, and object keys keep file order (`preserve_order`). A Charon format change then touches only `.elpi` clauses, whose `% <Enum::Variant> — <file>:<line>` headers name what moved.
 
@@ -1296,7 +1326,7 @@ Every Charon constructor outside R1 has a refusal clause; a refused function get
 - motivated_by:: [[constraints#Rust semantics is the exported signature]]
 - motivated_by:: [[decisions#Stuck states are faults]]
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R2 (`rust/elpi/lh_rs_translate.elpi`, `scripts/check-rs-translator.py`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2 (`rust/elpi/lh_rs_translate.elpi`, `scripts/check-rs-translator.py`). Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
 
 A refusal is a polymorphic poison term `lh.rs.bad Ctor Span` in the translated table. The host refuses the function when an entry reachable from it holds one, so a function that calls a refused function is refused too. Charon's `StatementKind::Borrowck` statements constrain only the borrow checker, so they become `s_nop` (`exec_nop` in the mirror), not a refusal.
 
@@ -1313,7 +1343,7 @@ A catch-all clause mapping unknown statements to `Nop`: it would silently prove 
 - motivated_by:: [[constraints#Rust semantics is the exported signature]]
 - motivated_by:: [[decisions#Rust scope is real crates]] {note: "amends it: generics and traits narrowed to monomorphic instances"}
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R2.
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2. Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
 
 The semantics is untyped over values, so instances are what it can run. A generic function extracted as a root has no instance (the fixture `rust/tests/charon/r2_generic.llbc`). Calls with type arguments left and trait-method calls through a vtable are refused the same way.
 
@@ -1338,7 +1368,7 @@ A crate function's contract is `Statement.lean`'s `Spec` over `Arg` views; it re
 - motivated_by:: [[decisions#A hand-written statement file joins the trust base]]
 - motivated_by:: [[constraints#Rust semantics is the exported signature]]
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn (the views and the 150-line cap are the owner's decision; the owner reviews the extension at R2's end). R2.
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn (the views and the 150-line cap are the owner's decision; the owner reviews the extension at R2's end). R2. Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
 
 Specs then use ordinary `Int` arithmetic, which R3's provers handle well, and spec arithmetic is mathematical: Rust's `/` and `%` become `Int.tdiv` and `Int.tmod` (Lean's `/` on `Int` is Euclidean: -7 / 2 is -4 there and -3 in Rust). `rust/tests/Semantics.lean` checks the views on `i32` and `u32` boundaries.
 
@@ -1354,7 +1384,7 @@ Exported judgments `ValsLen`/`ValsNth` only, with bridge lemmas in R3: statement
 
 - motivated_by:: [[decisions#Charon front end with an ELPI translator]]
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R2 (`rust/LambdaHoareRust/Translate.lean`, `Main.lean`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2 (`rust/LambdaHoareRust/Translate.lean`, `Main.lean`). Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
 
 The Elpi library is precompiled, so the executable links in minutes once and translates the s5 crate in 0.23 s. The same executable runs R1's interpreter over conformance batches (`lh-rs batch`), which replaces `#eval` under `lake env lean` (interpreted; about 10 hours for R1's full run).
 
@@ -1371,7 +1401,7 @@ Each generated contract is a `match` on the arguments whose quantifier-free clau
 - motivated_by:: [[decisions#Prusti-style contracts with a Lean escape hatch]]
 - motivated_by:: [[constraints#Conformance runs with overflow checks]]
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R2 (`rust/elpi/lh_rs_spec.elpi`, `rust/crates/cargo-lh/src/spec.rs`, `rust/tests/conformance/run.py`).
+Status: accepted, 2026-12-20, owner Volodymyr Pavlyshyn. R2 (`rust/elpi/lh_rs_spec.elpi`, `rust/crates/cargo-lh/src/spec.rs`, `rust/tests/conformance/run.py`). Adopted for the `site` line from the first R2 run (`d07bd86` on main) by the owner's decision of 2026-12-20.
 
 The design had the `lh-spec` macro emit the evaluator. `cargo lh` emits it instead (`spec_eval.rs`), because it holds the parsed spec and the parameter types from Charon. Each checked clause is also emitted alone as a `Spec` (`Check.lean`), so a disagreement names the clause. `rust/tests/Translate/Specs.lean` proves the `match` form equal to the existential form the scenarios state. Quantified and `_lean` clauses are listed for review in `specs.md`.
 
@@ -1382,7 +1412,7 @@ Each judgment reachable from `exec` gets a uniqueness theorem `J.det`, with inpu
 - motivated_by:: [[decisions#LF premises are written in search order]]
 - motivated_by:: [[decisions#Stuck states are faults]]
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R1b (`scripts/gen-exec-facts.py`, `rust/LambdaHoareRust/Det.lean`, `DetTac.lean`).
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn. R1b (`scripts/gen-exec-facts.py`, `rust/LambdaHoareRust/Det.lean`, `DetTac.lean`). Adopted for the `site` line from the first R1b run (`a90582f` on main) by the owner's decision of 2026-12-20.
 
 The analysis starts from `exec`'s inputs and widens an input to an output only when the family stays well-moded and its clause heads do not overlap on the other inputs; `nsmem` is listed by hand. 224 judgments are moded and 203 have outputs. A handful of forward lemmas on numbers and bits (`DetFacts.lean`) close the cases where two clauses overlap on their heads but not on their premises.
 
@@ -1398,9 +1428,19 @@ Mutual structural recursion through `cases` with recursive calls: the kernel rej
 
 - motivated_by:: [[decisions#Uniqueness by recursors and a mode analysis]]
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R1b (`rust/LambdaHoareRust/ExecFn.lean`, `ExecFacts.lean`).
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn. R1b (`rust/LambdaHoareRust/ExecFn.lean`, `ExecFacts.lean`). Adopted for the `site` line from the first R1b run (`a90582f` on main) by the owner's decision of 2026-12-20.
 
-Fuel bounds the nesting of the `exec` block (statements, loop iterations, calls); helpers start with a constant fuel of 100000. The design had a hand-written `exec?` with a soundness proof by induction on fuel; generating it keeps it in step with the clauses.
+Fuel bounds the nesting of the `exec` block (statements, loop iterations, calls); since R1c the helpers share it, each premise with one unit less than its clause. They had a constant fuel of 100000, under which totality was false for a large enough state. The design had a hand-written `exec?` with a soundness proof by induction on fuel; generating it keeps it in step with the clauses.
+
+## Totality is over well-formed inputs
+
+The totality theorems of R1c assume well-formed programs and states: integers have their type's width, array bodies are lists, and no value is lent to nobody.
+
+- motivated_by:: [[decisions#Stuck states are faults]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R1c (`rust/LambdaHoareRust/Totality.lean`).
+
+Without the condition the statement about `exec?` ([[decisions#exec? is a generated proof-carrying interpreter]]) is false: `strayLender_none` gives a state from which `exec?` has no outcome at any fuel. Fault clauses for ill-formed values would make it true, but would change the trusted signature for states no run should reach. Loop-free runs keep the state well formed; this is not proved for loops and calls.
 
 ## push2's specification is over Vec<u32>
 
@@ -1408,7 +1448,146 @@ Fuel bounds the nesting of the `exec` block (statements, loop iterations, calls)
 
 - motivated_by:: [[decisions#Stuck states are faults]]
 
-Status: accepted, 2026-12-18, owner Volodymyr Pavlyshyn. R1b (`rust/tests/Semantics.lean`).
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn. R1b (`rust/tests/Semantics.lean`). Adopted for the `site` line from the first R1b run (`a90582f` on main) by the owner's decision of 2026-12-20.
 
 ELPI found the counterexample: with the vector `[v_mloan 0]` and a `TraceOk` trace the call ends in `co_fault f_stuck`. The owner chose to narrow the precondition rather than prove a weaker post; the counterexample is kept as a regression note next to the spec.
 
+
+## Generated preconditions carry the argument types
+
+A generated contract's `pre` begins with `ArgsTy args ts`, the parameters' Rust types read from Charon's signature and defined in `Statement.lean` (`Ty`, `ArgTy`, `Val.HasTy`), so a contract never admits an argument the type rules out.
+
+- motivated_by:: [[decisions#push2's specification is over Vec<u32>]]
+- motivated_by:: [[decisions#Contracts read numbers through views in the statement file]]
+
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn (the extension of the trust base and its cap of 220 lines are the owner's decision). R3 (`rust/LambdaHoareRust/Statement.lean`, `rust/elpi/lh_rs_spec.elpi`). From the first R3 run's work in progress (`1f2c5f2` on main).
+
+Without the types a precondition such as `x < 100` for `incr(x: &mut u32)` admits a `v_int` of any width, or a value of another kind, on which the body faults: the theorem would be false, as `push2`'s was over arbitrary `Val`s. The statement file grows from 139 to 213 lines: the types, `Bits.len`, `Ity.width` (64 bits for `isize`/`usize`, the pinned target) and `Val.sumNat` for `sum_slice`'s contract.
+
+<option id="untrusted-types" outcome="rejected">
+
+The types in an untrusted file the contracts import: the meaning of a theorem's statement would then rest on code outside the trust base.
+
+</option>
+
+## A slice's type bounds its length
+
+`Val.HasTy` gives a value of type `[T]` fewer than `2^63` elements, Rust's bound (a slice's length is at most `isize::MAX`), so every typed precondition carries it.
+
+- motivated_by:: [[decisions#Generated preconditions carry the argument types]]
+
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn (a trust-base change to `rust/LambdaHoareRust/Statement.lean`). R3.
+
+Without it `get`'s theorem is false under the semantics: `xs.len()` becomes a 64-bit `usize`, so a slice of `2^64` or more elements would wrap the length, fail the bounds check for an index the precondition admits, and panic. `sum_slice` and `max_index` need the bound for the same reason.
+
+<option id="per-contract" outcome="rejected">
+
+`#[requires(xs.len() < …)]` in each contract: it changes the specs, and every slice contract would have to repeat Rust's own invariant.
+
+</option>
+
+## The Rust WP is a Lean inductive proved sound
+
+`Wp` and `WpCases` are hand-written Lean inductives over the exported LLBC semantics, proved sound by `Wp.sound`; they are not LF rules and not part of the trusted export (D-R3.1).
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+
+Status: accepted, 2026-12-21. R3 (`rust/LambdaHoareRust/Proof/Wp.lean`, `Proof/WpSound.lean`). An opaque call is sound because its answers come from a trace under `TraceOk`, which holds of every suffix of the trace a run consumes.
+
+<option id="wp-as-lf" outcome="rejected">
+
+The WP as LF rules in the export: proof rules would join the trust base, and LF cannot state their premises over Lean propositions.
+
+</option>
+
+## Wp premises are the exported relations
+
+The premises of a `Wp` rule are the exported judgments themselves, inverted symbolically by `rs_inv`; bit arithmetic is not inverted, its facts come from forward lemmas (D-R3.2, amended).
+
+- motivated_by:: [[decisions#Uniqueness by recursors and a mode analysis]]
+
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn (the route of the first R3 run). R3 (`rust/LambdaHoareRust/Proof/Inv.lean`, `Proof/Arith.lean`, `Proof/Div.lean`). There is one definition of each judgment, the exported one. The original choice was evaluator functions proved equal to the relations.
+
+## Rust certificates have the shape of LHL Annots
+
+A Rust certificate is a `FnAnn` per function: loop invariants in pre-order and an optional contract, never an intermediate assertion; `RsAnnots` and `RsCandidates` collect them (D-R3.3).
+
+- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
+
+Status: accepted, 2026-12-21. R3 (`rust/LambdaHoareRust/Proof/Cert.lean`, `rust/certs/`). An invariant is a proposition over the arguments, the loop's entry state and the state at its head, written with untrusted view helpers. The tactic frames it: slots the body never writes keep their entry values.
+
+<option id="rust-attribute" outcome="rejected">
+
+Invariants as `#[lh::invariant]` attributes: it would mix certificates into the crate under test.
+
+</option>
+
+## Symbolic states have a concrete shape
+
+A symbolic run keeps frames, loan ids and value constructors concrete, with integer bits and slice contents as free variables; ELPI plans the rules and Lean runs the plan (D-R3.4, amended).
+
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn. R3 (`rust/elpi/lh_rs_proof.elpi`, `rust/LambdaHoareRust/Proof/Plan.lean`). Each `Wp.seq` assertion is found by Lean's higher-order pattern unification. Loops that carry reborrows, and a `&mut` reborrow of a vector with symbolic contents (`push2`), are outside what the tactic handles.
+
+## Contracts are data over trace events
+
+Assumed `std` contracts are data over trace events, each with a check, a check-iff lemma and a satisfiability lemma, so that no admitted call is left without an outcome.
+
+- motivated_by:: [[glossary#Assumed contract]]
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`).
+
+## std conformance by recorded events
+
+Each contract is checked on events recorded from the real `std`, natively and under Miri. When an event fails, the real `std` wins and the contract is fixed.
+
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+- motivated_by:: [[decisions#Charon front end with an ELPI translator]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`).
+
+## Case studies are adler2 and adler32
+
+R4 verifies `adler2` 2.0.1 and `adler32` 1.2.0, chosen by the criteria written in R4's design before any work on them. `fnv`, the first candidate, fails two criteria.
+
+- motivated_by:: [[decisions#Rust scope is real crates]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`). Chosen by the owner after the inspection below.
+
+The criteria: published, `#![forbid(unsafe_code)]`, only `std` and `core`, at most about 2,000 lines, mostly integers, slices and structs, at least five `pub` functions. About 30 crates were screened on 2026-12-23.
+
+- `adler32` 1.2.0: 354 lines, 8 `pub fn`. With integer constants all its functions translate.
+- `adler2` 2.0.1: 442 lines, 6 `pub fn`. `compute`, and so `write_slice` and `adler32_slice`, is refused (`CastKind::Unsize`, a computed constant).
+- `fnv` 1.0.7: no `forbid(unsafe_code)`, 1 `pub fn`. Rejected; a failing crate is replaced, not patched.
+
+Both crates compute Adler-32, so the study says little about other kinds of code.
+
+## Integer constants are translated to their literal
+
+The translator replaces a read of a `const` whose initializer is one integer literal by that literal. Statics and computed constants stay refused.
+
+- motivated_by:: [[decisions#Rust scope is real crates]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`). Added to R4 by the owner. The translator is untrusted and the signature is unchanged; conformance runs check the value.
+
+## Contracts for functions on shared references wait
+
+`std` functions that take or return `&` (`len`, `is_some`, slice iterators, range indexing) get no contract in R4. They wait for a separate, reviewed change of the trusted signature.
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+
+Status: accepted, 2026-12-23, by the agent on the owner's delegation. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`). An opaque call sees a `&` argument as a loan, not the value behind it, so a contract could say nothing. The cost: `update_buffer`, the main loop of `adler32`, stays unverified.
+
+## Event arguments show the value behind a shared borrow
+
+An opaque call's event is matched against the value a top-level `&` argument points to, with loan markers removed. Every other argument is matched as it is.
+
+- supersedes:: [[decisions#Contracts for functions on shared references wait]] {reason: "for arguments; functions that return a borrow still wait"}
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-23, by the owner, who approved the edit of `rust/elpi/lh_rs_sig.elpi` before the proofs were repaired. R1d (`openspec/changes/archive/2026-12-23-r1d-shared-call-args/`). Safe Rust freezes the value behind a `&` during the call, so showing it once is enough. A `&` whose value cannot be read is a fault, not an unanswered call. Rejected: a new value `v_ref` (a clause in every judgment over values), giving contracts the state (changes `Statement.lean`), and more builtins (the assumption would leave `#lh_rs_assumptions`). A `&` inside a struct or an `Option` still shows as a loan.

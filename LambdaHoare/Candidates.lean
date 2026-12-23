@@ -28,6 +28,14 @@ open Lean Meta Elab LambdaHoare.Cert
 
 -- @tg: implements:: [[openspec:lh-certificates#Candidate lists tried by backtracking]]
 
+/-- The entry state with globals `gs` and arrays `ars` (locals zero), as the filter runs it. -/
+def mkState (gs : List (String × Int)) (ars : List (String × List Int)) : LHL.State :=
+  { glob := { vars := fun x => (gs.lookup x.name).getD 0, arrs := fun a => (ars.lookup a.name).getD [] },
+    loc := fun _ => 0 }
+
+/-- An integer list as Lean source. -/
+def listSrc (l : List Int) : String := "[" ++ ", ".intercalate (l.map toString) ++ "]"
+
 /-- A loop head reached: procedure, loop index in pre-order (from 0), the body's entry state,
     the state at the head, and the entry state of `main` the run started from (as text). -/
 structure Head where
@@ -125,7 +133,7 @@ def entries (prog : LHL.Program) (cap : Nat := 4000) : Array (List (String × In
     ints := ints.flatMap fun gs => dom.map fun v => gs ++ [(g.name, v)]
   let mut out := #[]
   for gs in ints do
-    let σ := LambdaHoare.Refute.mkState gs []
+    let σ := mkState gs []
     let mut arrs : List (List (String × List Int)) := [[]]
     for (a, size) in prog.arrays do
       let n := match LHL.evalExpr size σ with | .ok v => min v.toNat 3 | .error _ => 0
@@ -137,7 +145,9 @@ def entries (prog : LHL.Program) (cap : Nat := 4000) : Array (List (String × In
 
 /-- The text of an entry state, as M2 prints it. -/
 def entryText (e : List (String × Int) × List (String × List Int)) : String :=
-  LambdaHoare.Refute.entryText e.1 e.2
+  let (gs, ars) := e
+  if gs.isEmpty && ars.isEmpty then "(no inputs)" else
+  ", ".intercalate (gs.map (fun (x, v) => s!"{x} = {v}") ++ ars.map (fun (x, v) => s!"{x} = {listSrc v}"))
 
 /-- `fun s₀ s => decide (inv s₀ s)` compiled, when `inv s₀ s` is decidable. -/
 unsafe def compileInv (inv : Expr) : MetaM (Option (LHL.State → LHL.State → Bool)) := do
@@ -231,7 +241,7 @@ unsafe def runHeads (prog : LHL.Program) (pre : LHL.State → Bool) (fuel : Nat 
     Array (List (String × Int) × List (String × List Int) × Array Head) := Id.run do
   let mut out := #[]
   for (gs, ars) in entries prog do
-    let σ := LambdaHoare.Refute.mkState gs ars
+    let σ := mkState gs ars
     unless pre σ do continue
     let some proc := LHL.findProc prog.procs prog.main | continue
     let (_, hs) := exec prog fuel prog.main.name σ 0 proc.body σ #[]

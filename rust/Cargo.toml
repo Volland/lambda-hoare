@@ -2,7 +2,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/cargo-lh", "crates/lh-spec"]
-exclude = ["tests/charon/s5", "examples/s5"]
+exclude = ["tests/charon/s5", "examples/s5", "case-studies", "tests/std-conformance"]
 
 [workspace.package]
 edition = "2024"

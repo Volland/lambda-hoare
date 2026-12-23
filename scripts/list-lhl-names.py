@@ -39,6 +39,14 @@ def header_name(key: str, file: str) -> str:
     # VCGen headers (M4): `% vcj.whileDo — Vcgen/Vcgen.lean:L568` names `LHL.Vcgen.vcj`
     if file.startswith("Vcgen/"):
         return "LHL.Vcgen." + key.split(".")[0]
+    # interleaving headers (M6): `% CStep.seq — Semantics.lean:L264` names `LHL.Conc.CStep.seq`
+    # (LHLConc's Syntax.lean and Semantics.lean open `namespace LHL.Conc`)
+    # rely-guarantee headers (M6b): `% Triple.seq — Rules.lean:L118` names `LHL.Conc.RG.Triple.seq`
+    # (LHLConc's RG/Rules.lean, RG/Par.lean and RG/Call.lean open `namespace LHL.Conc.RG`)
+    if file in ("Rules.lean", "Par.lean", "Call.lean"):
+        return "LHL.Conc.RG." + key
+    if file in ("Semantics.lean", "Syntax.lean"):
+        return "LHL.Conc." + key
     if file.startswith("Interp/"):
         return "LHL.Interp." + key.split(".")[0]
     for fn in CASE_FNS:
@@ -56,14 +64,15 @@ def collect():
         for m in re.finditer(r'"(LHL(?:\.[\w\']+)+)"', text):
             names.add(m.group(1))
         names.update(IDENT.findall(text))
-    own = set()
     for d in ("LambdaHoare", "tests", "certs"):
         for f in sorted((ROOT / d).rglob("*.lean")):
-            text = f.read_text()
-            names.update(IDENT.findall(text))
-            # a namespace λHoare opens under LHL (a spliced task, tests/RefuteSplice) is its own
-            own.update(re.findall(r"^namespace (LHL(?:\.\w+)+)", text, re.M))
-    return sorted(n for n in names if not any(n == o or n.startswith(o + ".") for o in own))
+            names.update(IDENT.findall(f.read_text()))
+    # `LHL.Task` is the namespace of LHL's task templates (tasks/, not the LHL library); the
+    # spliced template copy in tests/RefuteScope/ declares its own theorem there.
+    # `LHL.lh_no_such_rule` is the deliberately unresolvable name `lh_export`'s test-only fault
+    # injection (`lh.export.inject "break-refine"`, LambdaHoare/Export.lean) writes into a region.
+    names.discard("LHL.lh_no_such_rule")
+    return sorted(n for n in names if not (n == "LHL.Task" or n.startswith("LHL.Task.")))
 
 
 def main(argv) -> int:
@@ -71,7 +80,11 @@ def main(argv) -> int:
     if "--list" in argv:
         print("\n".join(names))
     lst = ", ".join(f"`{n}" for n in names)
+    # LHLConc (LHL's concurrency/ library, through LHLConc.Refute and LHLConc.RG) declares its constants under `LHL` too (`LHL.Conc.*`,
+    # `LHL.CCmd.*`), named by the M6 interleaving clauses.
     src = f'''import LHL
+import LHLConc.Refute
+import LHLConc.RG
 open Lean in
 #eval show CoreM Unit from do
   let env ← getEnv

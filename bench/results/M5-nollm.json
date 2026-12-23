@@ -933,8 +933,8 @@
         "entry": null,
         "exported": true,
         "heartbeats": {
-          "max_decl": 7689,
-          "total": 14525
+          "max_decl": 7690,
+          "total": 14526
         },
         "invariants": 1,
         "reference": {
@@ -2279,8 +2279,8 @@
         "entry": null,
         "exported": true,
         "heartbeats": {
-          "max_decl": 7689,
-          "total": 14525
+          "max_decl": 7690,
+          "total": 14526
         },
         "invariants": 1,
         "reference": {
@@ -3466,8 +3466,8 @@
         "entry": null,
         "exported": true,
         "heartbeats": {
-          "max_decl": 8769,
-          "total": 15707
+          "max_decl": 8770,
+          "total": 15708
         },
         "invariants": 0,
         "reference": {
@@ -3553,8 +3553,8 @@
         "entry": null,
         "exported": true,
         "heartbeats": {
-          "max_decl": 9759,
-          "total": 16697
+          "max_decl": 9758,
+          "total": 16696
         },
         "invariants": 1,
         "reference": {
@@ -3627,8 +3627,8 @@
         "entry": null,
         "exported": true,
         "heartbeats": {
-          "max_decl": 9572,
-          "total": 16510
+          "max_decl": 9573,
+          "total": 16511
         },
         "invariants": 1,
         "reference": {
@@ -3929,8 +3929,8 @@
         "entry": null,
         "exported": true,
         "heartbeats": {
-          "max_decl": 15589,
-          "total": 22527
+          "max_decl": 15588,
+          "total": 22526
         },
         "invariants": 0,
         "reference": {

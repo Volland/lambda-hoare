@@ -1,6 +1,7 @@
 # lh-wp Specification
 
 ## Purpose
+
 The `lh_wp` tactic: proofs of LHL's weakest-precondition task statement `LHL.WP.ProgramProvable S P` (`LHL/WP/WP.lean:201`) built in ELPI as `LHL.WP.WpD` derivations (`LHL/WP/WP.lean:83`) from a certificate of invariants and contracts, with `WpD.seq`'s intermediate assertion `M` solved by unification.
 
 ## Requirements

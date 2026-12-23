@@ -1,0 +1,73 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Foundational program proof.} \LHL~\citep{pichardie2026lhl} follows foundational
+proof-carrying code~\citep{appel2001fpcc,necula1997pcc}: trust a checker and a semantics, and treat
+every tool as an untrusted helper. \lh keeps that model exactly. It produces terms of \LHL's
+judgments, so the trusted base does not grow.
+
+\paragraph{Deductive verifiers.} Boogie~\citep{barnett2005boogie}, Why3~\citep{filliatre2013why3}
+and Dafny~\citep{leino2010dafny} take loop invariants and contracts as annotations and generate
+conditions for SMT solvers. They work in the tradition of Floyd~\citep{floyd1967meanings},
+Hoare~\citep{hoare1969axiomatic} and Dijkstra's weakest preconditions~\citep{dijkstra1975guarded}.
+\lh asks its user for what these tools ask for: invariants and contracts. Its output, though, is a
+kernel-checked term of a verified logic rather than a solver's verdict.
+
+\paragraph{Proof-producing VC generators.} Generating verification conditions inside a proof
+assistant, with a proof that they imply correctness, goes back to Gordon's mechanisation of Hoare
+logic in HOL~\citep{gordon1989mechanizing}. \citet{homeier1995vcg} verified such a generator.
+Isabelle's Simpl~\citep{schirmer2006phd} and VST-Floyd~\citep{cao2018vstfloyd} drive Hoare-style
+derivations with tactics. Characteristic formulae~\citep{chargueraud2011cf} replace the derivation
+by one formula per program. Lean's standard library now ships a monadic VC generator,
+\code{mvcgen}~\citep{leanmvcgen}.
+
+\lh differs from these tools in three ways:
+\begin{itemize}
+\item its generator is a set of λProlog clauses rather than a function or a tactic;
+\item it targets judgments that someone else defined and verified;
+\item its output must pass an external grader's per-method scope rules.
+\end{itemize}
+Its VCGen clauses are checked against \LHL's generator by definitional equality
+(§\ref{sec:approach-vcgen}), rather than proved sound once.
+
+\paragraph{Proof search for program logics.} Iris Proof Mode~\citep{krebbers2017ipm} supports
+interactive separation-logic proofs in the WP style that \LHL's wp arm follows. Diaframe~\citep{mulder2022diaframe}
+and RefinedC's Lithium~\citep{sammler2021refinedc} automate such proofs with goal-directed search
+whose rules resemble logic-programming clauses. They are the closest automation work. \lh is
+simpler in logic (no separation, no ghost state) and differs in host: its search runs in λProlog,
+and the terms it builds are graded by a fixed external checker.
+
+\paragraph{λProlog for logics and certificates.} Specifying a prover's inference rules as λProlog
+clauses goes back to \citet{felty1988specifying}. The logical frameworks LF~\citep{harper1993lf} and
+Twelf~\citep{pfenning1999twelf} make derivations first-class objects. Coq-Elpi~\citep{tassi2018coqelpi}
+uses ELPI to write Coq tactics and commands.
+
+Foundational Proof Certificates~\citep{chihani2013fpc,chihani2017fpc} are the closest architecture.
+A certificate omits detail, and λProlog proof search under a trusted checker reconstructs it.
+\lh's certificates play the same role, holding invariants and contracts but no intermediate
+assertions. They differ in two ways:
+\begin{itemize}
+\item the object they reconstruct is a derivation of an imperative program logic, not a sequent
+  proof;
+\item the checker is a dependently typed kernel, followed by a grader.
+\end{itemize}
+lean-elpi~\citep{leanelpi}, which \lh builds on, is earlier work by the author of this paper.
+
+\paragraph{Invariant inference and LLMs.} Houdini~\citep{flanagan2001houdini} prunes candidate
+annotations until the rest verify, much as \lh filters candidate invariants by execution before
+trying them in Lean. Language models have been used to:
+\begin{itemize}
+\item predict invariants~\citep{pei2023invariants};
+\item find inductive loop invariants~\citep{kamath2023loopinv};
+\item rank invariant candidates~\citep{chakraborty2023ranking};
+\item propose invariants for a verifier~\citep{wu2024lemur};
+\item generate whole proofs~\citep{first2023baldur};
+\item prove Lean theorems with retrieval~\citep{yang2023leandojo};
+\item write proof annotations for Rust in Verus~\citep{yang2024autoverus}.
+\end{itemize}
+\lh fixes the agent's task to writing invariants and contracts, and asks how much that helps under
+\LHL's protocol.
+
+\paragraph{Rust.} A companion track points the same machinery at safe Rust, through Charon's LLBC
+and the semantics of Aeneas~\citep{ho2022aeneas} written as an LF signature. It is the subject of a
+second paper.

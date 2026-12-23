@@ -1,0 +1,6 @@
+% A deliberately wrong clause, loaded only by tests/RefuteFailures.lean: `assert` fails whenever
+% the local `x` is 99, whatever the condition says. It simulates a mirror bug so that the test
+% can check that the kernel's replay of the run, not ELPI, decides (lh-refute: Kernel replay is
+% the reference). Never accumulated by LambdaHoare.
+pred lh.step.assert i:lh.res bool, i:lh.state, i:lh.oracle, o:lh.outcome, o:lh.deriv.
+lh.step.assert (r.ok tt) S H (o.done (r.err f.assertionFailed) H) d.assert_false :- lh.st.loc S "x" 99, !.

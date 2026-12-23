@@ -31,11 +31,6 @@ EXPORT = ROOT / "rust" / "LambdaHoareRust" / "Llbc.lean"
 OUT = ROOT / "rust" / "LambdaHoareRust" / "Det.lean"
 OUT_FN = ROOT / "rust" / "LambdaHoareRust" / "ExecFn.lean"
 
-# The fuel each helper judgment (outside the `exec` block) starts with: a bound on the height of
-# its derivations, far above what any value of the semantics needs (bit strings are at most 128
-# bits long), so that `exec?`'s fuel counts the `exec` block's nesting only.
-HELPER_FUEL = 100000
-
 ENTRY = ("exec", {0, 1, 2})
 
 # Judgments that are functional although two of their clauses overlap on the inputs.
@@ -325,8 +320,8 @@ def generate():
 class Gen:
     """Lean code of one clause as a term of type `Option (result of its judgment)`."""
 
-    def __init__(self, ins, arity, exec_block):
-        self.ins, self.arity, self.exec_block = ins, arity, exec_block
+    def __init__(self, ins, arity):
+        self.ins, self.arity = ins, arity
         self.fresh = 0
         # constructor -> number of constructors of its type, from the export
         self.ctors, typ, count = {}, None, {}
@@ -427,8 +422,6 @@ def generate_fn():
     arity, clauses = signature()
     ins = modes(arity, clauses)
     fams = families()
-    exec_block = next(b for name, _, b in fams if name == "Exec")
-    in_exec = {lf_name(name) for name, _, b in fams if b == exec_block}
     by_fam = {}
     for name, ts in clauses:
         by_fam.setdefault(ts[0][0], []).append((name, ts))
@@ -442,8 +435,8 @@ def generate_fn():
         "scripts/gen-exec-facts.py from rust/elpi/lh_rs_sig.elpi; do not edit. Untrusted: every",
         "derivation it returns is checked by Lean's type checker.",
         "",
-        "Fuel bounds the nesting of judgments. The judgments of `exec`'s block (statements, loops,",
-        f"calls) pass their own fuel on; a helper judgment called from it starts with {HELPER_FUEL}.",
+        "Fuel bounds the height of the derivation: every judgment passes its remaining fuel to all its",
+        "premises, helper judgments included.",
         "-/",
         "",
         "set_option linter.unusedVariables false",
@@ -458,7 +451,7 @@ def generate_fn():
             out.append(f"deriving instance DecidableEq for {m.group(1)}")
     out.append("")
     cur = None
-    gen = Gen(ins, arity, in_exec)
+    gen = Gen(ins, arity)
     for name, tys, block in fams:
         key = lf_name(name)
         if key not in ins:
@@ -477,12 +470,8 @@ def generate_fn():
         else:
             res = f"PLift ({name} {args})"
         sig = " → ".join([f"(x{i} : {tys[i]})" for i in inp] + [f"Option ({res})"])
-        mine = key in in_exec
 
-        def fuel_of(pf, mine=mine):
-            return "n" if (pf in in_exec) == mine or not mine else str(HELPER_FUEL)
-
-        alts = [gen.clause(key, cname, ts, lambda pf: "n" if (pf in in_exec) or not mine else str(HELPER_FUEL))
+        alts = [gen.clause(key, cname, ts, lambda pf: "n")
                 for cname, ts in by_fam.get(key, [])]
         body = "\n  <|> ".join(alts) if alts else "none"
         out.append(f"/-- `{key}`'s clauses, in order. -/")

@@ -92,13 +92,13 @@ lh.wp c.skip Post S _ Obls (lx.ap [lx.t "LHL.WP.WpD.skip", P]) :- !, lh.post.ok 
 % WpD.lassign — WP/WP.lean:L87
 lh.wp (c.lassign X E) Post S _ Obls Pf :- !,
   lh.val E S V R, lh.evale E S V FE, lh.wp.fact R FE OE PE,
-  lh.post.ok Post {lh.st.updl S X V} OQ PQ, std.append OE OQ Obls,
+  lh.post.ok Post {lh.sx.updl S X V} OQ PQ, std.append OE OQ Obls,
   Pf = lx.ap [lx.t "LHL.WP.WpD.lassign", lx.named "v" V, PE, PQ].
 
 % WpD.gassign — WP/WP.lean:L91
 lh.wp (c.gassign X E) Post S _ Obls Pf :- !,
   lh.val E S V R, lh.evale E S V FE, lh.wp.fact R FE OE PE,
-  lh.post.ok Post {lh.st.updg S X V} OQ PQ, std.append OE OQ Obls,
+  lh.post.ok Post {lh.sx.updg S X V} OQ PQ, std.append OE OQ Obls,
   Pf = lx.ap [lx.t "LHL.WP.WpD.gassign", lx.named "v" V, PE, PQ].
 
 % WpD.store — WP/WP.lean:L95
@@ -106,18 +106,18 @@ lh.wp (c.store A I E) Post S _ Obls Pf :- !,
   lh.val I S VI RI, lh.evale I S VI FI, lh.wp.fact RI FI OI PI,
   lh.val E S VE RE, lh.evale E S VE FE, lh.wp.fact RE FE OE PE,
   F0 = lx.op "≤" (lx.t "(0 : Int)") VI,
-  FL = lx.op "<" (lx.ap [lx.t "Int.toNat", VI]) (lx.ap [lx.t "List.length", {lh.st.arr S A}]),
-  lh.post.ok Post {lh.st.upda S A VI VE} OQ PQ,
+  FL = lx.op "<" (lx.ap [lx.t "Int.toNat", VI]) (lx.ap [lx.t "List.length", {lh.sx.arr S A}]),
+  lh.post.ok Post {lh.sx.upda S A VI VE} OQ PQ,
   std.append OI OE O1, std.append O1 [ob.at F0 P0, ob.at FL PL] O2, std.append O2 OQ Obls,
   Pf = lx.ap [lx.t "LHL.WP.WpD.store", lx.named "i" VI, lx.named "v" VE, PI, PE, P0, PL, PQ].
 
 % WpD.havocL — WP/WP.lean:L101
 lh.wp (c.havocl X) Post S _ [ob.all "v" "Int" O] (lx.ap [lx.t "LHL.WP.WpD.havocL", lx.lam "v" P]) :- !,
-  pi v\ sigma S1\ lh.st.updl S X v S1, lh.post.ok Post S1 (O v) (P v).
+  pi v\ sigma S1\ lh.sx.updl S X v S1, lh.post.ok Post S1 (O v) (P v).
 
 % WpD.havocG — WP/WP.lean:L104
 lh.wp (c.havocg X) Post S _ [ob.all "v" "Int" O] (lx.ap [lx.t "LHL.WP.WpD.havocG", lx.lam "v" P]) :- !,
-  pi v\ sigma S1\ lh.st.updg S X v S1, lh.post.ok Post S1 (O v) (P v).
+  pi v\ sigma S1\ lh.sx.updg S X v S1, lh.post.ok Post S1 (O v) (P v).
 
 % WpD.assert — WP/WP.lean:L107
 lh.wp (c.assert B) Post S _ Obls (lx.ap [lx.t "LHL.WP.WpD.assert", PB, PQ]) :- !,
@@ -159,7 +159,7 @@ lh.wp (c.retv E) Post S _ Obls Pf :- !,
 lh.wp (c.call Pn Args) Post S _ Obls Pf :- !,
   lh.wp.contract Pn Kind PreN PostN,
   lh.wp.args Args S VS OA PA,
-  GS = {lh.st.glob S}, I0 = lx.anon [GS, VS],
+  GS = {lh.sx.glob S}, I0 = lx.anon [GS, VS],
   lh.wp.call.post Kind PostN I0 (g\ lx.ap [lx.t "LHL.State.mk", g, lx.ap [lx.t "LHL.State.loc", S]]) Post OK PK,
   std.append OA [ob.at (lx.ap [lx.t PreN, I0]) PP|OK] Obls,
   lh.wp.call.rule Kind "call" Rule,
@@ -171,7 +171,7 @@ lh.wp (c.lcall X Pn Args) Post S _ Obls Pf :- !,
   lh.wp.contract Pn Kind PreN PostN,
   lh.wp.lcall.kind Pn Kind,
   lh.wp.args Args S VS OA PA,
-  GS = {lh.st.glob S}, I0 = lx.anon [GS, VS],
+  GS = {lh.sx.glob S}, I0 = lx.anon [GS, VS],
   (pi v\ pi g\ pi h\ lh.post.ok Post
       (lx.ap [lx.t "LHL.State.mk", g, lx.ap [lx.t "LHL.upd", lx.ap [lx.t "LHL.State.loc", S], {lh.nm X}, v]])
       (OQ v g h) (PQ v g h)),

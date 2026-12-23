@@ -1,0 +1,38 @@
+% Figure 3 — the HoareP.seq derivation for  i := 1 ; WHILE b DO body  in arrayMax.
+% Drawn at the text width (150 mm); no scaling, so text stays at \footnotesize.
+\begin{tikzpicture}[x=1mm, y=1mm, font=\footnotesize]
+  \tikzset{
+    num/.style={circle, draw=ink, fill=white, inner sep=0.5pt, font=\scriptsize\bfseries, minimum size=4mm},
+    side/.style={draw=rule, dashed, rounded corners=2pt, inner sep=2pt},
+    sub/.style={draw=ink, rounded corners=2pt, inner sep=2pt},
+    rname/.style={font=\scriptsize\scshape, anchor=west},
+  }
+  \newcommand{\iv}[1]{\textcolor{inferred}{#1}}
+  \newcommand{\gv}[1]{\textcolor{given}{#1}}
+
+  % ---- right premise: the loop, solved first ----
+  \node[side] (g1) at (53,34) {guard};
+  \node[sub]  (g2) at (86,34) {\(\code{HoareP}\;(\gv{I} ∧ b)\;\mathit{body}\;(\code{LoopPost}\;\gv{I}\;Q)\)};
+  \node[side] (g3) at (119,34) {exit};
+  \draw[line width=0.5pt] (47,29) -- (125,29) node[rname] {whileDo};
+  \node (rw) at (87,24) {\(\code{HoareP}\;\iv{?R}\;(\code{WHILE}\;b\;\code{DO}\;\mathit{body})\;Q\)};
+  \node (inv) at (87,17) {\(\gv{I}\,σ \;=\; \mathit{maxInv}\;σ_0\;σ \;∧\; σ.\code{glob} = σ_0.\code{glob}\)};
+
+  % ---- left premise: the assignment, solved second ----
+  \node[align=left] (asg) at (19,33)
+    {\(\iv{?P} := λσ.\, ∃v.\)\\
+     \(\quad\code{evalExpr}\;1\;σ = \code{.ok}\,v\)\\
+     \(\quad∧\; \code{SeqPost}\;\iv{?R}\;Q\;(\code{.ok}\,σ[\code{i}↦v])\)};
+  \draw[line width=0.5pt] (-2,24.5) -- (40,24.5) node[rname] {lassign};
+  \node (lw) at (19,19.5) {\(\code{HoareP}\;\iv{?P}\;(\code{i} \mathbin{:=} 1)\;(\code{SeqPost}\;\iv{?R}\;Q)\)};
+
+  % ---- conclusion ----
+  \draw[line width=0.7pt] (-4,11) -- (125,11) node[rname] {seq};
+  \node (concl) at (60,6)
+    {\(\code{HoareP}\;\iv{?P}\;(\code{i} \mathbin{:=} 1 \mathbin{;} \code{WHILE}\;b\;\code{DO}\;\mathit{body})\;Q\)};
+
+  % ---- order of solution, outside the tree ----
+  \node[num] at (132,34) {1};
+  \node[num] at (132,24) {2};
+  \node[num] at (-9,38) {3};
+\end{tikzpicture}

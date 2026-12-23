@@ -83,6 +83,16 @@ namespace LambdaHoare.Rust.Images
 /-- info: panicked fk_explicit (rule opk_panic) -/
 #guard_msgs in #lh_rs_run push2_panic push2
 
+-- @tg: verifies:: [[openspec:rs-semantics#Argument views of opaque calls#A shared argument shows its value]]
+/-- info: returned v_bool false -/
+#guard_msgs in #lh_rs_run is_empty e
+
+/-- info: environment did not answer (rule call_opaque_env) -/
+#guard_msgs in #lh_rs_run is_empty_other e
+
+/-- info: stuck (rule shk_none) -/
+#guard_msgs in #lh_rs_run is_empty_gone e
+
 -- @tg: verifies:: [[openspec:rs-conformance#Interpreter over the signature#Run a loop over a slice]]
 /-- info: returned v_int u32 6 -/
 #guard_msgs in #lh_rs_run sum_slice sum_slice

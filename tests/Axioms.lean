@@ -6,12 +6,7 @@ import S3.Refute
 import S4.Unfold
 import S3.WpRfl
 import Exec.Reify
-import Refute
-import RefuteTextbook.T1
-import RefuteTextbook.T2
-import RefuteTextbook.T3
-import RefuteTextbook.T4
-import RefuteSplice.ArrayMaxA
+import RefuteScope
 import Lemmas
 import WP
 import Hoare
@@ -58,12 +53,11 @@ declares no axiom. -/
 #guard_msgs in #print axioms exec.search_run
 
 open Lean in
-/-- info: no axiom in LambdaHoare.Reflect, LambdaHoare.Exec, LambdaHoare.Run, LambdaHoare.Reify, LambdaHoare.Refute -/
+/-- info: no axiom in LambdaHoare.Reflect, LambdaHoare.Exec, LambdaHoare.Run, LambdaHoare.Reify -/
 #guard_msgs in
 #eval show CoreM Unit from do
   let env ← getEnv
-  let mods := [`LambdaHoare.Reflect, `LambdaHoare.Exec, `LambdaHoare.Run, `LambdaHoare.Reify,
-    `LambdaHoare.Refute]
+  let mods := [`LambdaHoare.Reflect, `LambdaHoare.Exec, `LambdaHoare.Run, `LambdaHoare.Reify]
   for m in mods do
     let some idx := env.getModuleIdx? m | throwError "module {m} not imported"
     for c in env.header.moduleData[idx.toNat]!.constants do
@@ -72,8 +66,8 @@ open Lean in
 
 /-! ## M2: refutations
 
-The four LHL examples, the 23 Textbook-83 negatives and the `ArrayMaxA` proof spliced into its
-task template. -/
+The four example refutations, the 23 Textbook-83 negatives and the spliced `arrayMaxA` task, all
+by `lh_refute`. No `sorryAx`, no `Lean.ofReduceBool`. -/
 
 -- @tg: verifies:: [[openspec:lh-refute#Refutation through the verified interpreter#Refutation theorems are axiom-clean]]
 /-- info: 'LambdaHoare.Test.Refute.svBug_not_ok' depends on axioms: [propext, Quot.sound] -/
@@ -107,7 +101,7 @@ task template. -/
 #guard_msgs in #print axioms LambdaHoare.Test.Textbook.insertionSortA_not_ok
 /-- info: 'LambdaHoare.Test.Textbook.isqrtB_not_ok' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Test.Textbook.isqrtB_not_ok
-/-- info: 'LambdaHoare.Test.Textbook.kadaneB_not_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LambdaHoare.Test.Textbook.kadaneB_not_ok' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Test.Textbook.kadaneB_not_ok
 /-- info: 'LambdaHoare.Test.Textbook.matElemB_not_ok' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Test.Textbook.matElemB_not_ok

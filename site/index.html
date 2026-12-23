@@ -26,7 +26,7 @@
 
 <section class="hero">
   <div>
-    <span class="status">Track A: M0–M4 built · M5 benchmarks next</span>
+    <span class="status">Track A: M0–M6c built · Track B: R1–R4 built</span>
     <h1>Hoare logic as clauses.<br><em>Run it, search it, prove it.</em></h1>
     <p class="lede">λHoare restates Meta's <a href="https://github.com/facebookresearch/leanified-hoare-logic">Leanified Hoare Logic</a>
       as λProlog clauses running inside Lean 4. One relational definition runs programs, searches for
@@ -88,18 +88,21 @@
 
 <section id="status">
   <h2>Where it stands</h2>
-  <p>Track A (LHL) is built through M4. Every theorem below is checked by the Lean kernel, uses only
-    <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>, and passes LHL's scope check for its method.</p>
+  <p>Both tracks are built, except the LLM evaluation of M5, which has not been run. Every theorem below is checked by the Lean kernel, uses only
+    <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>, and on Track A passes LHL's scope check for its method.</p>
   <table>
     <tr><th>Milestone</th><th>Delivers</th><th>Result</th></tr>
     <tr><td>M1 · Run</td><td><code>#lh_run</code>: the ELPI mirror of LHL's semantics</td><td>212/212 programs agree with LHL's verified interpreter</td></tr>
     <tr><td>M2 · Search</td><td><code>lh_refute</code>: kernel-checked refutations</td><td>23/23 negative Textbook tasks refuted</td></tr>
     <tr><td>M3 · Prove</td><td><code>lh_wp</code>, <code>lh_hoare</code></td><td>10/10 program theorems; 0 intermediate assertions in certificates</td></tr>
     <tr><td>M4 · Prove</td><td><code>lh_vcgen</code>, <code>lh_opsem</code></td><td>9/9 theorems; VCGen conditions checked against LHL's own <code>vcj</code></td></tr>
-    <tr><td>M5</td><td>benchmarks through LHL's grader, with and without an LLM</td><td>next</td></tr>
+    <tr><td>M5 · Measure</td><td>benchmarks through LHL's grader, no LLM</td><td>19 of 61 positive Textbook tasks solved in each of <code>hoare</code>, <code>vcgen</code> and <code>lh</code>, 5 in <code>wp</code></td></tr>
+    <tr><td>M6 · Concurrency</td><td><code>lh_conc_refute</code>, <code>lh_rg</code></td><td>4 concurrent programs refuted (two from a given witness); parallel quicksort and a coarse-grained GC proved</td></tr>
+    <tr><td>R1–R3 · Rust</td><td>safe-Rust semantics, <code>cargo lh translate</code>, <code>lh_rs_wp</code></td><td>1712/1712 inputs agree with <code>rustc</code> and Miri; six functions proved, two with loops</td></tr>
+    <tr><td>R4 · Crates</td><td>assumed <code>std</code> contracts, <code>adler32</code> and <code>adler2</code></td><td>8 of 14 public functions proved; the main checksum loops are not</td></tr>
   </table>
   <p class="note"><strong>"Not refuted" is never "correct".</strong> On SVD-100's negative tasks the search refuted
-    4 of 20. The other 16 are reported as "not refuted" (eight have arrays too large to search and eight time out), and none of them is
+    4 of 20. The other 16 are reported as "not refuted" (eight searches time out, six find no input within the bounds, one exhausts its bounds and one exceeds the process limit), and none of them is
     counted as a success.</p>
 </section>
 
@@ -119,10 +122,10 @@
 
 <section id="rust">
   <h2>Sneak peeks: validating Rust</h2>
-  <p class="note"><span class="tag">Design preview</span><br>
-    Track B (milestones R1–R4) has not been built yet. Spikes S5 and S6 tested the route: Charon keeps the contracts,
-    and a small LLBC fragment exported from an LF signature was proved panic-free. The snippets below show the
-    <em>planned</em> interface. Names and output can still change, and the <code>cargo lh</code> runs are mock-ups.</p>
+  <p class="note"><span class="tag">Partly built</span><br>
+    Contracts, <code>cargo lh translate</code> and the prover <code>lh_rs_wp</code> work today. The one-step
+    <code>cargo lh verify</code> below, and refutations for Rust, are not built: those snippets are <em>mock-ups</em> of the
+    planned interface, and names and output can still change.</p>
 
   <h3>1 · Write the spec next to the code</h3>
 <pre><span class="c">// crate root: the lh:: attributes exist only when cargo lh builds with --cfg lh_verify</span>
@@ -148,7 +151,7 @@ def max.cert := { spec := max_contract,
                   invs := [<span class="k">fun σ₀ σ =&gt; 1 ≤ σ.i ∧ σ.i ≤ σ.xs.len ∧ ∀ j &lt; σ.i, σ.xs[j] ≤ σ.m</span>] }</pre>
 
   <h3>2 · <code>cargo lh</code> runs Charon, the clauses and Lean</h3>
-<pre>$ cargo lh verify max            <span class="c"># mock-up of the planned R2 output</span>
+<pre>$ cargo lh verify max            <span class="c"># mock-up: not built</span>
   charon     crate → LLBC JSON
   translate  LLBC JSON → LLBC term          <span class="c">(one ELPI clause per LLBC form)</span>
   prove      lh.rs.* proof layer → proof term
@@ -159,7 +162,7 @@ def max.cert := { spec := max_contract,
 
   <h3>3 · A bug gets a checked counterexample, not a shrug</h3>
 <pre><span class="c">// start from 0 instead of xs[0]: wrong for all-negative slices</span>
-$ cargo lh verify max_buggy
+$ cargo lh verify max_buggy      <span class="c"># mock-up: not built</span>
   search     <span class="k">counterexample: xs = [-3]   result = 0</span>
   kernel     <span class="v">✓ theorem max_buggy_refuted : ¬ FnHolds max_contract max_buggy</span></pre>
 
@@ -170,7 +173,7 @@ theorem sum_holds
     : FnHolds sum_contract sum := by
   <span class="c">-- proof term built by the ELPI proof layer from sum.cert</span></pre>
   <p>If the <code>std</code> model is wrong, the theorem says so up front: it holds <em>given</em> those contracts.
-    The plan is for every assumed contract to be visible in the statement.</p>
+    Every assumed contract is visible in the statement, and <code>#lh_rs_assumptions</code> lists them.</p>
 
   <h3>Why trust it</h3>
   <table>

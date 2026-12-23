@@ -1,6 +1,7 @@
 # rs-conformance Specification
 
 ## Purpose
+
 Evidence that the trusted LLBC signature means what Rust means. This capability provides an ELPI interpreter that runs the signature's own clauses, certified runs that tie the interpreter to the Lean export, and differential tests against `rustc` and Miri, in which the reference wins.
 
 ## Requirements

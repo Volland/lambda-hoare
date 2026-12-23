@@ -60,6 +60,7 @@ jobs:
       - name: LLBC semantics (R1)
         run: |
           python3 -I scripts/check-rs-mirror.py
+          python3 -I scripts/check-rs-mirror.py --proof
           python3 -I scripts/test-check-rs-mirror.py --export
           python3 -I rust/tests/conformance/test_conformance.py
       - name: translator and contracts (R2)
@@ -69,3 +70,8 @@ jobs:
           python3 -I scripts/gen-exec-facts.py --check
           python3 -I scripts/check-rs-translator.py
           python3 -I scripts/check-rs-translator.py --self-test
+      - name: std contracts and case studies (R4), native only
+        run: |
+          (cd rust/tests/std-conformance && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
+          python3 -I scripts/run-std-conformance.py --no-miri
+          python3 -I scripts/run-case-conformance.py --no-miri

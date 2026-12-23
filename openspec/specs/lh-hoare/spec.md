@@ -1,6 +1,7 @@
 # lh-hoare Specification
 
 ## Purpose
+
 The `lh_hoare` tactic: proofs of LHL's Hoare task statement `LHL.Hoare.ProgramProvable S P` (`LHL/Hoare/Hoare.lean:157`) built in ELPI as `LHL.Hoare.HoareP` derivations (`LHL/Hoare/Hoare.lean:79`), where every intermediate assertion (`HoareP.seq`'s `R`, the precondition of every leaf rule) is inferred by unification, so the certificate holds only invariants and contracts.
 
 ## Requirements

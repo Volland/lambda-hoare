@@ -1,591 +1,406 @@
-import LambdaHoare.Exec
-import LHL.Interp.Sound
+import LambdaHoare.Run
 
 /-!
 # `lh_refute`
 
-`lh_refute (fuel := N) (timeout := S) (trace := b)` closes a goal `¬ LHL.Holds S P` with a
-counterexample. ELPI (`elpi/lh_search.elpi`) builds the search domain from constants harvested
-from `P` and `S`, enumerates entry states and havoc choices by total absolute value, filters by
-`S.pre` when it can read it, and runs each candidate on the execution layer (M1). This driver
-reads the candidates in order, counts them, keeps the wall-clock limit, decides `S.pre` and
-`S.post` with Lean's `Decidable` instances when ELPI cannot, and stops at the first candidate
-that faults or breaks the postcondition. ELPI then builds the proof term
+`lh_refute` closes a goal `¬ LHL.Holds S P` from one run of `P`'s `main` that faults or ends in an
+exit `S.post` rejects. ELPI (`elpi/lh_search.elpi`) searches entry states and havoc oracles over a
+small domain enlarged by the constants of `P` and `S`, smallest total absolute value first, and
+runs each on the M1 mirror. A find becomes the term
 
-  `LHL.Interp.not_holds_of_runRefutes (n := n) (hs := hs) (σ₀ := σ₀) (bad := bad)
-     rfl hentry hpre hbad (by decide)`
+```
+LHL.Interp.not_holds_of_runRefutes (n := n) (hs := hs) (σ₀ := σ₀) (bad := bad)
+  rfl hentry hpre hbad (by decide +kernel)
+```
 
-and elaborates it against the goal: the kernel replays the run by `decide`. Untrusted: only the
-kernel's check makes the theorem, and a failed search proves nothing and claims nothing.
+which Lean elaborates against the goal: the kernel replays the run by `decide`. The term uses only
+`Init`, `LHL.Core`, `LHL.Interp.Sound` and the program's module, so it splices into any arm's
+`_not_ok` template. A failed search says what it searched and never that the program is correct.
 
-`lh_refute using tac` adds a tactic for the postcondition witness when the postcondition has no
-`Decidable` instance (tier 3); `lh_refute?` also prints the proof term as Lean source.
+Options: `(fuel := N)` caps `run`'s fuel (default 10000), `(timeout := S)` the search's wall
+clock in seconds (default 10), `(trace := true)` prints the domain and the counters.
+`lh_refute using tac` proves the postcondition witness with `tac` when tiers 1 and 2 fail.
+`lh_refute?` also prints the term as Lean text (for task templates).
 -/
-
-namespace LambdaHoare.Refute
-
-open Lean Meta Elab Tactic
-
-/-- The entry state ELPI puts for `σ` when it reads a precondition. Never in a proof. -/
-opaque entryMark : LHL.State := ⟨⟨fun _ => 0, fun _ => []⟩, fun _ => 0⟩
-
-end LambdaHoare.Refute
 
 open Elpi.Cmd
 
-elpi_program lh_refute
-elpi_accumulate lh_refute lp%{ accumulate lean. }%
-elpi_accumulate lh_refute file "../elpi/lh_ast.elpi"
-elpi_accumulate lh_refute file "../elpi/lh_reflect.elpi"
-elpi_accumulate lh_refute file "../elpi/lh_eval.elpi"
-elpi_accumulate lh_refute file "../elpi/lh_bigstep.elpi"
-elpi_accumulate lh_refute file "../elpi/lh_show.elpi"
-elpi_accumulate lh_refute file "../elpi/lh_search.elpi"
+-- The ELPI program of `lh_refute`: the execution layer, assertion reflection and the search.
+elpi_program lh_refute_elpi
+elpi_accumulate lh_refute_elpi lp%{ accumulate lean. }%
+elpi_accumulate lh_refute_elpi file "../elpi/lh_ast.elpi"
+elpi_accumulate lh_refute_elpi file "../elpi/lh_reflect.elpi"
+elpi_accumulate lh_refute_elpi file "../elpi/lh_eval.elpi"
+elpi_accumulate lh_refute_elpi file "../elpi/lh_bigstep.elpi"
+elpi_accumulate lh_refute_elpi file "../elpi/lh_show.elpi"
+elpi_accumulate lh_refute_elpi file "../elpi/lh_assn.elpi"
+elpi_accumulate lh_refute_elpi file "../elpi/lh_search.elpi"
 
 namespace LambdaHoare.Refute
 
-open Lean Meta Elab Tactic
+open Lean Elab Tactic Meta
 
-/-- The ELPI step budget of one search (resolution steps, not LHL fuel). -/
-def searchSteps : Nat := 100000000000
+/-! ## Bounded decisions (search only)
 
-structure Opts where
+When a postcondition has no `Decidable` instance (an unbounded `∃ i l` over `Nat`, say), the search
+still has to tell a bad exit from a good one. `BDec p` answers with a `Bool` and no proof:
+quantifiers over `Nat` range over `0 .. natBound - 1`, over `Int` over `-intBound .. intBound`.
+It is a heuristic for the search only and never appears in a proof term: the postcondition
+witness of such a find is proved by tier 2 or by the `using` tactic, and the kernel checks it. -/
+
+/-- A Boolean guess at `p`, exact where `p` is decidable, bounded where it quantifies. -/
+class BDec (p : Prop) where
+  bdec : Bool
+
+/-- The range of `Nat` quantifiers in a bounded decision. -/
+def natBound : Nat := 8
+/-- The range of `Int` quantifiers in a bounded decision. -/
+def intBound : Nat := 32
+
+instance (priority := high) bdecOfDecidable (p : Prop) [Decidable p] : BDec p := ⟨decide p⟩
+instance bdecAnd (p q : Prop) [BDec p] [BDec q] : BDec (p ∧ q) := ⟨BDec.bdec p && BDec.bdec q⟩
+instance bdecOr (p q : Prop) [BDec p] [BDec q] : BDec (p ∨ q) := ⟨BDec.bdec p || BDec.bdec q⟩
+instance bdecNot (p : Prop) [BDec p] : BDec (¬ p) := ⟨!BDec.bdec p⟩
+instance bdecIff (p q : Prop) [BDec p] [BDec q] : BDec (p ↔ q) := ⟨BDec.bdec p == BDec.bdec q⟩
+instance bdecImp (p q : Prop) [BDec p] [BDec q] : BDec (p → q) := ⟨!BDec.bdec p || BDec.bdec q⟩
+instance bdecExistsNat (P : Nat → Prop) [∀ x, BDec (P x)] : BDec (∃ x, P x) :=
+  ⟨(List.range natBound).any fun x => BDec.bdec (P x)⟩
+instance bdecForallNat (P : Nat → Prop) [∀ x, BDec (P x)] : BDec (∀ x, P x) :=
+  ⟨(List.range natBound).all fun x => BDec.bdec (P x)⟩
+instance bdecExistsInt (P : Int → Prop) [∀ x, BDec (P x)] : BDec (∃ x, P x) :=
+  ⟨(List.map (fun k : Nat => (k : Int) - (intBound : Int)) (List.range (2 * intBound + 1))).any fun x => BDec.bdec (P x)⟩
+instance bdecForallInt (P : Int → Prop) [∀ x, BDec (P x)] : BDec (∀ x, P x) :=
+  ⟨(List.map (fun k : Nat => (k : Int) - (intBound : Int)) (List.range (2 * intBound + 1))).all fun x => BDec.bdec (P x)⟩
+
+/-- `set_option lh_refute.timing true` logs the search's wall time (for `bench/refute_tasks.py`). -/
+register_option lh_refute.timing : Bool := {
+  defValue := false
+  descr := "lh_refute: log the wall time of the search"
+}
+
+/-- The options of one `lh_refute` call. -/
+structure Config where
   fuel : Nat := 10000
   timeout : Nat := 10
   trace : Bool := false
   deriving Inhabited
 
-/-- The header of a search: the domain, what was harvested, how `pre` is decided. -/
-structure Header where
-  dom : List Int
-  pc : List Int
-  sc : List Int
-  ws : List Int
-  pre : String
-  havocs : Int
-  max : Int
-  sched : List Nat
-  ints : List String
-  arrays : List String
-  /-- Arrays with more cells than the search builds (`lh.search.maxcells`): nothing is run. -/
-  big : List (String × Int)
-  deriving FromJson, Inhabited
+/-- One option: `(fuel := N)`, `(timeout := S)` or `(trace := b)`. -/
+syntax lhRefuteOpt := " (" ident " := " term ")"
+syntax (name := lhRefute) "lh_refute" (lhRefuteOpt)* (" using " tacticSeq)? : tactic
+syntax (name := lhRefuteQ) "lh_refute?" (lhRefuteOpt)* (" using " tacticSeq)? : tactic
 
-/-- One candidate run reported by ELPI. -/
-structure Run where
-  k : Nat
-  c : Nat := 0
-  g : List (String × Int)
-  a : List (String × List Int)
-  f : Nat := 0
-  hs : List Int := []
-  o : String := ""
-  deriving FromJson, Inhabited
+/-- The ELPI step budget of one search (resolution steps; the wall clock stops it first). -/
+def searchSteps : Nat := 1000000000000
 
-structure Stats where
-  runs : Nat := 0
-  preElpi : Nat := 0
-  preLean : Nat := 0
-  blocked : Nat := 0
-  oof : Nat := 0
-  fuelMax : Nat := 0
-  level : Nat := 0
-  deriving Inhabited
+private def strLit (s : String) : String := (repr s).pretty
 
-/-- How the postcondition witness was built. -/
-inductive Tier where
-  | fault
-  | dec
-  | obs (tier : Nat) (bad hbad : String)
-  deriving Inhabited
+/-- `{ name := "x" }` → `"x"`, for readable messages. -/
+partial def shortNames (s : String) : String :=
+  match s.splitOn "{ name := " with
+  | [] => s
+  | first :: rest =>
+    rest.foldl (init := first) fun acc part =>
+      match part.splitOn " }" with
+      | nm :: tl => acc ++ nm ++ " }".intercalate tl
+      | [] => acc ++ part
 
-def Tier.num : Tier → Nat
-  | .fault => 0
-  | .dec => 1
-  | .obs t _ _ => t
+/-- The Lean source of a term: its full name when it is a constant, else its printing. -/
+def srcOf (e : Expr) : MetaM String := do
+  if e.isConst then return e.constName!.toString
+  let f ← withOptions (fun o => (o.set `pp.fullNames true).set `pp.funBinderTypes true) (ppExpr e)
+  return s!"({f.pretty 100000})"
 
-/-- Why the search stopped without a counterexample. -/
-inductive Stop where
-  | exhausted
-  | timeout
-  | streamEnd
-  deriving Inhabited, BEq
-
-def faultName : LHL.Fault → String
-  | .divisionByZero => "divisionByZero"
-  | .moduloByZero => "moduloByZero"
-  | .readOutOfBounds => "readOutOfBounds"
-  | .writeOutOfBounds => "writeOutOfBounds"
-  | .assertionFailed => "assertionFailed"
-  | .noReturnValue => "noReturnValue"
-  | .undefinedProcedure => "undefinedProcedure"
-
-/-- The entry state of a candidate, as a value (for the compiled deciders and interpreter). -/
-def mkState (gs : List (String × Int)) (ars : List (String × List Int)) : LHL.State :=
-  { glob := { vars := fun x => (gs.lookup x.name).getD 0, arrs := fun a => (ars.lookup a.name).getD [] },
-    loc := fun _ => 0 }
-
-/-- LHL's own interpreter on `main` (compiled): a fast filter and a cross-check of the mirror.
-The kernel's `decide` in the proof term is the reference. -/
-def nativeRun (p : LHL.Program) (n : Nat) (σ : LHL.State) (hs : List Int) : LHL.Interp.Res :=
-  let body := match LHL.findProc p.procs p.main with | some q => q.body | none => .skip
-  LHL.Interp.run n p.table body σ hs
-
-def describe : LHL.Interp.Res → String
-  | .done (.error k, _) => faultName k
-  | .done (.ok _, _) => "ok"
-  | .blocked => "blocked"
-  | .outOfFuel => "oof"
-
-def strLit (s : String) : String := (repr s).pretty
-
-def intSrc (v : Int) : String := if v < 0 then s!"({v})" else toString v
-
-def listSrc (l : List Int) : String := "[" ++ ", ".intercalate (l.map toString) ++ "]"
-
-/-- `σ₀` as Lean source, exactly as `lh.refute.state` writes it. -/
-def stateSrc (gs : List (String × Int)) (ars : List (String × List Int)) : String :=
-  let g := gs.foldl (init := "fun _ => 0") fun acc (x, v) =>
-    if v == 0 then acc else s!"LHL.upd ({acc}) {strLit x} ({v})"
-  let a := ars.foldl (init := "fun _ => []") fun acc (x, v) =>
-    if v.isEmpty then acc else s!"LHL.upd ({acc}) {strLit x} {listSrc v}"
-  s!"⟨⟨{g}, {a}⟩, fun _ => 0⟩"
-
-def entryText (gs : List (String × Int)) (ars : List (String × List Int)) : String :=
-  if gs.isEmpty && ars.isEmpty then "(no inputs)" else
-  ", ".intercalate (gs.map (fun (x, v) => s!"{x} = {v}") ++ ars.map (fun (x, v) => s!"{x} = {listSrc v}"))
-
-/-- The domain as the failure message shows it: `{-3, …, 3} ∪ {extras}`. -/
-def domText (dom : List Int) : String :=
-  let base : List Int := [-3, -2, -1, 0, 1, 2, 3]
-  let extra := (dom.filter (fun v => !base.contains v)).toArray.qsort (· < ·) |>.toList
-  if extra.isEmpty then "{-3, …, 3}"
-  else "{-3, …, 3} ∪ {" ++ ", ".intercalate (extra.map toString) ++ "}"
-
-def secs (ms : Nat) : String :=
-  let t := ms / 100
-  s!"{t / 10}.{t % 10} s"
-
-/-! ## Spec helpers -/
-
-/-- The spec's namespace, and its definitions `pre`/`post` reach (the names `dsimp` unfolds). -/
-def specInfo (s : Expr) : MetaM (String × List Name) := do
-  match s.constName? with
-  | none => return ("", [])
-  | some n =>
-    let pre := n.getPrefix
-    let env ← getEnv
-    let mut seen : NameSet := {}
-    let mut todo : List Name := [n]
-    let mut out : Array Name := #[]
-    while !todo.isEmpty do
-      let c := todo.head!
-      todo := todo.tail!
-      if seen.contains c then continue
-      seen := seen.insert c
-      let some ci := env.find? c | continue
-      let some v := ci.value? | continue
-      unless ci matches .defnInfo _ do continue
-      out := out.push c
-      for d in v.getUsedConstants do
-        if pre.isPrefixOf d && !seen.contains d && !d.isInternal then
-          todo := d :: todo
-    return (pre.toString, out.toList)
-
-/-- Names of the scalars, locals and arrays the spec reads (`σ.gv x`, `σ.lv x`, `σ.arr a`). -/
-partial def specReads (s : Expr) (unfold : List Name) : MetaM (List (String × String)) := do
+/-- The definitions of the spec's own module that `pre` and `post` reach: what the witness and
+precondition tactics unfold (`LenIs`, `IsMax`, `Sorted`, `at!`, the spec itself, …). -/
+partial def specDefs (s : Expr) : MetaM (Array Name) := do
   let env ← getEnv
-  let mut acc : Array (String × String) := #[]
-  let mut vals : Array Expr := #[s]
-  for n in unfold do
-    if let some v := (env.find? n).bind (·.value?) then vals := vals.push v
-  for v in vals do
-    let found := collect v
-    for p in found do
-      unless acc.contains p do acc := acc.push p
-  return acc.toList
-where
-  collect (e : Expr) : List (String × String) :=
-    let here : List (String × String) :=
-      match e.getAppFn.constName?, e.getAppArgs with
-      | some ``LHL.State.gv, #[_, n] => (strOf n).map (fun x => [("gv", x)]) |>.getD []
-      | some ``LHL.State.lv, #[_, n] => (strOf n).map (fun x => [("lv", x)]) |>.getD []
-      | some ``LHL.State.arr, #[_, n] => (strOf n).map (fun x => [("arr", x)]) |>.getD []
-      | _, _ => []
-    match e with
-    | .app f a => here ++ collect f ++ collect a
-    | .lam _ t b _ => collect t ++ collect b
-    | .forallE _ t b _ => collect t ++ collect b
-    | .letE _ t v b _ => collect t ++ collect v ++ collect b
-    | .mdata _ b => collect b
-    | .proj _ _ b => collect b
-    | _ => here
-  strOf (n : Expr) : Option String :=
-    match n with
-    | .lit (.strVal s) => some s
-    | .app (.const _ _) (.lit (.strVal s)) => some s
-    | _ => none
+  let roots := s.getUsedConstants
+  let core (n : Name) : Bool :=
+    match env.getModuleIdxFor? n with
+    | some i =>
+      let m := env.header.moduleNames[i.toNat]!
+      m == `LHL.Core || m == `LHL.Notation || (`Init).isPrefixOf m || (`Std).isPrefixOf m ||
+        (`Lean).isPrefixOf m
+    | none => false
+  let some root := roots.find? (fun n => (env.find? n).any (·.isDefinition) && !core n)
+    | return #[]
+  let ns := root.getPrefix
+  let rec go (todo : List Name) (seen : NameSet) (acc : Array Name) : Array Name :=
+    match todo with
+    | [] => acc
+    | n :: rest =>
+      if seen.contains n then go rest seen acc else
+      match env.find? n with
+      | some (.defnInfo d) =>
+        if n.getPrefix == ns then
+          let nexts := d.value.getUsedConstants.toList.filter (·.getPrefix == ns)
+          go (nexts ++ rest) (seen.insert n) (acc.push n)
+        else go rest (seen.insert n) acc
+      | _ => go rest (seen.insert n) acc
+  return go roots.toList {} #[]
 
-/-- Run a tactic (given as source) on a fresh goal of type `ty`; the closed proof, or `none`. -/
-def proveBy (ty : Expr) (tac : String) : TacticM (Option Expr) := do
-  let st ← saveState
-  try
-    let stx ← match Parser.runParserCategory (← getEnv) `tactic tac with
-      | .ok s => pure s
-      | .error _ => return none
-    let mv ← mkFreshExprMVar ty
-    let gs ← Term.withoutErrToSorry <| withoutRecover <| Tactic.run mv.mvarId! (evalTactic stx)
-    if gs.isEmpty then
-      let e ← instantiateMVars mv
-      if e.hasMVar then st.restore; return none
-      return some e
-    else
-      st.restore; return none
-  catch _ =>
-    st.restore; return none
+/-- Give every node of a generated syntax tree the position of `ref`: the source was parsed from a
+string, whose offsets mean nothing in the user's file. -/
+partial def atRef (ref : Syntax) : Syntax → Syntax
+  | .node _ k args => .node (SourceInfo.fromRef ref) k (args.map (atRef ref))
+  | .atom _ v => .atom (SourceInfo.fromRef ref) v
+  | .ident _ raw v pre => .ident (SourceInfo.fromRef ref) raw v pre
+  | .missing => .missing
 
-/-- Elaborate `src` against `ty`; does it check without errors? -/
-def elabChecks (src : String) : TacticM Bool := do
-  let st ← saveState
-  let ok ← withoutModifyingEnv do
-    try
-      let stx ← match Parser.runParserCategory (← getEnv) `term src with
-        | .ok s => pure s
-        | .error _ => return false
-      let e ← Term.withoutErrToSorry do
-        let e ← Term.elabTerm stx none
-        Term.synthesizeSyntheticMVarsNoPostponing
-        instantiateMVars e
-      return !e.hasMVar && !e.hasSyntheticSorry
-    catch _ => return false
-  st.restore
-  return ok
+/-- Parse a generated term. -/
+def parseSrc (src : String) : TacticM (Except String Syntax) := do
+  match Parser.runParserCategory (← getEnv) `term src with
+  | .ok s => return .ok (atRef (← getRef) s)
+  | .error e => return .error s!"cannot parse: {e}"
 
-/-! ## The driver -/
+/-- The program and the programs it is built from (`{ arrayMax with … }`): what `simp` unfolds to
+read the array declarations in `hentry`. -/
+partial def progDefs (p : Expr) : MetaM (Array Name) := do
+  let env ← getEnv
+  let isProg (n : Name) : MetaM Bool := do
+    match env.find? n with
+    | some (.defnInfo d) => return d.type.isConstOf ``LHL.Program
+    | _ => return false
+  let mut todo := p.getUsedConstants.toList
+  let mut seen : NameSet := {}
+  let mut acc := #[]
+  while true do
+    match todo with
+    | [] => break
+    | n :: rest =>
+      todo := rest
+      if seen.contains n then continue
+      seen := seen.insert n
+      if ← isProg n then
+        acc := acc.push n
+        if let some (.defnInfo d) := env.find? n then todo := d.value.getUsedConstants.toList ++ todo
+  return acc
 
-/-- `using tac`: the tactic's source, laid out for `(by …)`. -/
-def tacticBlock (stx : Syntax) : String :=
-  let raw := stx.reprint.getD (toString stx)
-  let trimR (l : String) : List Char := (l.toList.reverse.dropWhile Char.isWhitespace).reverse
-  let lines := (raw.splitOn "\n").map trimR |>.filter (!·.isEmpty)
-  let lead (l : List Char) : Nat := (l.takeWhile (· == ' ')).length
-  -- the first line follows `using` on its line, so its indentation is not the block's
-  let ind := lines.tail.foldl (init := 1000) fun m l => min m (lead l)
-  let body := match lines with
-    | [] => []
-    | l :: ls => ("  " ++ String.mk (l.drop (lead l))) :: ls.map (fun l => "  " ++ String.mk (l.drop ind))
-  "(by\n" ++ "\n".intercalate body ++ ")"
-
--- @tg: implements:: [[openspec:lh-refute#Kernel replay is the reference]]
--- @tg: implements:: [[openspec:lh-refute#Honest failure reports]]
-/-- The report of a run the mirror and LHL's interpreter see differently. -/
-def disagreementText (prog : String) (r : Run) (kernel : String) (fuel : Nat) : String :=
-  let elpiSays := if r.o.startsWith "fault:" then r.o.drop 6 else r.o
-  s!"lh_refute: mirror disagreement: ELPI says {elpiSays}, kernel run says {kernel} ({prog}" ++
-    (if r.g.isEmpty && r.a.isEmpty then "" else s!", entry {entryText r.g r.a}") ++
-    s!", oracle {listSrc r.hs}, fuel {fuel})" ++
-    "\n  next:     add the case to tests/Differential.lean, then fix the clause" ++
-    "\n  doc:      tg.md/architecture/refutations.md#Reading a failed search"
-
-structure Found where
-  run : Run
-  tier : Tier
-  native : LHL.Interp.Res
-
--- @tg: implements:: [[openspec:lh-refute#Refutation through the verified interpreter]]
--- @tg: implements:: [[openspec:lh-refute#Postcondition witness]]
--- @tg: implements:: [[openspec:lh-refute#Refutations stay in every arm's scope]]
--- @tg: implements:: [[openspec:lh-refute#Honest failure reports]]
--- @tg: implements:: [[openspec:lh-refute#Precondition filtering]]
-/-- The driver: read the search stream, decide, cross-check, build and check the term. -/
-unsafe def refuteCore (prog : Elpi.ProgramRef) (opts : Opts) (usingTac : Option Syntax)
-    (printTerm : Bool) : TacticM Unit := do
-  let goal ← getMainGoal
-  let tgt ← instantiateMVars (← goal.getType)
-  let fail (m : MessageData) : TacticM Unit := throwError m
-  let some h := tgt.not? | throwError "lh_refute: the goal is not ¬ LHL.Holds S P: {tgt}"
-  unless h.isAppOfArity ``LHL.Holds 2 do
-    throwError "lh_refute: the goal is not ¬ LHL.Holds S P: {tgt}"
-  let s := h.getArg! 0
-  let p := h.getArg! 1
-  let some pName := p.constName?
-    | throwError "lh_refute: the program must be a named constant: {p}"
-  let pShort := pName.getString!
-  let (prefix_, helpers) ← specInfo s
-  let specSrc ← match s.constName? with
-    | some n => pure n.toString
-    | none => do
-      let f ← withOptions (fun o => o.setBool `pp.fullNames true) (ppExpr s)
-      pure s!"({f})"
-  let unfold := helpers.map toString
-  let unfoldSrc := ", ".intercalate unfold
-  let unfoldPre := if unfold.isEmpty then "" else unfoldSrc ++ ", "
-  let goalSrc := s!"¬ LHL.Holds {specSrc} {pName}"
-  let t0 ← IO.monoMsNow
-  let progVal ← evalExpr LHL.Program (mkConst ``LHL.Program) p
-  -- Lean deciders (compiled): `pre` when ELPI cannot read it, and tier 1 `post`.
-  let stTy := mkConst ``LHL.State
-  let exTy := mkConst ``LHL.Exit
-  let dsimpTac := if unfold.isEmpty then "dsimp only" else s!"dsimp only [{unfoldSrc}]"
-  let preInstTy ← withLocalDeclD `σ stTy fun σ => do
-    mkForallFVars #[σ] (mkApp (mkConst ``Decidable) (mkApp2 (mkConst ``LHL.Spec.pre) s σ))
-  let postInstTy ← withLocalDeclD `σ stTy fun σ => withLocalDeclD `e exTy fun e => do
-    mkForallFVars #[σ, e] (mkApp (mkConst ``Decidable)
-      (mkNot (mkApp3 (mkConst ``LHL.Spec.post) s σ e)))
-  let instTac (vars : String) :=
-    s!"(intro {vars}; first | ({dsimpTac}; infer_instance) | infer_instance)"
-  let preDec? ← do
-    match ← proveBy preInstTy (instTac "σ") with
-    | none => pure none
-    | some inst =>
-      let f ← withLocalDeclD `σ stTy fun σ => do
-        mkLambdaFVars #[σ] (mkApp2 (mkConst ``Decidable.decide)
-          (mkApp2 (mkConst ``LHL.Spec.pre) s σ) (mkApp inst σ))
-      pure (some (← evalExpr (LHL.State → Bool) (← mkArrow stTy (mkConst ``Bool)) f))
-  let postDec? ← do
-    match ← proveBy postInstTy (instTac "σ e") with
-    | none => pure none
-    | some inst =>
-      let f ← withLocalDeclD `σ stTy fun σ => withLocalDeclD `e exTy fun e => do
-        mkLambdaFVars #[σ, e] (mkApp2 (mkConst ``Decidable.decide)
-          (mkNot (mkApp3 (mkConst ``LHL.Spec.post) s σ e)) (mkApp2 inst σ e))
-      pure (some (← evalExpr (LHL.State → LHL.Exit → Bool)
-        (← mkArrow stTy (← mkArrow exTy (mkConst ``Bool))) f))
-  let reads ← specReads s helpers
-  -- The search stream, with the spec available to ELPI under an auxiliary name.
-  let auxName := `LambdaHoare.Refute.auxSpec
-  let (hdr, stats, found?, stop, firstUnknown?) ← withoutModifyingEnv do
-    let specTy := mkConst ``LHL.Spec
-    addDecl (Declaration.defnDecl
-      (mkDefinitionValEx auxName [] specTy s ReducibilityHints.abbrev DefinitionSafety.safe []))
-    let q := s!"lh.search.go \{\{{pName}}} " ++
-      s!"\{\{fun (σ : LHL.State) => LHL.Spec.pre {auxName} σ}} {strLit prefix_} " ++
-      s!"\{\{{auxName}}} {opts.fuel} Out"
-    let sols ← Elpi.query prog q searchSteps
-    let mut cur := sols
-    let mut hdr : Header := default
-    let mut stats : Stats := {}
-    let mut found? : Option Found := none
-    let mut stop := Stop.streamEnd
-    let mut firstUnknown? : Option (Run × LHL.Exit × String × String) := none
-    let mut preCache : Std.HashMap String Bool := {}
-    repeat
-      match cur with
-      | .nil => stop := .streamEnd; break
-      | .cons (.error e) _ => throwError "lh_refute: the search failed in ELPI: {e}"
-      | .cons (.ok sol) tl =>
-        cur := tl.get
-        let some out := (sol.get? "Out" : Option String) | throwError "lh_refute: no output"
-        let j ← match Json.parse out with
-          | .ok j => pure j
-          | .error e => throwError "lh_refute: bad search output {out}: {e}"
-        let t := (j.getObjValAs? String "t").toOption.getD ""
-        if t == "hdr" then
-          hdr ← match fromJson? j with
-            | .ok h => pure h
-            | .error e => throwError "lh_refute: bad header {out}: {e}"
-          if hdr.pre == "lean" && preDec?.isNone then
-            let pre ← withLocalDeclD `σ stTy fun σ => do
-              let ty ← whnfD (mkApp2 (mkConst ``LHL.Spec.pre) s σ)
-              let f ← withOptions (fun o => o.setBool `pp.fieldNotation true) (ppExpr ty)
-              pure (toString f)
-            let pre := pre.replace "{ name := " "" |>.replace "\" }" "\""
-            throwError "lh_refute: precondition is not decidable (no ELPI reflection, no Decidable instance): {pre}"
-          continue
-        let now ← IO.monoMsNow
-        if t == "lvl" then
-          stats := { stats with level := (j.getObjValAs? Nat "k").toOption.getD stats.level }
-          if now - t0 > opts.timeout * 1000 then stop := .timeout; break
-          continue
-        if t == "end" then stop := .exhausted; break
-        let r : Run ← match fromJson? j with
-          | .ok r => pure r
-          | .error e => throwError "lh_refute: bad candidate {out}: {e}"
-        if t == "pre" then
-          stats := { stats with preElpi := stats.preElpi + 1 }
-          continue
-        stats := { stats with runs := stats.runs + 1, fuelMax := max stats.fuelMax r.f }
-        let σ₀ := mkState r.g r.a
-        let preOk ← if hdr.pre == "elpi" then pure true else do
-          let key := toString (toJson (r.g, r.a))
-          match preCache.get? key with
-          | some b => pure b
-          | none =>
-            let b := (preDec?.getD fun _ => true) σ₀
-            preCache := preCache.insert key b
-            pure b
-        if r.o == "blocked" then stats := { stats with blocked := stats.blocked + 1 }
-        else if r.o == "oof" then stats := { stats with oof := stats.oof + 1 }
-        else if !preOk then stats := { stats with preLean := stats.preLean + 1 }
-        else
-          let nat := nativeRun progVal r.f σ₀ r.hs
-          -- LHL's interpreter (the function the kernel's `decide` evaluates) decides: a run the
-          -- mirror reports differently is a clause bug, reported and never turned into a claim.
-          let elpiSays := if r.o.startsWith "fault:" then r.o.drop 6 else r.o
-          if describe nat != elpiSays then
-            throwError (disagreementText pShort r (describe nat) r.f)
-          if r.o.startsWith "fault:" then
-            found? := some ⟨r, .fault, nat⟩; break
-          else
-            match nat with
-            | .done (.ok e, _) =>
-              match postDec? with
-              | some dec =>
-                if dec σ₀ e then found? := some ⟨r, .dec, nat⟩; break
-              | none =>
-                let sig := stateSrc r.g r.a
-                let obs := reads.filterMap fun (kind, x) =>
-                  match kind with
-                  | "lv" => some s!"(LHL.Exit.state e).lv {strLit x} = {intSrc (e.state.loc ⟨x⟩)}"
-                  | "gv" => some s!"(LHL.Exit.state e).gv {strLit x} = {intSrc (e.state.glob.vars ⟨x⟩)}"
-                  | _ => some s!"(LHL.Exit.state e).arr {strLit x} = {listSrc (e.state.glob.arrs ⟨x⟩)}"
-                let bad := if obs.isEmpty then "fun _ => true"
-                  else s!"fun e => decide ({" ∧ ".intercalate obs})"
-                let hbadTy := s!"∀ e, ({bad}) e = true → ¬ LHL.Spec.post {specSrc} {sig} e"
-                let auto := "(fun e hb hpost => by simp only [decide_eq_true_eq] at hb; " ++
-                  "simp_all [" ++ unfoldPre ++ "LHL.State.lv, LHL.State.gv, " ++
-                  "LHL.State.arr, LHL.upd] <;> first | omega | decide)"
-                if ← elabChecks s!"({auto} : {hbadTy})" then
-                  found? := some ⟨r, .obs 2 bad auto, nat⟩; break
-                match usingTac with
-                | some tac =>
-                  let blk := tacticBlock tac
-                  if ← elabChecks s!"({blk} : {hbadTy})" then
-                    found? := some ⟨r, .obs 3 bad blk, nat⟩; break
-                | none =>
-                  -- keep searching: a later candidate may be witnessed by tier 1 or 2
-                  if firstUnknown?.isNone then firstUnknown? := some (r, e, bad, hbadTy)
-            | _ => pure ()  -- unreachable: `describe nat` agreed with "ok"
-        if (← IO.monoMsNow) - t0 > opts.timeout * 1000 then stop := .timeout; break
-    return (hdr, stats, found?, stop, firstUnknown?)
-  let searchMs := (← IO.monoMsNow) - t0
-  let lens := if hdr.arrays.isEmpty then "no arrays" else "array lengths 0..4 where not fixed"
-  let domLine := s!"ints {domText hdr.dom}; " ++ lens
-  let searched := s!"{stats.runs + stats.preElpi} candidates up to |·| = {stats.level} " ++
-    s!"({stats.preElpi} filtered by pre (elpi), {stats.preLean} filtered by pre (lean), " ++
-    s!"{stats.blocked} blocked by assume, {stats.oof} out of fuel), fuel ≤ {max stats.fuelMax (hdr.sched.getLast?.getD opts.fuel)}, {secs searchMs}"
-  let trailer := "\n  doc:      tg.md/architecture/refutations.md#Reading a failed search" ++
-    "\nThis does not mean the program is correct."
-  if opts.trace then
-    let preBy := if hdr.pre == "elpi" then "ELPI" else "Lean"
-    logInfo m!"lh_refute: domain {domText hdr.dom}\n  harvested from the program: {hdr.pc}\n  harvested from the spec: {hdr.sc}\n  BitVec widths: {hdr.ws}\n  pre: decided in {preBy}"
-  if let (none, some (r, e, bad, hbadTy)) := (found?, firstUnknown?) then
-    let exitVals := ", ".intercalate (reads.filterMap fun (kind, x) =>
-      if kind == "lv" then some s!"{x} = {e.state.loc ⟨x⟩}" else none)
-    throwError ("lh_refute: postcondition witness needs a proof (tier 3)\n" ++
-      s!"  goal:     {goalSrc}\n" ++
-      "  reason:   the postcondition has no Decidable instance, and simp/omega (tier 2) could not refute it\n" ++
-      s!"  first undecided candidate: entry {entryText r.g r.a}, oracle {listSrc r.hs}, exit {exitVals}\n" ++
-      s!"  bad:      {bad}\n" ++
-      s!"  open:     {hbadTy}\n" ++
-      "  next:     `lh_refute using tac` tries tac on each candidate in order" ++ trailer)
-  let some fd := found? | do
-    let head := match stop with
-      | .timeout => s!"lh_refute: timeout after {opts.timeout} s"
-      | _ => "lh_refute: no counterexample found"
-    let bigLine := if hdr.big.isEmpty then "" else
-      "\n  arrays:   " ++ ", ".intercalate (hdr.big.map fun (x, n) => s!"{x} has {n} cells") ++
-        ", more than the 1024 the search builds: no candidate was run"
-    throwError (head ++
-      "\n  rule:     search (decisions#Refutation search with harvested constants)" ++ bigLine ++
-      s!"\n  goal:     {goalSrc}" ++
-      s!"\n  domain:   {domLine}" ++
-      s!"\n  searched: {searched}" ++
-      s!"\n  limits:   fuel ≤ {opts.fuel}, timeout {opts.timeout} s" ++ trailer)
-  -- The emitted fuel: the first schedule level at which LHL's run completes.
-  let σ₀ := mkState fd.run.g fd.run.a
-  let n := (hdr.sched.filter (· ≤ fd.run.f)).find? (fun f =>
-      match nativeRun progVal f σ₀ fd.run.hs with
-      | .done _ => true
-      | _ => false) |>.getD fd.run.f
-  let (wk, wb, wh) := match fd.tier with
-    | .fault => ("fault", "", "")
-    | .dec => ("dec", "", "")
-    | .obs _ b h => ("obs", b, h)
-  let pairs {α} (f : α → String) (l : List (String × α)) : String :=
-    "[" ++ ", ".intercalate (l.map fun (x, v) => s!"({strLit x}, {f v})") ++ "]"
-  -- the program's definitions in its namespace, for the entry-state proof's `simp`
-  let (_, progDefs) ← specInfo p
-  let progUnfold := ", ".intercalate (progDefs.map toString)
-  let q := s!"lh.refute.q \{\{({strLit progUnfold} : String)}} \{\{({strLit specSrc} : String)}} " ++
-    s!"\{\{({unfold.map strLit} : List String)}} \{\{({hdr.arrays.map strLit} : List String)}} " ++
-    s!"\{\{({pairs intSrc fd.run.g} : List (String × Int))}} " ++
-    s!"\{\{({pairs listSrc fd.run.a} : List (String × List Int))}} " ++
-    s!"\{\{({listSrc fd.run.hs} : List Int)}} {n} " ++
-    s!"\{\{({strLit wk} : String)}} \{\{({strLit wb} : String)}} \{\{({strLit wh} : String)}} " ++
-    s!"\{\{{goalSrc}}} T Src"
-  let hb0 ← IO.getNumHeartbeats
-  let k0 ← IO.monoMsNow
-  let sols ← Elpi.query prog q searchSteps
-  let elpiSays := if fd.run.o.startsWith "fault:" then fd.run.o.drop 6 else fd.run.o
-  let disagreement := disagreementText pShort fd.run (describe (nativeRun progVal n σ₀ fd.run.hs)) n
-  let (prf, src) ← match sols.head? with
-    | some (.ok sol) =>
-      match (sol.get? "T" : Option Expr), (sol.get? "Src" : Option String) with
-      | some t, some src => pure (t, src)
-      | _, _ => throwError "lh_refute: no proof term"
-    | some (.error e) =>
-      if describe fd.native != elpiSays then throwError disagreement
-      throwError "lh_refute: {e}"
-    | none => throwError "lh_refute: no clause builds the term"
-  unless ← isDefEq (← inferType prf) tgt do throwError disagreement
-  -- ELPI checked the term in its own copy of the environment; auxiliary definitions made there
-  -- (matchers) do not exist here, so the checked source is elaborated again in this context.
-  let stx ← match Parser.runParserCategory (← getEnv) `term src with
+/-- Parse and elaborate `src` (against `ty?`), errors as exceptions; the state is restored and
+the error returned on any failure, including a logged error. -/
+def elabSrc (src : String) (ty? : Option Expr) : TacticM (Except String Expr) := do
+  let stx ← match ← parseSrc src with
     | .ok s => pure s
-    | .error e => throwError "lh_refute: cannot parse the built term: {e}"
-  let prf ← Term.withoutErrToSorry do
-    let e ← Term.elabTermEnsuringType stx tgt
-    Term.synthesizeSyntheticMVarsNoPostponing
-    instantiateMVars e
-  goal.assign prf
-  replaceMainGoal []
-  let kernelMs := (← IO.monoMsNow) - k0
-  let hb := ((← IO.getNumHeartbeats) - hb0) / 1000
-  let absTotal := (fd.run.g.map (·.2.natAbs)).sum + ((fd.run.a.map (·.2)).flatten.map Int.natAbs).sum +
-    (fd.run.hs.map Int.natAbs).sum
-  if opts.trace then
-    let res : Json := Json.mkObj [
-      ("program", toJson pName.toString), ("entry", toJson (fd.run.g, fd.run.a)),
-      ("oracle", toJson fd.run.hs), ("abs", toJson absTotal), ("fuel", toJson n),
-      ("tier", toJson fd.tier.num), ("outcome", toJson elpiSays),
-      ("candidates", toJson (stats.runs + stats.preElpi)), ("filtered_pre", toJson (stats.preElpi + stats.preLean)),
-      ("search_ms", toJson searchMs), ("kernel_ms", toJson kernelMs), ("heartbeats_k", toJson hb)]
-    logInfo m!"lh_refute: counterexample entry {entryText fd.run.g fd.run.a}, oracle {listSrc fd.run.hs}, fuel {n}, witness tier {fd.tier.num}\nlh_refute result: {res.compress}"
-  if printTerm then
-    logInfo m!"lh_refute? proof term:\n{src}"
-  let _ := fail
+    | .error e => return .error e
+  let s ← saveState
+  let msgs := (← getThe Core.State).messages
+  let fail (m : String) : TacticM (Except String Expr) := do
+    s.restore; modifyThe Core.State ({ · with messages := msgs }); return .error m
+  try
+    let e ← Term.withoutErrToSorry do
+      let e ← Term.elabTermEnsuringType stx ty?
+      Term.synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars e
+    let newMsgs := (← getThe Core.State).messages
+    if newMsgs.hasErrors && !msgs.hasErrors then
+      let errs ← newMsgs.toList.filterMapM fun m =>
+        if m.severity == .error then return some (← m.data.toString) else return none
+      return ← fail ("\n".intercalate errs)
+    if e.hasSorry || e.hasExprMVar then return ← fail "the term has holes"
+    return .ok e
+  catch ex => fail (← ex.toMessageData.toString)
 
-syntax lhRefOpt := " (" ident " := " term ")"
-syntax (name := lhRefute) "lh_refute" lhRefOpt* (" using " tacticSeq)? : tactic
-syntax (name := lhRefuteQ) "lh_refute?" lhRefOpt* (" using " tacticSeq)? : tactic
-/-- `lh_refute_with prog …`: `lh_refute` with another ELPI program (tests load deliberately
-wrong clauses this way). -/
-syntax (name := lhRefuteWith) "lh_refute_with " ident lhRefOpt* : tactic
+def tryElab (src : String) (ty? : Option Expr) : TacticM (Option Expr) := do
+  match ← elabSrc src ty? with
+  | .ok e => return some e
+  | .error _ => return none
 
-def parseOpts (os : Array Syntax) : TacticM Opts := do
-  let mut o : Opts := {}
-  for x in os do
-    let key := x[1].getId.toString
-    let v := x[3]
+/-- The output of the search: `key value` lines. -/
+def parseOut (out : String) : Std.HashMap String String := Id.run do
+  let mut m : Std.HashMap String String := {}
+  for l in out.splitOn "\n" do
+    match l.splitOn " " with
+    | k :: rest => if !m.contains k then m := m.insert k (" ".intercalate rest)
+    | [] => pure ()
+  return m
+
+/-- `(by dsimp only [defs]; …)` prefix, or nothing when the spec has no definitions. -/
+def dsimpPrefix (defs : String) : String :=
+  if defs.isEmpty then "" else s!"(try dsimp only [{defs}]); "
+
+/-- The text of a failed search. -/
+-- @tg: implements:: [[openspec:lh-refute#Honest failure reports]]
+def failureText (head goal : String) (m : Std.HashMap String String) : String :=
+  let g k := (m.get? k).getD "?"
+  let ms := (g "ms").toNat?.getD 0
+  let secs := s!"{ms / 1000}.{(ms % 1000) / 100} s"
+  let unchecked := if g "unchecked" == "0" then "" else
+    s!", {g "unchecked"} exits unchecked (no postcondition decider)"
+  s!"lh_refute: {head}\n" ++
+  s!"  rule:     search (decisions#Refutation search with harvested constants)\n" ++
+  s!"  goal:     {goal}\n" ++
+  s!"  domain:   ints {g "domain"}; array lengths 0..4; at most {g "havocmax"} havoc choices per run\n" ++
+  s!"  harvest:  program {g "harvest.program"}, spec {g "harvest.spec"}, BitVec widths {g "widths"}\n" ++
+  s!"  searched: {g "tried"} candidates up to |·| = {g "reached"} ({g "filtered.elpi"} filtered by pre (elpi), " ++
+  s!"{g "filtered.lean"} filtered by pre (lean), {g "blocked"} blocked by assume, {g "oof"} out of fuel{unchecked}), " ++
+  s!"fuel ≤ {g "fuelcap"}, timeout {(g "timeout").toNat?.getD 0 / 1000} s, {secs}\n" ++
+  s!"  doc:      tg.md/architecture/refutations.md#Reading a failed search\n" ++
+  "This does not mean the program is correct."
+
+/-- The precondition, unfolded, as a message (`σ` its state). -/
+def preText (s : Expr) (defs : Array Name) : MetaM String := do
+  withLocalDeclD `σ (mkConst ``LHL.State) fun σ => do
+    let e := mkApp2 (mkConst ``LHL.Spec.pre) s σ
+    let e ← deltaExpand e (fun n => defs.contains n || (s.isConst && n == s.constName!))
+    let e ← instantiateMVars (← Core.betaReduce e)
+    let e ← match ← unfoldDefinition? e with
+      | some e' => pure e'
+      | none => pure e
+    let e ← whnfCore e
+    return shortNames (toString (← ppExpr (← Core.betaReduce e)))
+
+/-- What the kernel's run says, for a mirror disagreement. -/
+def kernelSays (runSrc : String) : TacticM String := do
+  let r b := s!"(by decide +kernel : LHL.Interp.runRefutes {runSrc} (fun _ => {b}) = true)"
+  if (← tryElab (r "false") none).isSome then return "fault"
+  if (← tryElab (r "true") none).isSome then return "ok"
+  return "no exit (blocked or out of fuel)"
+
+/-- Run `lh_refute` on the main goal. `prog` is the ELPI program (a test swaps it). -/
+-- @tg: implements:: [[openspec:lh-refute#Refutation through the verified interpreter]]
+-- @tg: implements:: [[openspec:lh-refute#Refutations stay in every arm's scope]]
+def run (prog : Elpi.ProgramRef) (cfg : Config) (usingTac : Option (TSyntax ``Lean.Parser.Tactic.tacticSeq))
+    (printTerm : Bool) : TacticM Unit := withMainContext do
+  let goal ← getMainGoal
+  let ty ← instantiateMVars (← goal.getType)
+  let shapeErr : TacticM Unit := throwError
+    "lh_refute: the goal is not of the form ¬ LHL.Holds S P\n  goal: {ty}"
+  let some inner := ty.not? | shapeErr
+  unless inner.isAppOfArity ``LHL.Holds 2 do shapeErr
+  let s := inner.appFn!.appArg!
+  let p := inner.appArg!
+  let sSrc ← srcOf s
+  let pSrc ← srcOf p
+  let pConst := ", ".intercalate ((← progDefs p).toList.map toString)
+  let pShort := if p.isConst then p.constName!.getString! else pSrc
+  let defs ← specDefs s
+  let defsSrc := ", ".intercalate (defs.toList.map toString)
+  let dsimpT := dsimpPrefix defsSrc
+  let goalTxt := shortNames (toString (← ppExpr ty))
+  -- Lean deciders, checked here so that ELPI only elaborates sources that elaborate; the `pre`
+  -- decider is the fallback of ELPI's reflected precondition filter
+  -- @tg: implements:: [[openspec:lh-refute#Precondition filtering]]
+  let preDec := s!"(fun σ => @decide (LHL.Spec.pre {sSrc} σ) (by {dsimpT}infer_instance) : LHL.State → Bool)"
+  let postDec := s!"(fun σ e => @decide (¬ LHL.Spec.post {sSrc} σ e) (by {dsimpT}infer_instance) : LHL.State → LHL.Exit → Bool)"
+  let preDec := if (← tryElab preDec none).isSome then preDec else ""
+  let boundedDec := s!"(fun σ e => @LambdaHoare.Refute.BDec.bdec (¬ LHL.Spec.post {sSrc} σ e) (by {dsimpT}infer_instance) : LHL.State → LHL.Exit → Bool)"
+  let (postDec, postMode) ←
+    if (← tryElab postDec none).isSome then pure (postDec, "decidable")
+    else if (← tryElab boundedDec none).isSome then pure (boundedDec, "bounded")
+    else pure ("", "none")
+  let q := s!"lh.refute.search \{\{{pSrc}}} \{\{LHL.Spec.pre {sSrc}}} \{\{LHL.Spec.post {sSrc}}} " ++
+    s!"{strLit pConst} [{", ".intercalate (defs.toList.map fun n => strLit n.toString)}] " ++
+    s!"{strLit preDec} {strLit postDec} {cfg.fuel} {cfg.timeout * 1000} Out"
+  let out ← do
+    let sols ← Elpi.query prog q searchSteps
+    match sols.head? with
+    | some (.ok sol) =>
+      match (sol.get? "Out" : Option String) with
+      | some o => pure o
+      | none => throwError "lh_refute: the search returned no report"
+    | some (.error e) => throwError "lh_refute: search error: {e}"
+    | none => throwError "lh_refute: the search failed (no clause applies)"
+  let m := parseOut out
+  let g k := (m.get? k).getD ""
+  if lh_refute.timing.get (← getOptions) then
+    logInfo m!"lh_refute timing: search {g "ms"} ms, candidates {g "tried"}, reached {g "reached"}"
+  if cfg.trace then
+    logInfo m!"lh_refute trace\n  domain:   ints {g "domain"}; array lengths 0..4\n  harvested: program {g "harvest.program"}, spec {g "harvest.spec"}, BitVec widths {g "widths"}\n  pre:      {g "premode"}\n  post:     {postMode}\n  searched: {g "tried"} candidates ({g "filtered.elpi"} filtered by pre (elpi), {g "filtered.lean"} filtered by pre (lean), {g "blocked"} blocked by assume, {g "oof"} out of fuel), fuel ≤ {g "fuelcap"}"
+  match g "status" with
+  | "pre_undecidable" =>
+    throwError "lh_refute: precondition is not decidable (no ELPI reflection, no Decidable instance): {← preText s defs}\n  doc:      tg.md/architecture/refutations.md#Reading a failed search\nThis does not mean the program is correct."
+  | "exhausted" => throwError (failureText "no counterexample found" goalTxt m)
+  | "timeout" => throwError (failureText s!"timeout after {cfg.timeout} s" goalTxt m)
+  | "found" => pure ()
+  | st => throwError "lh_refute: unexpected search status {st}\n{out}"
+  -- the counterexample
+  let sigma := s!"({g "sigma"})"
+  let n := g "fuel"
+  let hs := g "oracle"
+  let body := s!"(match LHL.findProc ({pSrc}).procs ({pSrc}).main with | some q => q.body | none => LHL.Cmd.skip)"
+  let runSrc := s!"(LHL.Interp.run {n} (LHL.Program.table {pSrc}) {body} {sigma} {hs})"
+  let outcome := g "outcome"
+  let isFault := outcome.startsWith "fault"
+  let elpiSays := if isFault then outcome.drop "fault ".length else "ok"
+  -- @tg: implements:: [[openspec:lh-refute#Kernel replay is the reference]]
+  let replay := s!"(by decide +kernel : LHL.Interp.runRefutes {runSrc} (fun _ => {if isFault then "false" else "true"}) = true)"
+  if (← tryElab replay none).isNone then
+    throwError "lh_refute: mirror disagreement: ELPI says {elpiSays}, kernel run says {← kernelSays runSrc} ({pShort}, oracle {hs}, fuel {n})"
+  let simpSet := if defsSrc.isEmpty then "LHL.State.gv, LHL.State.lv, LHL.State.arr, LHL.upd"
+    else s!"{defsSrc}, LHL.State.gv, LHL.State.lv, LHL.State.arr, LHL.upd"
+  let dsimpOnly := if defsSrc.isEmpty then "skip" else s!"dsimp only [{defsSrc}]"
+  let hpre := s!"(by first | trivial | decide | ({dsimpOnly}; decide) | (simp [{simpSet}] <;> decide) | (simp [{simpSet}]; done) | (simp [{simpSet}] <;> omega))"
+  let head := s!"LHL.Interp.not_holds_of_runRefutes (n := {n}) (hs := {hs}) (σ₀ := {sigma})"
+  let tail := "(by decide +kernel)"
+  let entry := g "hentry"
+  -- @tg: implements:: [[openspec:lh-refute#Postcondition witness]]
+  let obs := g "obs"
+  let hbad2 := s!"(by intro e hb hpost; simp only [decide_eq_true_eq] at hb; (try {dsimpOnly} at hpost); first | omega | (simp_all [{simpSet}]; done) | (simp_all [{simpSet}] <;> omega) | (simp_all [{simpSet}] <;> decide))"
+  let inst := s!"(by {dsimpT}infer_instance : Decidable (¬ LHL.Spec.post {sSrc} {sigma} e))"
+  let tiers : List (Nat × String) :=
+    if isFault then [(0, s!"{head} (bad := fun _ => false) rfl {entry} {hpre} (fun _ h => nomatch h) {tail}")]
+    else [(1, s!"{head} (bad := fun e => @decide _ {inst}) rfl {entry} {hpre} (fun e h => @of_decide_eq_true _ {inst} h) {tail}"),
+          (2, s!"{head} (bad := {obs}) rfl {entry} {hpre} {hbad2} {tail}")]
+  let mut done := false
+  for (tier, src) in tiers do
+    match ← elabSrc src (some ty) with
+    | .ok e =>
+      goal.assign e
+      replaceMainGoal []
+      if printTerm then logInfo m!"{src}"
+      if cfg.trace then logInfo m!"lh_refute: witness tier {tier}"
+      done := true
+      break
+    | .error err =>
+      if cfg.trace then logInfo m!"lh_refute: tier {tier} rejected: {err}"
+  if done then return
+  -- tier 3: the user's tactic proves the witness
+  let cex := s!"entry {g "entry"}, oracle {hs}, fuel {n}, exit {g "final"}"
+  let hbadTy := s!"∀ e, ({obs}) e = true → ¬ LHL.Spec.post {sSrc} {sigma} e"
+  match usingTac with
+  | none =>
+    if isFault then
+      throwError "lh_refute: the refutation term was rejected for a fault ({elpiSays}) at {cex}\n  this is a bug in lh_refute's term construction (hentry or hpre)"
+    throwError "lh_refute: postcondition witness needs a proof (tier 3)\n  counterexample: {cex}\n  goal: {shortNames hbadTy}\n  write `lh_refute using <tactic>` with a tactic that closes this goal"
+  | some tac =>
+    let src := s!"{head} (bad := {obs}) rfl {entry} {hpre} ?hbad {tail}"
+    let stx ← match ← parseSrc src with
+      | .ok s => pure s
+      | .error e => throwError "lh_refute: {e}"
+    let (e, holes) ← elabTermWithHoles stx ty `lh_refute (allowNaturalHoles := false)
+    let gs ← holes.filterM fun h => return !(← h.isAssigned)
+    setGoals gs
+    evalTactic tac
+    unless (← getGoals).isEmpty do
+      throwError "lh_refute: the `using` tactic left goals for the postcondition witness"
+    goal.assign e
+    setGoals []
+    if printTerm then
+      logInfo m!"{head} (bad := {obs}) rfl {entry} {hpre} (by {tac.raw.reprint.getD ""}) {tail}"
+    if cfg.trace then logInfo m!"lh_refute: witness tier 3"
+
+/-- Read the options of a call. -/
+def config (opts : Array Syntax) : TacticM Config := do
+  let mut c : Config := {}
+  for o in opts do
+    let key := o[1].getId.toString
+    let v := o[3]
     match key with
-    | "fuel" => o := { o with fuel := v.isNatLit?.getD o.fuel }
-    | "timeout" => o := { o with timeout := v.isNatLit?.getD o.timeout }
-    | "trace" => o := { o with trace := v.isOfKind ``Parser.Term.trueVal || v.getId == `true }
-    | _ => throwErrorAt x[1] "lh_refute: unknown option {key} (expected fuel, timeout or trace)"
-  return o
+    | "fuel" => c := { c with fuel := v.isNatLit?.getD c.fuel }
+    | "timeout" => c := { c with timeout := v.isNatLit?.getD c.timeout }
+    | "trace" => c := { c with trace := v.isOfKind ``Lean.Parser.Term.trueVal || v.getId == `true }
+    | k => throwErrorAt o[1] "lh_refute: unknown option {k} (expected fuel, timeout or trace)"
+  return c
 
-@[tactic lhRefute] unsafe def evalRefute : Tactic := fun stx => do
-  let tac := if stx[2].getNumArgs > 0 then some stx[2][1] else none
-  refuteCore lh_refute (← parseOpts stx[1].getArgs) tac false
+@[tactic lhRefute] def elabLhRefute : Tactic := fun stx => do
+  let cfg ← config stx[1].getArgs
+  let tac := if stx[2].isNone then none else some ⟨stx[2][1]⟩
+  run lh_refute_elpi cfg tac false
 
-@[tactic lhRefuteQ] unsafe def evalRefuteQ : Tactic := fun stx => do
-  let tac := if stx[2].getNumArgs > 0 then some stx[2][1] else none
-  refuteCore lh_refute (← parseOpts stx[1].getArgs) tac true
-
-@[tactic lhRefuteWith] unsafe def evalRefuteWith : Tactic := fun stx => do
-  let n ← realizeGlobalConstNoOverloadWithInfo stx[1]
-  let prog ← evalConst Elpi.ProgramRef n
-  refuteCore prog (← parseOpts stx[2].getArgs) none false
+@[tactic lhRefuteQ] def elabLhRefuteQ : Tactic := fun stx => do
+  let cfg ← config stx[1].getArgs
+  let tac := if stx[2].isNone then none else some ⟨stx[2][1]⟩
+  run lh_refute_elpi cfg tac true
 
 end LambdaHoare.Refute

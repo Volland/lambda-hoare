@@ -1,0 +1,68 @@
+\section{Background}
+\label{sec:background}
+
+\subsection{Leanified Hoare Logic}
+
+\LHL's trusted file \code{LHL/Core.lean} defines the syntax (\code{Expr}, \code{BExpr},
+\code{Cmd}), seven kinds of \code{Fault}, the evaluation functions and an inductive big-step
+relation
+\[
+  \code{BigStep}\;F : \code{Cmd} → \code{State} → \code{Except Fault Exit} → \code{Prop}
+\]
+with 39 constructors, where \(F\) is the procedure table. A specification fixes an entry
+condition and a postcondition. \code{Holds S P} is safe partial correctness. From every admissible
+entry state, no run of program \(P\) faults, and every run that terminates ends in an exit that
+satisfies the postcondition. Divergence is allowed. \code{havoc} is universally quantified over its
+value, and \code{assume false} has no derivation.
+
+On top of \code{Core.lean}, \LHL provides four methods. Three of them are logics, each proved sound
+and relatively complete: complete provided that invariants and contracts are supplied
+exactly~\citep[§4.5]{pichardie2026lhl}.
+\begin{itemize}
+\item \textbf{opsem} is not a logic. It reasons on \code{BigStep} and \code{Holds} directly.
+\item \textbf{wp} is an inductive judgment \(\code{WpD}\;F\;Γ\;c\;Q\;σ\) with 17 rules, where
+  \code{seq} takes an intermediate assertion \(M\) and \code{whileDo} an invariant \(I\).
+\item \textbf{hoare} is an inductive judgment \(\code{HoareP}\;F\;Γ\;P\;c\;Q\) with 15 rules. Its
+  \code{seq} rule has an implicit middle assertion \(R\), and it has no rule of consequence.
+\item \textbf{vcgen} annotates a body with invariants and cuts (\code{annot}), generates conditions
+  with \code{vcj} and discharges them.
+\end{itemize}
+In each method a program is proved by a theorem \code{ProgramProvable S P} of that method. Contracts
+\(Γ\) give procedure calls their meaning through their specification, which handles recursion.
+
+\paragraph{Arms and the grader.} \LHL's benchmark harness places a submission between two markers
+in a task template whose imports cannot change. \LHL's grader, \code{lhl-check}, then checks it.
+Each method is an \emph{arm}, and \code{arms/<arm>.json} sets two things:
+\begin{itemize}
+\item the arm's \emph{scope}, the modules a proof may use;
+\item its forbidden constants. The wp, hoare and vcgen arms forbid \code{LHL.BigStep}, \code{LHL.Safe}
+  (the semantic safety predicate) and \code{LHL.ExactContracts}; the opsem arm forbids nothing.
+\end{itemize}
+The scope is what stops a proof in one method from using another: \code{WpD}, for instance, is
+simply not importable from the hoare arm. Together the two make the per-method numbers comparable.
+
+The benchmark has 84 Textbook tasks at commit \code{1cd8c69}, 61 of them positive. \LHL's report
+uses 83 of them, 60 positive. We use all 84.
+
+\subsection{λProlog, ELPI and lean-elpi}
+
+λProlog~\citep{millernadathur2012} is a logic programming language over simply typed λ-terms. Two of
+its goal forms matter here:
+\begin{itemize}
+\item \(\code{pi x\textbackslash\ G}\) proves \(G\) for a fresh constant \code{x} (an
+  \emph{eigenvariable});
+\item \(\code{D => G}\) assumes clause \(D\) while proving \(G\).
+\end{itemize}
+Unification is higher-order, but λProlog programs mostly stay in the \emph{pattern} fragment of
+\citet{miller1991llambda}. There a metavariable is applied to distinct bound variables, as in
+\(\code{M s = t}\) with \code{s} bound by \code{pi}. Such equations have a most general unifier,
+\(\code{M := s\textbackslash\ t}\), computed without search. Lean's unifier also solves
+patterns, which is why \LHL's interactive Hoare proofs can leave assertions as metavariables.
+
+ELPI~\citep{dunchev2015elpi} is a fast, embeddable λProlog interpreter, best known as the
+extension language of Coq~\citep{tassi2018coqelpi}. lean-elpi~\citep{leanelpi} embeds it in
+Lean 4. It offers commands and tactics written in ELPI, quotations \code{\{\{ … \}\}} that move
+Lean terms in and out, and builtins that call back into Lean's elaborator: \code{lean.infer},
+\code{lean.whnf} and \code{lean.defeq}.
+A tactic written in ELPI can therefore build a Lean term, type-check it and return it as the proof of
+a goal.

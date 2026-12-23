@@ -1,0 +1,118 @@
+{
+ "change": "r4-std-contracts",
+ "lean_toolchain": "leanprover/lean4:v4.35.0",
+ "rust_toolchain": "nightly-2026-11-25",
+ "std_contracts": {
+  "count": 19,
+  "names": [
+   "Cmp.max",
+   "Cmp.min",
+   "Option.ok_or",
+   "Option.unwrap",
+   "Option.unwrap_or",
+   "Result.unwrap",
+   "Result.unwrap_or",
+   "Vec.new",
+   "Vec.pop",
+   "Vec.push",
+   "Vec.with_capacity",
+   "abs",
+   "checked_add",
+   "checked_mul",
+   "checked_sub",
+   "saturating_add",
+   "saturating_sub",
+   "u32_from_u16",
+   "u32_from_u8"
+  ],
+  "review": "agent only, human review pending",
+  "seed": 0,
+  "events": 20203,
+  "events_inside_pre": 19876,
+  "errors": 0,
+  "runs": [
+   "native",
+   "miri"
+  ],
+  "details": "R4-std.json"
+ },
+ "case_study_conformance": {
+  "cases": 921,
+  "functions": 9,
+  "disagreements": 0,
+  "details": "R4-cases.json"
+ },
+ "crates": {
+  "adler32": {
+   "version": "1.2.0",
+   "pub_functions": 8,
+   "proved": [
+    "new",
+    "from_value",
+    "hash",
+    "update",
+    "remove"
+   ],
+   "proved_private": [
+    "do1"
+   ],
+   "not_done": {
+    "from_buffer": "std calls without a contract",
+    "update_buffer": "std calls without a contract",
+    "adler32": "generic over Read"
+   },
+   "assumed": {
+    "update": [
+     "u32_from_u8"
+    ],
+    "remove": [
+     "u32_from_u8"
+    ],
+    "do1": [
+     "u32_from_u8"
+    ]
+   },
+   "certificate_lines": 0,
+   "spec_and_proof_lines": 107,
+   "file_wall_s": 36
+  },
+  "adler2": {
+   "version": "2.0.1",
+   "pub_functions": 6,
+   "proved": [
+    "new",
+    "from_checksum",
+    "checksum"
+   ],
+   "proved_trait_methods": [
+    "Default::default"
+   ],
+   "not_done": {
+    "write_slice": "PlaceKind::Global, CastKind::Unsize",
+    "adler32_slice": "PlaceKind::Global, CastKind::Unsize",
+    "adler32": "generic over BufRead"
+   },
+   "assumed": {
+    "checksum": [
+     "u32_from_u16"
+    ]
+   },
+   "certificate_lines": 0,
+   "spec_and_proof_lines": 59,
+   "file_wall_s": 6
+  }
+ },
+ "r3_proofs_wall_s": {
+  "sum_slice": {
+   "R3": 587,
+   "R4": 30
+  },
+  "max_index": {
+   "R3": 2802,
+   "R4": 114
+  },
+  "note": "machine load differed"
+ },
+ "axioms": "propext, Classical.choice, Quot.sound at most (rust/tests/Axioms.lean)",
+ "caveat": "Theorems are about the translated programs under our semantics, conformance-tested against rustc and Miri; agreement on these inputs is not a proof."
+}

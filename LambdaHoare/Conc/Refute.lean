@@ -1,4 +1,5 @@
 import LambdaHoare.Refute
+import LambdaHoare.Conc.Common
 import LHLConc.Refute
 import LambdaHoare.Conc.Witness
 
@@ -25,7 +26,7 @@ A failed search is bounded. It never means the program is correct.
 namespace LambdaHoare.Conc
 
 open Lean Meta Elab Tactic
-open LambdaHoare.Refute (mkState strLit intSrc listSrc domText secs specInfo proveBy searchSteps)
+open LambdaHoare.Conc.Common (mkState strLit intSrc listSrc domText secs specInfo proveBy searchSteps)
 
 elpi_program lh_conc
 elpi_accumulate lh_conc lp%{ accumulate lean. }%
@@ -35,7 +36,7 @@ elpi_accumulate lh_conc file "../../elpi/lh_eval.elpi"
 elpi_accumulate lh_conc file "../../elpi/lh_bigstep.elpi"
 elpi_accumulate lh_conc file "../../elpi/lh_show.elpi"
 elpi_accumulate lh_conc file "../../elpi/lh_reify.elpi"
-elpi_accumulate lh_conc file "../../elpi/lh_search.elpi"
+elpi_accumulate lh_conc file "../../elpi/lh_conc_dom.elpi"
 elpi_accumulate lh_conc file "../../elpi/lh_conc.elpi"
 elpi_accumulate lh_conc file "../../elpi/lh_conc_search.elpi"
 

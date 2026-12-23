@@ -1,6 +1,7 @@
 # rs-contracts Specification
 
 ## Purpose
+
 Prusti-style contracts on Rust functions: the `lh-spec` attribute crate, reading the attributes from Charon's output, the spec expression language, and its translation by ELPI clauses into `LambdaHoare.Rust.Spec` with the same name mapping as the code, plus a raw-Lean escape hatch.
 
 ## Requirements
@@ -40,7 +41,7 @@ Spec expressions SHALL be Rust expressions over the function's parameters, integ
 #### Scenario: Spec of get
 - **WHEN** the specs of `get` are translated
 - **THEN** `Spec/get.lean` defines `get.spec`, whose `pre` is a `match` on the arguments (so that `decide` evaluates it)
-- **AND** `rust/tests/Translate/Specs.lean` proves `get.spec.pre args ↔ ∃ es i, args = [.shr (.v_array es), .val (.v_int .usize i)] ∧ i.toNat < es.len`
+- **AND** `rust/tests/Translate/Specs.lean` proves `get.spec.pre args ↔ ∃ es i, args = [.shr (.v_array es), .val (.v_int .usize i)] ∧ es.AllTy (.int .u32) ∧ es.len < 2 ^ 63 ∧ i.len = 64 ∧ i.toNat < es.len`
 - **AND** the file elaborates against the export
 
 #### Scenario: old and the exit view of a mutable borrow
@@ -69,3 +70,11 @@ For every translated function, conformance SHALL evaluate each quantifier-free `
 #### Scenario: Ill-typed raw Lean is reported at its span
 - **WHEN** `#[lh_spec::requires_lean("o < 3")]` is placed on `get_or_zero`
 - **THEN** `cargo lh` reports Lean's elaboration error with the attribute's source span
+
+### Requirement: Preconditions carry the argument types
+A generated `pre` SHALL begin with `ArgsTy args ts`, `ts` the parameters' types as Charon's signature gives them (`Statement.lean`'s `ArgTy`): an integer of its type's width, a slice of fewer than `2^63` values of the element type (Rust's `isize::MAX` bound), a struct or enum variant with fields of their types. A type the translator does not describe SHALL be `Ty.any`. A contract SHALL NOT admit an argument the Rust type rules out.
+
+#### Scenario: Typed precondition of get
+- **WHEN** the specs of `get(xs: &[u32], i: usize)` are translated
+- **THEN** `get.spec.pre` requires `ArgsTy args [.shr (.slice (.int .u32)), .val (.int .usize)]`
+- **AND** `rust/tests/Translate/Specs.lean` proves it equivalent to the arguments being a `u32` slice shorter than `2^63` and a 64-bit `usize` index in bounds

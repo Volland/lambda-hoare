@@ -1,6 +1,7 @@
 # lh-opsem Specification
 
 ## Purpose
+
 The `lh_opsem` tactic: proofs of `LHL.Holds S P` (`LHL/Core.lean:609`) from the trusted big-step semantics alone, through a small library of derived rules over `LHL.Safe` (`LHL/Core.lean:587`) proved by inversion of `LHL.BigStep` (`LHL/Core.lean:430`), with no `WpD`, no `HoareP` and nothing outside the opsem arm's scope.
 
 ## Requirements

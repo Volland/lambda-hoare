@@ -1,0 +1,3 @@
+{"contract":"Vec.pop","events":[
+{"args":[{"mut":{"vec":[]}}],"outs":[{"vec":[]}],"ret":{"adt":[0,[]]}}
+]}

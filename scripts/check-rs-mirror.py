@@ -15,6 +15,11 @@ It prints, sorted, each covered constructor with its clauses, then the problems,
 
   python3 -I scripts/check-rs-mirror.py                 check
   python3 -I scripts/check-rs-mirror.py --sig F         read the signature from F
+  python3 -I scripts/check-rs-mirror.py --proof         check the proof layer instead: every statement
+                                                        form of `exec` has a `Wp` rule or a listed
+                                                        reason, and every `Wp`/`WpCases` rule a
+                                                        clause in lh_rs_proof.elpi whose header
+                                                        cites its line (--wp F, --planner F)
   python3 -I scripts/check-rs-mirror.py --refresh DIR   rewrite charon-ctors.json from a Charon
                                                         checkout at a6031c2 (DIR/charon/src/ast)
 
@@ -70,7 +75,81 @@ def clauses(src):
     return out
 
 
+# Statement forms with no `Wp` rule, and why. A planner clause `r_absurd` must cover the first three.
+NO_RULE = {"s_panic": "faults (f_panic): it must be shown unreachable",
+           "s_ub": "faults (f_stuck): it must be shown unreachable",
+           "s_nomatch": "faults (f_stuck): it must be shown unreachable",
+           "s_case": "only inside a switch: WpCases.case",
+           "s_default": "only inside a switch: WpCases.default"}
+
+
+# @tg: implements:: [[openspec:rs-proof#WP rules over LLBC]]
+def wp_rules(src):
+    """`{"Wp.seq": (line, "s_seq"), ...}`: the constructors of `Wp` and `WpCases`, the line each
+    starts on and the statement form its conclusion is about."""
+    out, ind, cur = {}, None, None
+    for i, ln in enumerate(src.split("\n"), 1):
+        if m := re.match(r"inductive (Wp\w*) ", ln):
+            ind, cur = m.group(1), None
+        elif re.match(r"(end|def|theorem|structure|abbrev)\b", ln):
+            ind = None
+        elif ind and (m := re.match(r"  \| (\w+) ", ln)):
+            cur = f"{ind}.{m.group(1)}"
+            out[cur] = (i, None)
+        if ind and cur:
+            # the conclusion comes last: the last `Wp F Γ <stmt> … Q S` of the constructor
+            if m := re.findall(rf"\b{ind} F Γ \(?\.(s_\w+)", ln):
+                out[cur] = (out[cur][0], m[-1])
+    return out
+
+
+def check_proof(argv):
+    def arg(flag, default):
+        return pathlib.Path(argv[argv.index(flag) + 1]) if flag in argv else default
+    sig = arg("--sig", ELPI / "lh_rs_sig.elpi").read_text()
+    rules = wp_rules(arg("--wp", ROOT / "rust" / "LambdaHoareRust" / "Proof" / "Wp.lean").read_text())
+    planner = arg("--planner", ELPI / "lh_rs_proof.elpi").read_text().split("\n")
+    forms = sorted(set(re.findall(r"^\w+ : exec F \(?(s_\w+)", sig, re.M)))
+    problems = []
+    if not forms or not rules:
+        problems.append("no statement forms or no Wp rules were read: the parser is out of date")
+    for f in forms:
+        by = [r for r, (_, g) in rules.items() if g == f and r.startswith("Wp.")]
+        if by:
+            print(f"{f}: {', '.join(by)}")
+        elif f in NO_RULE:
+            print(f"{f}: no rule, {NO_RULE[f]}")
+        else:
+            problems.append(f"{f}: a statement form with no Wp rule and no listed reason")
+    for r, (line, f) in rules.items():
+        if f not in forms:
+            problems.append(f"{r} (Proof/Wp.lean:L{line}): concludes about {f}, not a statement form of exec")
+    cited = {}
+    for i, ln in enumerate(planner, 1):
+        if not (m := re.match(r"% (Wp\w*\.\w+) — Proof/Wp\.lean:L(\d+)$", ln)):
+            continue
+        r, line = m.group(1), int(m.group(2))
+        cited[r] = i
+        if r not in rules:
+            problems.append(f"lh_rs_proof.elpi:{i}: cites {r}, which Proof/Wp.lean does not have")
+            continue
+        if rules[r][0] != line:
+            problems.append(f"lh_rs_proof.elpi:{i}: cites {r} at L{line}, it is at L{rules[r][0]}")
+        clause = planner[i] if i < len(planner) else ""
+        if not re.match(rf"wp(plan|cases)_\w+ : wp(plan|cases) \(?{rules[r][1]}\b", clause):
+            problems.append(f"lh_rs_proof.elpi:{i}: the header of {r} is not followed by its clause for {rules[r][1]}")
+    for r, (line, _) in rules.items():
+        if r not in cited:
+            problems.append(f"{r} (Proof/Wp.lean:L{line}): no clause in lh_rs_proof.elpi")
+    print(f"-- {len(forms)} statement forms, {len(rules)} rules, {len(cited)} planner clauses, {len(problems)} problems")
+    for p in problems:
+        print(f"ERROR {p}")
+    return 1 if problems else 0
+
+
 def main(argv):
+    if "--proof" in argv:
+        return check_proof(argv)
     if "--refresh" in argv:
         refresh(argv[argv.index("--refresh") + 1])
         return 0

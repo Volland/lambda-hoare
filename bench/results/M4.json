@@ -77,9 +77,9 @@
       "defeq_ms": {
         "main": 4
       },
-      "elaboration_ms": 1763,
-      "heartbeats": 30953,
-      "kernel_ms": 79,
+      "elaboration_ms": 1813,
+      "heartbeats": 31287,
+      "kernel_ms": 85,
       "method": "vcgen",
       "name": "arrayMax_vcgen_ok",
       "not_closed": 0,
@@ -93,7 +93,7 @@
       "term_dag": 7330,
       "term_tree": 437801,
       "using": true,
-      "wall_ms": 4174
+      "wall_ms": 4263
     },
     {
       "checked": true,
@@ -106,11 +106,11 @@
         "main": 834
       },
       "defeq_ms": {
-        "fact": 6,
+        "fact": 5,
         "main": 3
       },
-      "elaboration_ms": 1884,
-      "heartbeats": 29214,
+      "elaboration_ms": 1813,
+      "heartbeats": 29881,
       "kernel_ms": 43,
       "method": "vcgen",
       "name": "factProg_vcgen_ok",
@@ -126,7 +126,7 @@
       "term_dag": 8503,
       "term_tree": 479363,
       "using": true,
-      "wall_ms": 4187
+      "wall_ms": 3980
     },
     {
       "checked": true,
@@ -138,12 +138,12 @@
         "main": 891
       },
       "defeq_ms": {
-        "clamp": 3,
+        "clamp": 2,
         "main": 4
       },
-      "elaboration_ms": 1633,
-      "heartbeats": 23580,
-      "kernel_ms": 55,
+      "elaboration_ms": 1603,
+      "heartbeats": 24247,
+      "kernel_ms": 56,
       "method": "vcgen",
       "name": "clampProg_vcgen_ok",
       "not_closed": 0,
@@ -158,7 +158,7 @@
       "term_dag": 9124,
       "term_tree": 632534,
       "using": false,
-      "wall_ms": 3973
+      "wall_ms": 3810
     },
     {
       "checked": true,
@@ -171,12 +171,12 @@
         "main": 2510
       },
       "defeq_ms": {
-        "find": 4,
+        "find": 3,
         "main": 5
       },
-      "elaboration_ms": 3846,
-      "heartbeats": 60380,
-      "kernel_ms": 132,
+      "elaboration_ms": 3546,
+      "heartbeats": 61047,
+      "kernel_ms": 140,
       "method": "vcgen",
       "name": "searchProg_vcgen_ok",
       "not_closed": 0,
@@ -191,7 +191,7 @@
       "term_dag": 14149,
       "term_tree": 1200206,
       "using": true,
-      "wall_ms": 6296
+      "wall_ms": 5889
     },
     {
       "checked": true,
@@ -199,8 +199,8 @@
         "(opsem_eval_omega <;> omega)": 2,
         "omega": 1
       },
-      "elaboration_ms": 896,
-      "heartbeats": 12358,
+      "elaboration_ms": 873,
+      "heartbeats": 12692,
       "kernel_ms": 9,
       "method": "opsem",
       "name": "svSafe_opsem_ok",
@@ -248,7 +248,7 @@
       "term_dag": 1839,
       "term_tree": 27542,
       "using": false,
-      "wall_ms": 3367
+      "wall_ms": 3077
     },
     {
       "checked": true,
@@ -257,9 +257,9 @@
         "omega": 2,
         "using": 4
       },
-      "elaboration_ms": 3094,
-      "heartbeats": 63878,
-      "kernel_ms": 81,
+      "elaboration_ms": 2911,
+      "heartbeats": 64211,
+      "kernel_ms": 78,
       "method": "opsem",
       "name": "arrayMax_opsem_ok",
       "not_closed": 0,
@@ -306,7 +306,7 @@
       "term_dag": 8504,
       "term_tree": 287831,
       "using": true,
-      "wall_ms": 5392
+      "wall_ms": 5157
     },
     {
       "checked": true,
@@ -315,8 +315,8 @@
         "omega": 2,
         "using": 2
       },
-      "elaboration_ms": 1369,
-      "heartbeats": 23768,
+      "elaboration_ms": 1393,
+      "heartbeats": 24435,
       "kernel_ms": 12,
       "method": "opsem",
       "name": "factProg_opsem_ok",
@@ -364,7 +364,7 @@
       "term_dag": 3888,
       "term_tree": 57764,
       "using": true,
-      "wall_ms": 3692
+      "wall_ms": 3671
     },
     {
       "checked": true,
@@ -372,9 +372,9 @@
         "(opsem_eval_omega <;> omega)": 1,
         "omega": 4
       },
-      "elaboration_ms": 1340,
-      "heartbeats": 20309,
-      "kernel_ms": 28,
+      "elaboration_ms": 1279,
+      "heartbeats": 20976,
+      "kernel_ms": 33,
       "method": "opsem",
       "name": "clampProg_opsem_ok",
       "not_closed": 0,
@@ -421,7 +421,7 @@
       "term_dag": 5985,
       "term_tree": 148182,
       "using": false,
-      "wall_ms": 3555
+      "wall_ms": 3582
     },
     {
       "checked": true,
@@ -429,9 +429,9 @@
         "omega": 2,
         "using": 6
       },
-      "elaboration_ms": 3425,
-      "heartbeats": 68720,
-      "kernel_ms": 93,
+      "elaboration_ms": 3283,
+      "heartbeats": 69386,
+      "kernel_ms": 98,
       "method": "opsem",
       "name": "searchProg_opsem_ok",
       "not_closed": 0,
@@ -483,7 +483,7 @@
       "term_dag": 10439,
       "term_tree": 281637,
       "using": true,
-      "wall_ms": 5797
+      "wall_ms": 5581
     }
   ],
   "totals": {

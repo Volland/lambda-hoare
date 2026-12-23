@@ -1,0 +1,18 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+\LHL lets an agent prove programs without being trusted. \lh asks how much of what that agent does
+can be done by syntax-directed proof search, once someone supplies invariants and contracts. Its
+λProlog clauses are designed to build the Hoare or WP derivation with no agent in the loop, and to
+leave only side goals for a fixed closer. Lean's kernel and \LHL's grader judge the result exactly as
+they judge the agent's proofs.
+
+What the numbers will show is open. Four outcomes are possible:
+\begin{itemize}
+\item If H1 and H2 hold, invariants and contracts suffice on most Textbook tasks, and the rest fail
+  for a lemma the closer cannot find.
+\item If H3 fails, refusing cuts has a cost that automatic naming of joins does not remove.
+\item If H4 fails, an agent that writes only certificates gains nothing over \LHL's VCGen agent.
+\item If RQ5 cannot run, the result is about automation alone.
+\end{itemize}
+Each outcome will be reported as it comes.

@@ -1,0 +1,19 @@
+# R4's fixtures: safe functions that call `std`, for the contract library, its path mapping and the
+# missing-contract error. Outside the workspace, like r2's.
+[package]
+name = "r4-fixtures"
+edition = "2024"
+version = "0.0.0"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+path = "src/lib.rs"
+
+[profile.dev]
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[workspace]

@@ -2,7 +2,7 @@ import LHL.Hoare.HoareHelpers
 import LambdaHoare.Hoare
 import LambdaHoare.Vcgen
 import arrayMax
-import RefuteCheck
+import Expect
 
 /-! # Structured proof-layer errors
 

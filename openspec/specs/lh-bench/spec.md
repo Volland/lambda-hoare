@@ -1,6 +1,7 @@
 # lh-bench Specification
 
 ## Purpose
+
 Measure λHoare against Meta's methods on LHL's own tasks and grader: export λHoare's proofs into LHL's task format, grade them with `lhl-elab`/`lhl-check`, and run a no-LLM evaluation and a same-model LLM evaluation through one headless Claude Code adapter on a Pro plan.
 
 ## Requirements

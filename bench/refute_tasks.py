@@ -1,99 +1,122 @@
 #!/usr/bin/env python3
 # @tg: implements:: [[openspec:lh-refute#Benchmark refutations]]
-"""Run `lh_refute` on the benchmark tasks LHL marks `not_ok` and write bench/results/M2.json.
+"""Run `lh_refute` on the benchmark tasks marked not_ok and write bench/results/M2.json.
 
-Usage: python3 -I bench/refute_tasks.py [--family textbook|svd|all] [--jobs N] [--timeout S]
+Usage: python3 -I bench/refute_tasks.py [--family textbook|svd|all] [--jobs N]
 
-Each task's theorem is its template's `_not_ok` statement, `¬ LHL.Holds <Spec> <Program>`, checked
-with `lake env lean` in a scratch file under .lake/refute/. A task `lh_refute` does not close is
-recorded as "not refuted" with the failure report: never as correct. Standard library only.
+For each task it writes a one-theorem Lean file to a temporary directory, stated exactly as the
+task template's `_not_ok` theorem (`tasks/<family>/statements.jsonl`), checks it with
+`lake env lean` and reads back the messages: the `#measure` line (wall time, heartbeats), the
+search time, the printed term (`lh_refute?`: fuel, oracle, entry state) and the witness tier.
+Textbook tasks are the M2 target (23/23); SVD tasks are measured, not required. A task not
+refuted is "not refuted", never "correct": its failure report is kept in the results.
+Standard library only; keys are sorted.
 """
 import argparse
 import concurrent.futures
 import json
 import pathlib
-import platform
 import re
 import subprocess
+import tempfile
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LHL = ROOT / ".lake" / "packages" / "LHL"
-WORK = ROOT / ".lake" / "refute"
-# lh_refute checks its timeout between candidates; one long ELPI run is cut here.
-PROCESS_LIMIT = 300
+RESULTS = ROOT / "bench" / "results" / "M2.json"
+TIMEOUT_S = 600
 
-# Tier-3 witnesses: the `using` tactic a task needs (the same as in tests/RefuteTextbook/).
+# Tier-3 tasks: the postcondition witness needs a proof the search cannot build. The same
+# tactics are in tests/RefuteTextbook/*.lean.
 USING = {
-    "kadaneB": """ using
+    "kadaneB": """
     intro e hb hpost
     simp only [decide_eq_true_eq] at hb
-    simp only [KadaneB.spec, KadaneB.IsMaxSlice, KadaneB.Slice, LHL.State.arr, LHL.State.lv,
-      LHL.upd, hb] at hpost
-    obtain ⟨⟨⟨i, l, hl, hil, hs⟩, _⟩, _⟩ := hpost
-    simp at hil hs
-    obtain ⟨rfl, rfl⟩ : i = 0 ∧ l = 1 := by omega
-    simp at hs""",
+    obtain ⟨⟨⟨i, l, hl, hil, hs⟩, -⟩, -⟩ := hpost
+    simp [LHL.State.lv, LHL.State.arr, LHL.upd, hb.2] at hil hs
+    have hi : i = 0 := by omega
+    have hl1 : l = 1 := by omega
+    subst hi hl1; simp at hs""",
 }
 
 
-def manifest_rev(name: str) -> str:
-    manifest = json.loads((ROOT / "lake-manifest.json").read_text())
-    for pkg in manifest["packages"]:
-        if pkg["name"].strip("«»") == name:
-            return pkg["rev"]
-    raise SystemExit(f"package {name} not in lake-manifest.json")
-
-
-def not_ok(family: str) -> list:
+def not_ok_tasks(family: str) -> list[str]:
     expected = json.loads((LHL / "refs" / family / "expected.json").read_text())
     return sorted(k for k, v in expected.items() if v == "not_ok")
 
 
-def module(family: str, task: str) -> str:
-    return f"LHL.Bench.{'Textbook' if family == 'textbook' else 'Svd'}.{task[0].upper()}{task[1:]}"
+def statements(family: str) -> dict[str, str]:
+    """Task name → the type of its `_not_ok` theorem (from the opsem templates)."""
+    out = {}
+    for line in (LHL / "tasks" / family / "statements.jsonl").read_text().splitlines():
+        rec = json.loads(line)
+        _, kind, name = rec["id"].split("/")
+        if kind != "opsem":
+            continue
+        for thm in rec["offered"]:
+            if thm["name"].endswith("_not_ok"):
+                out[name] = thm["type"]
+    return out
 
 
-def run(family: str, task: str, timeout: int) -> dict:
-    mod = module(family, task)
-    src = (
-        f"import LambdaHoare\nimport {mod}\nset_option maxHeartbeats 4000000\n"
-        f"open LHL {mod.rsplit('.', 1)[0]}\n"
-        f"theorem {task}_not_ok : ¬ LHL.Holds {mod}.spec {mod}.program := by\n"
-        f"  lh_refute (trace := true) (timeout := {timeout}){USING.get(task, '')}\n"
-        f"#print axioms {task}_not_ok\n"
+def lean_file(name: str, stmt: str) -> str:
+    module = re.search(r"(LHL\.Bench\.\w+\.\w+)\.spec", stmt).group(1)
+    tac = "lh_refute? (trace := true)"
+    if name in USING:
+        tac += " using" + USING[name]
+    return (
+        "import Common.Measure\nimport LambdaHoare\n"
+        f"import {module}\n\n"
+        "set_option Elab.async false\nset_option maxHeartbeats 0\nset_option lh_refute.timing true\n\n"
+        f'#measure "{name}" in\ntheorem {name}_not_ok : {stmt} := by\n  {tac}\n'
     )
-    WORK.mkdir(parents=True, exist_ok=True)
-    path = WORK / f"{family}_{task}.lean"
-    path.write_text(src)
-    start = time.monotonic()
-    rec = {"family": family, "name": task}
-    try:
-        proc = subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT, capture_output=True, text=True,
-                              timeout=PROCESS_LIMIT)
-    except subprocess.TimeoutExpired:
-        rec.update({"outcome": "not refuted", "wall_ms": PROCESS_LIMIT * 1000,
-                    "report": f"process limit: lean did not finish within {PROCESS_LIMIT} s "
-                              "(one ELPI run outlasted the search's own timeout)"})
-        return rec
-    wall_ms = int((time.monotonic() - start) * 1000)
-    out = proc.stdout + proc.stderr
-    rec["wall_ms"] = wall_ms
-    m = re.search(r"lh_refute result: (\{.*\})", out)
-    axioms = re.search(r"depends on axioms: \[(.*)\]", out)
-    if proc.returncode == 0 and m:
-        res = json.loads(m.group(1))
-        rec.update({
-            "outcome": "refuted",
-            "counterexample": {"entry": res["entry"], "oracle": res["oracle"], "result": res["outcome"]},
-            "abs": res["abs"], "candidates": res["candidates"], "filtered_pre": res["filtered_pre"],
-            "fuel": res["fuel"], "tier": res["tier"], "search_ms": res["search_ms"],
-            "kernel_ms": res["kernel_ms"], "heartbeats_k": res["heartbeats_k"],
-            "axioms": [a.strip() for a in axioms.group(1).split(",")] if axioms else [],
-        })
+
+
+def parse(name: str, out: str, wall_s: float) -> dict:
+    rec: dict = {"task": name}
+    m = re.search(r"MEASURE (\{.*\})", out)
+    meas = json.loads(m.group(1)) if m else {}
+    rec["wall_ms"] = meas.get("wall_ms")
+    rec["heartbeats"] = meas.get("heartbeats")
+    rec["process_s"] = round(wall_s, 2)
+    t = re.search(r"lh_refute timing: search (\d+) ms, candidates (\d+)", out)
+    if t:
+        rec["search_ms"] = int(t.group(1))
+        rec["candidates"] = int(t.group(2))
+        if rec["wall_ms"] is not None:
+            rec["kernel_ms"] = max(0, rec["wall_ms"] - rec["search_ms"])
+    term = re.search(r"^LHL\.Interp\.not_holds_of_runRefutes \(n := (\d+)\) \(hs := (\[[^\]]*\])\) "
+                     r"\(σ₀ := \((.*?)\)\) \(bad", out, re.M)
+    tier = re.search(r"lh_refute: witness tier (\d)", out)
+    refuted = bool(meas.get("ok")) and term is not None and tier is not None
+    rec["status"] = "refuted" if refuted else "not refuted"
+    if refuted:
+        rec["fuel"] = int(term.group(1))
+        rec["oracle"] = json.loads(term.group(2))
+        rec["entry"] = term.group(3)
+        rec["tier"] = int(tier.group(1))
+        # total absolute value of the inputs: the numbers of σ₀ outside its quoted names
+        values = re.sub(r'"[^"]*"', "", term.group(3))
+        nums = [int(x) for x in re.findall(r"-?\d+", values)] + rec["oracle"]
+        rec["total_abs"] = sum(abs(x) for x in nums)
     else:
-        err = re.search(r"error: (lh_refute: .*?)(?=\n\S*\.lean:\d+:\d+: |\n'|\Z)", out, re.S)
-        rec.update({"outcome": "not refuted", "report": (err.group(1) if err else out).strip()})
+        errs = re.findall(r"error: (lh_refute: .*?)(?=\n\S|\Z)", out, re.S)
+        rec["failure"] = errs[0].strip() if errs else out.strip()[-2000:]
+    return rec
+
+
+def run_task(family: str, name: str, stmt: str, tmp: pathlib.Path) -> dict:
+    f = tmp / f"{family}_{name}.lean"
+    f.write_text(lean_file(name, stmt))
+    t0 = time.monotonic()
+    try:
+        p = subprocess.run(["lake", "env", "lean", str(f)], cwd=ROOT, capture_output=True,
+                           text=True, timeout=TIMEOUT_S)
+        out = p.stdout + p.stderr
+    except subprocess.TimeoutExpired:
+        out = f"error: lh_refute: the Lean process exceeded {TIMEOUT_S} s"
+    rec = parse(name, out, time.monotonic() - t0)
+    rec["family"] = family
     return rec
 
 
@@ -101,37 +124,48 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--family", choices=["textbook", "svd", "all"], default="all")
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--timeout", type=int, default=10)
     args = ap.parse_args()
     families = ["textbook", "svd"] if args.family == "all" else [args.family]
-    out = ROOT / "bench" / "results" / "M2.json"
-    record = json.loads(out.read_text()) if out.exists() else {"runs": []}
-    runs = [r for r in record.get("runs", []) if r["family"] not in families]
-    jobs = [(f, t) for f in families for t in not_ok(f)]
-    with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        runs += pool.map(lambda ft: run(ft[0], ft[1], args.timeout), jobs)
-    runs.sort(key=lambda r: (r["family"], r["name"]))
+    old = json.loads(RESULTS.read_text()) if RESULTS.exists() else {}
+    results = dict(old.get("tasks", {}))
+    # build the task modules first (LHL's benchmark modules are not built by default)
+    mods = sorted({re.search(r"(LHL\.Bench\.\w+\.\w+)\.spec", st).group(1)
+                   for fam in families for st in statements(fam).values()
+                   if fam})
+    wanted = {re.search(r"(LHL\.Bench\.\w+\.\w+)\.spec", statements(fam)[n]).group(1)
+              for fam in families for n in not_ok_tasks(fam)}
+    subprocess.run(["lake", "build", "Spikes", "LambdaHoare"] + [m for m in mods if m in wanted],
+                   cwd=ROOT, check=True, capture_output=True)
+    with tempfile.TemporaryDirectory() as d, concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
+        tmp = pathlib.Path(d)
+        futs = []
+        for fam in families:
+            stmts = statements(fam)
+            for name in not_ok_tasks(fam):
+                futs.append(ex.submit(run_task, fam, name, stmts[name], tmp))
+        for fut in concurrent.futures.as_completed(futs):
+            rec = fut.result()
+            results[f"{rec['family']}/{rec['task']}"] = rec
+            print(f"{rec['family']}/{rec['task']}: {rec['status']}", flush=True)
     totals = {}
     for fam in ["textbook", "svd"]:
-        rs = [r for r in runs if r["family"] == fam]
-        if rs:
-            done = sum(r["outcome"] == "refuted" for r in rs)
-            totals[f"{fam}_not_ok"] = f"{done}/{len(rs)}"
-            totals[f"{fam}_tiers"] = {
-                str(t): sum(r.get("tier") == t for r in rs) for t in range(4) if any(r.get("tier") == t for r in rs)}
-    record = {
-        "spike": "M2",
-        "lean_toolchain": (ROOT / "lean-toolchain").read_text().strip(),
-        "lhl_rev": manifest_rev("LHL"),
-        "lean_elpi_rev": manifest_rev("lean-elpi"),
-        "machine": f"{platform.system()} {platform.machine()} {platform.processor()}".strip(),
-        "note": "A task not refuted is 'not refuted', never correct. Refutations are kernel-checked "
-                "theorems about the program under LHL's semantics.",
-        "runs": runs,
+        recs = [r for k, r in results.items() if k.startswith(fam + "/")]
+        if recs:
+            n = sum(r["status"] == "refuted" for r in recs)
+            totals[f"{fam}_not_ok"] = f"{n}/{len(not_ok_tasks(fam))}"
+            tiers: dict[str, int] = {}
+            for r in recs:
+                if r["status"] == "refuted":
+                    tiers[str(r["tier"])] = tiers.get(str(r["tier"]), 0) + 1
+            totals[f"{fam}_tiers"] = tiers
+    out = {
+        "change": "m2-refutations",
+        "note": "A task not refuted is 'not refuted', not correct. Refutations are about the "
+                "program under LHL's semantics (LHL @1cd8c69).",
+        "tasks": results,
         "totals": totals,
     }
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(record, sort_keys=True, indent=2, ensure_ascii=False) + "\n")
+    RESULTS.write_text(json.dumps(out, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
     print(json.dumps(totals, sort_keys=True))
 
 

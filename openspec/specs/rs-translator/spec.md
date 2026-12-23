@@ -1,6 +1,7 @@
 # rs-translator Specification
 
 ## Purpose
+
 The untrusted path from a Cargo crate to its Rust image: the pinned Charon run, the generic JSON-to-ELPI mapping, the ELPI translator clauses, the refusals, the generated Lean files, and the `cargo lh` command line with its structured errors.
 
 ## Requirements
@@ -74,3 +75,14 @@ Every translated function listed in `lh.toml` SHALL pass R1's differential confo
 #### Scenario: Crate hygiene
 - **WHEN** CI runs `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` in `rust/crates`
 - **THEN** all pass on the stable toolchain, and `#![forbid(unsafe_code)]` is present in `cargo-lh` and `lh-spec`
+
+### Requirement: Integer constants
+A read of a `const` whose initializer is one integer literal SHALL be translated to that literal. A `static`, a constant whose initializer computes, and a constant of any other type SHALL be refused as `PlaceKind::Global`. The trusted signature SHALL NOT change.
+
+#### Scenario: An integer constant becomes its literal
+- **WHEN** `cargo lh translate` meets `x % LIMIT` with `const LIMIT: u32 = 65521`
+- **THEN** the image holds the `u32` literal 65521 as the operand
+
+#### Scenario: Statics and computed constants are refused
+- **WHEN** a function reads `static START: u32 = 7`, or `const TWICE: u32 = LIMIT * 2`
+- **THEN** the report names `PlaceKind::Global` with the function, and no image is written for it

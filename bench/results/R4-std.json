@@ -1,0 +1,648 @@
+{
+ "contracts": [
+  "Cmp.max",
+  "Cmp.min",
+  "Option.ok_or",
+  "Option.unwrap",
+  "Option.unwrap_or",
+  "Result.unwrap",
+  "Result.unwrap_or",
+  "Vec.new",
+  "Vec.pop",
+  "Vec.push",
+  "Vec.with_capacity",
+  "abs",
+  "checked_add",
+  "checked_mul",
+  "checked_sub",
+  "saturating_add",
+  "saturating_sub",
+  "u32_from_u16",
+  "u32_from_u8"
+ ],
+ "errors": [],
+ "events": 20203,
+ "files": [
+  {
+   "contract": "abs .i128",
+   "events": 200,
+   "file": "abs_i128.json",
+   "inside_pre": 184
+  },
+  {
+   "contract": "abs .i16",
+   "events": 200,
+   "file": "abs_i16.json",
+   "inside_pre": 189
+  },
+  {
+   "contract": "abs .i32",
+   "events": 200,
+   "file": "abs_i32.json",
+   "inside_pre": 183
+  },
+  {
+   "contract": "abs .i64",
+   "events": 200,
+   "file": "abs_i64.json",
+   "inside_pre": 187
+  },
+  {
+   "contract": "abs .i8",
+   "events": 200,
+   "file": "abs_i8.json",
+   "inside_pre": 183
+  },
+  {
+   "contract": "abs .isize",
+   "events": 200,
+   "file": "abs_isize.json",
+   "inside_pre": 186
+  },
+  {
+   "contract": "checked_add .i128",
+   "events": 200,
+   "file": "checked_add_i128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .i16",
+   "events": 200,
+   "file": "checked_add_i16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .i32",
+   "events": 200,
+   "file": "checked_add_i32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .i64",
+   "events": 200,
+   "file": "checked_add_i64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .i8",
+   "events": 200,
+   "file": "checked_add_i8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .isize",
+   "events": 200,
+   "file": "checked_add_isize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .u128",
+   "events": 200,
+   "file": "checked_add_u128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .u16",
+   "events": 200,
+   "file": "checked_add_u16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .u32",
+   "events": 200,
+   "file": "checked_add_u32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .u64",
+   "events": 200,
+   "file": "checked_add_u64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .u8",
+   "events": 200,
+   "file": "checked_add_u8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_add .usize",
+   "events": 200,
+   "file": "checked_add_usize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .i128",
+   "events": 200,
+   "file": "checked_mul_i128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .i16",
+   "events": 200,
+   "file": "checked_mul_i16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .i32",
+   "events": 200,
+   "file": "checked_mul_i32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .i64",
+   "events": 200,
+   "file": "checked_mul_i64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .i8",
+   "events": 200,
+   "file": "checked_mul_i8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .isize",
+   "events": 200,
+   "file": "checked_mul_isize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .u128",
+   "events": 200,
+   "file": "checked_mul_u128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .u16",
+   "events": 200,
+   "file": "checked_mul_u16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .u32",
+   "events": 200,
+   "file": "checked_mul_u32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .u64",
+   "events": 200,
+   "file": "checked_mul_u64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .u8",
+   "events": 200,
+   "file": "checked_mul_u8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_mul .usize",
+   "events": 200,
+   "file": "checked_mul_usize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .i128",
+   "events": 200,
+   "file": "checked_sub_i128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .i16",
+   "events": 200,
+   "file": "checked_sub_i16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .i32",
+   "events": 200,
+   "file": "checked_sub_i32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .i64",
+   "events": 200,
+   "file": "checked_sub_i64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .i8",
+   "events": 200,
+   "file": "checked_sub_i8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .isize",
+   "events": 200,
+   "file": "checked_sub_isize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .u128",
+   "events": 200,
+   "file": "checked_sub_u128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .u16",
+   "events": 200,
+   "file": "checked_sub_u16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .u32",
+   "events": 200,
+   "file": "checked_sub_u32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .u64",
+   "events": 200,
+   "file": "checked_sub_u64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .u8",
+   "events": 200,
+   "file": "checked_sub_u8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "checked_sub .usize",
+   "events": 200,
+   "file": "checked_sub_usize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .i128",
+   "events": 200,
+   "file": "max_i128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .i16",
+   "events": 200,
+   "file": "max_i16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .i32",
+   "events": 200,
+   "file": "max_i32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .i64",
+   "events": 200,
+   "file": "max_i64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .i8",
+   "events": 200,
+   "file": "max_i8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .isize",
+   "events": 200,
+   "file": "max_isize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .u128",
+   "events": 200,
+   "file": "max_u128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .u16",
+   "events": 200,
+   "file": "max_u16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .u32",
+   "events": 200,
+   "file": "max_u32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .u64",
+   "events": 200,
+   "file": "max_u64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .u8",
+   "events": 200,
+   "file": "max_u8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.max .usize",
+   "events": 200,
+   "file": "max_usize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .i128",
+   "events": 200,
+   "file": "min_i128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .i16",
+   "events": 200,
+   "file": "min_i16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .i32",
+   "events": 200,
+   "file": "min_i32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .i64",
+   "events": 200,
+   "file": "min_i64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .i8",
+   "events": 200,
+   "file": "min_i8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .isize",
+   "events": 200,
+   "file": "min_isize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .u128",
+   "events": 200,
+   "file": "min_u128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .u16",
+   "events": 200,
+   "file": "min_u16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .u32",
+   "events": 200,
+   "file": "min_u32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .u64",
+   "events": 200,
+   "file": "min_u64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .u8",
+   "events": 200,
+   "file": "min_u8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Cmp.min .usize",
+   "events": 200,
+   "file": "min_usize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Option.ok_or",
+   "events": 200,
+   "file": "option_ok_or.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Option.unwrap",
+   "events": 200,
+   "file": "option_unwrap.json",
+   "inside_pre": 102
+  },
+  {
+   "contract": "Option.unwrap_or",
+   "events": 200,
+   "file": "option_unwrap_or.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Result.unwrap",
+   "events": 200,
+   "file": "result_unwrap.json",
+   "inside_pre": 111
+  },
+  {
+   "contract": "Result.unwrap_or",
+   "events": 200,
+   "file": "result_unwrap_or.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .i128",
+   "events": 200,
+   "file": "saturating_add_i128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .i16",
+   "events": 200,
+   "file": "saturating_add_i16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .i32",
+   "events": 200,
+   "file": "saturating_add_i32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .i64",
+   "events": 200,
+   "file": "saturating_add_i64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .i8",
+   "events": 200,
+   "file": "saturating_add_i8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .isize",
+   "events": 200,
+   "file": "saturating_add_isize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .u128",
+   "events": 200,
+   "file": "saturating_add_u128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .u16",
+   "events": 200,
+   "file": "saturating_add_u16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .u32",
+   "events": 200,
+   "file": "saturating_add_u32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .u64",
+   "events": 200,
+   "file": "saturating_add_u64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .u8",
+   "events": 200,
+   "file": "saturating_add_u8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_add .usize",
+   "events": 200,
+   "file": "saturating_add_usize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .i128",
+   "events": 200,
+   "file": "saturating_sub_i128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .i16",
+   "events": 200,
+   "file": "saturating_sub_i16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .i32",
+   "events": 200,
+   "file": "saturating_sub_i32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .i64",
+   "events": 200,
+   "file": "saturating_sub_i64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .i8",
+   "events": 200,
+   "file": "saturating_sub_i8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .isize",
+   "events": 200,
+   "file": "saturating_sub_isize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .u128",
+   "events": 200,
+   "file": "saturating_sub_u128.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .u16",
+   "events": 200,
+   "file": "saturating_sub_u16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .u32",
+   "events": 200,
+   "file": "saturating_sub_u32.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .u64",
+   "events": 200,
+   "file": "saturating_sub_u64.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .u8",
+   "events": 200,
+   "file": "saturating_sub_u8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "saturating_sub .usize",
+   "events": 200,
+   "file": "saturating_sub_usize.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "u32_from_u16",
+   "events": 200,
+   "file": "u32_from_u16.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "u32_from_u8",
+   "events": 200,
+   "file": "u32_from_u8.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Vec.new",
+   "events": 200,
+   "file": "vec_new.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Vec.pop",
+   "events": 200,
+   "file": "vec_pop.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Vec.push .u32",
+   "events": 200,
+   "file": "vec_push.json",
+   "inside_pre": 200
+  },
+  {
+   "contract": "Vec.with_capacity .u32",
+   "events": 200,
+   "file": "vec_with_capacity.json",
+   "inside_pre": 149
+  },
+  {
+   "contract": "Vec.pop",
+   "events": 1,
+   "file": "vec_pop_empty.json",
+   "inside_pre": 1
+  },
+  {
+   "contract": "Vec.with_capacity .u32",
+   "events": 2,
+   "file": "vec_with_capacity_overflow.json",
+   "inside_pre": 1
+  }
+ ],
+ "inside_pre": 19876,
+ "miri": "nightly-2026-11-25",
+ "seed": 0
+}

@@ -1,43 +1,68 @@
-import RefuteCheck
+import LambdaHoare
 import LHL.Bench.Textbook.ArrayMaxA
 
-/-! The search domain (M2): `-3..3`, the program's and the spec's constants with their
-neighbours, and BitVec boundaries per width. The first line `lh.search.go` yields is its header. -/
+/-!
+# The search domain
+
+Golden traces of `lh_refute (trace := true)`: the integers `-3..3`, the harvested program and
+spec constants with their neighbours, and the BitVec boundaries of every width the program uses.
+-/
 
 namespace LambdaHoare.Test.RefuteDomain
-
-open Elpi.Cmd LHL
+open LHL
 
 -- @tg: verifies:: [[openspec:lh-refute#Search domain with harvested constants#svBug's domain holds the program's constants]]
 /--
-info: Out = "{"t":"hdr","dom":[0,1,-1,2,-2,3,-3,99,100,101],"pc":[0,100,2],"sc":[],"ws":[],"pre":"elpi","havocs":1,"max":101,"sched":[100,1000,10000],"ints":[],"arrays":[],"big":[]}"
+info: lh_refute trace
+  domain:   ints {-3, …, 3} ∪ {99, 100, 101}; array lengths 0..4
+  harvested: program {0, 2, 100}, spec {}, BitVec widths none
+  pre:      elpi
+  post:     decidable
+  searched: 8 candidates (0 filtered by pre (elpi), 0 filtered by pre (lean), 3 blocked by assume, 0 out of fuel), fuel ≤ 10000
+---
+info: lh_refute: witness tier 0
 -/
 #guard_msgs in
-#elpi lh_refute lp%{ lh.search.go {{LHL.Examples.svBug}}
-  {{fun (σ : LHL.State) => LHL.Spec.pre LHL.Examples.safetySpec σ}} "LHL.Examples"
-  {{LHL.Examples.safetySpec}} 10000 Out, ! }%
+example : ¬ LHL.Holds LHL.Examples.safetySpec LHL.Examples.svBug := by lh_refute (trace := true)
 
-/-- Additions at width 8 and a cast to width 32. -/
+/-- An 8-bit increment of `x`, widened to 32 bits. -/
 def bvProg : Program where
   ints := ["x"]
   arrays := []
-  procs := [("main", proc [] ["y", "z"]
-    ("y" ::= .bvBinop 8 .add (G "x") (.bvLit 8 1) ;;
-     "z" ::= .bvCast 32 (V "y")))]
+  procs := [("main", proc [] ["y"]
+    ("y" ::= .bvBinop 8 .add (G "x") (.lit 1) ;; "y" ::= .bvCast 32 (V "y")))]
   main := "main"
+
+/-- `y` is never `0`: false at `x = -1`, where the 8-bit sum wraps. -/
+def bvSpec : Spec := ⟨fun _ => True, fun _ e => e.state.lv "y" ≠ 0⟩
 
 -- @tg: verifies:: [[openspec:lh-refute#Search domain with harvested constants#BitVec boundaries are added per width]]
 /--
-info: Out = "{"t":"hdr","dom":[0,1,-1,2,-2,3,-3,127,-128,255,2147483647,-2147483648,4294967295],"pc":[1],"sc":[],"ws":[8,32],"pre":"elpi","havocs":0,"max":4294967295,"sched":[100,1000,10000],"ints":["x"],"arrays":[],"big":[]}"
+info: lh_refute trace
+  domain:   ints {-3, …, 3} ∪ {-2147483648, -128, 127, 255, 2147483647, 4294967295}; array lengths 0..4
+  harvested: program {1}, spec {0}, BitVec widths {8, 32}
+  pre:      elpi
+  post:     decidable
+  searched: 3 candidates (0 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000
+---
+info: lh_refute: witness tier 1
 -/
 #guard_msgs in
-#elpi lh_refute lp%{ lh.search.go {{LambdaHoare.Test.RefuteDomain.bvProg}}
-  {{fun (σ : LHL.State) => LHL.Spec.pre LHL.Examples.safetySpec σ}} "LHL.Examples"
-  {{LHL.Examples.safetySpec}} 10000 Out, ! }%
+example : ¬ LHL.Holds bvSpec bvProg := by lh_refute (trace := true)
 
 -- @tg: verifies:: [[openspec:lh-refute#Search domain with harvested constants#Spec constants are harvested]]
-#lh_expect_ok ["harvested from the spec: [0, 1]"] :
-    ¬ Holds Bench.Textbook.ArrayMaxA.spec Bench.Textbook.ArrayMaxA.program by
+/--
+info: lh_refute trace
+  domain:   ints {-3, …, 3}; array lengths 0..4
+  harvested: program {0, 1}, spec {0, 1}, BitVec widths none
+  pre:      elpi
+  post:     decidable
+  searched: 3 candidates (6 filtered by pre (elpi), 0 filtered by pre (lean), 0 blocked by assume, 0 out of fuel), fuel ≤ 10000
+---
+info: lh_refute: witness tier 1
+-/
+#guard_msgs in
+example : ¬ LHL.Holds LHL.Bench.Textbook.ArrayMaxA.spec LHL.Bench.Textbook.ArrayMaxA.program := by
   lh_refute (trace := true)
 
 end LambdaHoare.Test.RefuteDomain

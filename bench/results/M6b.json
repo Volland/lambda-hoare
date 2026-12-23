@@ -20,11 +20,11 @@
       },
       "reason": null,
       "reference_lines": 2043,
-      "region_lines": 2130,
+      "region_lines": 2159,
       "script_lines": 35,
       "solved": true,
       "verdict": "pass",
-      "wall_s": 5.1
+      "wall_s": 5.0
     },
     "parallelQuickSort": {
       "axioms": [
@@ -45,18 +45,18 @@
       },
       "reason": null,
       "reference_lines": 859,
-      "region_lines": 942,
+      "region_lines": 971,
       "script_lines": 29,
       "solved": true,
       "verdict": "pass",
-      "wall_s": 5.1
+      "wall_s": 5.4
     }
   },
   "milestone": "M6b",
   "note": "A pass is lhl-check's verdict on a kernel-checked theorem about the program under LHL's semantics; the certificates take their lemma libraries from Meta's reference proofs (decision M5).",
   "provenance": {
     "cli_version": null,
-    "lambda_hoare_sha": "34ae554a7ab11fa2ac8c6e490ad1048cea3efb48",
+    "lambda_hoare_sha": "09f1149efb8da9a14cd8840a9453e3ff725c1313",
     "lean_elpi": "unknown",
     "library_sha": "1cd8c69c00f9295cbe2bd82861cafbd2684ea480",
     "model": null,

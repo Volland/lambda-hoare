@@ -67,3 +67,5 @@ A kernel-checked proof of `¬ LHL.Holds spec prog`, built from one run of the pr
 For a concurrent program it is a proof of `¬ LHL.Conc.CHolds spec prog`, built from one interleaving as an explicit `Reach` chain (`lh_conc_refute`). Its search is bounded by preemptions, a segment bound, fuel and a budget, so "not refuted" covers only those bounds.
 
 A failed search for a refutation is not evidence of correctness: "not refuted" never means "correct".
+
+`lh_refute` (M2) finds and builds them; see [[refutations]].

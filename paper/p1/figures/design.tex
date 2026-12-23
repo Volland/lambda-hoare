@@ -1,0 +1,33 @@
+% Figure 5 — evaluation design.
+\begin{tikzpicture}[node distance=5mm and 7mm]
+  \node[box, text width=34mm, minimum height=16mm] (tasks)
+    {\textbf{Textbook @\,1cd8c69}\\[-1pt]{\footnotesize 61 positive tasks}\\[-1pt]{\footnotesize 23 negative \(→\) RQ4}};
+
+  \node[ubox, right=12mm of tasks, yshift=11mm, text width=44mm] (nollm)
+    {\textbf{without an LLM}\\[-1pt]{\footnotesize certificates from \LHL's VCGen refs\\ or by hand; deterministic}};
+  \node[ubox, right=12mm of tasks, yshift=-11mm, text width=44mm] (llm)
+    {\textbf{with an LLM} {\footnotesize (conditional)}\\[-1pt]{\footnotesize one Sonnet model, 1 sample,\\ 25 checks, 900\,s, 120 turns}};
+
+  \matrix[right=10mm of $(nollm.east)!0.5!(llm.east)$, matrix of nodes, row sep=2mm,
+    nodes={box, text width=34mm, font=\footnotesize, inner sep=3pt}] (arms) {
+    \arm{lh}: certificate only, graded as \arm{hoare} \\
+    \arm{vcgen}: with and without cuts \\
+    \arm{hoare}: full proof \\
+    \arm{wp}: full proof \\
+  };
+  \node[tbox, below=8mm of arms, text width=34mm] (grader)
+    {\textbf{\code{lhl-check}}\\[-1pt]{\footnotesize \LHL's grader: elaboration, axioms, forbidden constants}};
+  \node[box, below=6mm of grader, text width=34mm, font=\footnotesize] (res)
+    {result files\\[1pt] \(→\) \code{results.py} \(→\) this paper};
+
+  \draw[flow] (tasks.east) -- ++(5mm,0) |- (nollm.west);
+  \draw[flow] (tasks.east) -- ++(5mm,0) |- (llm.west);
+  \draw[flow] (nollm.east) -- (arms.west |- nollm.east);
+  \draw[flow] (llm.east) -- (arms.west |- llm.east);
+  \draw[flow] (arms.south) -- (grader.north);
+  \draw[flow] (grader.south) -- (res.north);
+
+  \node[box, draw=given, text=given, font=\footnotesize, below=4mm of llm, text width=44mm]
+    (gate) {gate: runs only after an accepted decision on \LHL's licence terms};
+  \draw[given, line width=0.6pt, -{Stealth[length=2mm]}] (gate.north) -- (llm.south);
+\end{tikzpicture}

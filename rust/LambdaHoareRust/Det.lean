@@ -2031,6 +2031,57 @@ theorem Retc.det {x0 : LambdaHoare.Rust.Llbc.Outcome} {y1 y1' : LambdaHoare.Rust
     (h1 : Retc x0 y1) (h2 : Retc x0 y1') : y1 = y1' :=
   Retc.det_block _ _ h1 _ h2
 
+theorem Argvk.det_block :
+    (∀ (a0 : LambdaHoare.Rust.Llbc.Vres) (a1 : LambdaHoare.Rust.Llbc.Vres), Argvk a0 a1 →
+      ∀ (b1 : LambdaHoare.Rust.Llbc.Vres), Argvk a0 b1 → a1 = b1) := by
+  det_rec
+  all_goals (intros; first | trivial | (rename_i h2; cases h2 <;> det_tac))
+
+/-- `argvk` is functional in its inputs 1 (arguments counted from 1). -/
+theorem Argvk.det {x0 : LambdaHoare.Rust.Llbc.Vres} {y1 y1' : LambdaHoare.Rust.Llbc.Vres}
+    (h1 : Argvk x0 y1) (h2 : Argvk x0 y1') : y1 = y1' :=
+  Argvk.det_block _ _ h1 _ h2
+
+theorem Argview.det_block :
+    (∀ (a0 : LambdaHoare.Rust.Llbc.St) (a1 : LambdaHoare.Rust.Llbc.Val) (a2 : LambdaHoare.Rust.Llbc.Vres), Argview a0 a1 a2 →
+      ∀ (b2 : LambdaHoare.Rust.Llbc.Vres), Argview a0 a1 b2 → a2 = b2) := by
+  det_rec
+  all_goals (intros; first | trivial | (rename_i h2; cases h2 <;> det_tac))
+
+/-- `argview` is functional in its inputs 1, 2 (arguments counted from 1). -/
+theorem Argview.det {x0 : LambdaHoare.Rust.Llbc.St} {x1 : LambdaHoare.Rust.Llbc.Val} {y2 y2' : LambdaHoare.Rust.Llbc.Vres}
+    (h1 : Argview x0 x1 y2) (h2 : Argview x0 x1 y2') : y2 = y2' :=
+  Argview.det_block _ _ _ h1 _ h2
+
+theorem Cargst.det_block :
+    (∀ (a0 : LambdaHoare.Rust.Llbc.Val) (a1 : LambdaHoare.Rust.Llbc.Vres) (a2 : LambdaHoare.Rust.Llbc.Vres), Cargst a0 a1 a2 →
+      ∀ (b2 : LambdaHoare.Rust.Llbc.Vres), Cargst a0 a1 b2 → a2 = b2) := by
+  det_rec
+  all_goals (intros; first | trivial | (rename_i h2; cases h2 <;> det_tac))
+
+/-- `cargst` is functional in its inputs 1, 2 (arguments counted from 1). -/
+theorem Cargst.det {x0 : LambdaHoare.Rust.Llbc.Val} {x1 : LambdaHoare.Rust.Llbc.Vres} {y2 y2' : LambdaHoare.Rust.Llbc.Vres}
+    (h1 : Cargst x0 x1 y2) (h2 : Cargst x0 x1 y2') : y2 = y2' :=
+  Cargst.det_block _ _ _ h1 _ h2
+
+theorem Cargs.det_block :
+    (∀ (a0 : LambdaHoare.Rust.Llbc.St) (a1 : LambdaHoare.Rust.Llbc.Val) (a2 : LambdaHoare.Rust.Llbc.Vres), Cargs a0 a1 a2 →
+      ∀ (b2 : LambdaHoare.Rust.Llbc.Vres), Cargs a0 a1 b2 → a2 = b2) ∧
+    (∀ (a0 : LambdaHoare.Rust.Llbc.St) (a1 : LambdaHoare.Rust.Llbc.Vres) (a2 : LambdaHoare.Rust.Llbc.Val) (a3 : LambdaHoare.Rust.Llbc.Vres), Cargsh a0 a1 a2 a3 →
+      ∀ (b3 : LambdaHoare.Rust.Llbc.Vres), Cargsh a0 a1 a2 b3 → a3 = b3) := by
+  det_rec
+  all_goals (intros; first | trivial | (rename_i h2; cases h2 <;> det_tac))
+
+/-- `cargs` is functional in its inputs 1, 2 (arguments counted from 1). -/
+theorem Cargs.det {x0 : LambdaHoare.Rust.Llbc.St} {x1 : LambdaHoare.Rust.Llbc.Val} {y2 y2' : LambdaHoare.Rust.Llbc.Vres}
+    (h1 : Cargs x0 x1 y2) (h2 : Cargs x0 x1 y2') : y2 = y2' :=
+  Cargs.det_block.1 _ _ _ h1 _ h2
+
+/-- `cargsh` is functional in its inputs 1, 2, 3 (arguments counted from 1). -/
+theorem Cargsh.det {x0 : LambdaHoare.Rust.Llbc.St} {x1 : LambdaHoare.Rust.Llbc.Vres} {x2 : LambdaHoare.Rust.Llbc.Val} {y3 y3' : LambdaHoare.Rust.Llbc.Vres}
+    (h1 : Cargsh x0 x1 x2 y3) (h2 : Cargsh x0 x1 x2 y3') : y3 = y3' :=
+  Cargs.det_block.2 _ _ _ _ h1 _ h2
+
 theorem Thead.det_block :
     (∀ (a0 : LambdaHoare.Rust.Llbc.Trace) (a1 : LambdaHoare.Rust.Llbc.Thd), Thead a0 a1 →
       ∀ (b1 : LambdaHoare.Rust.Llbc.Thd), Thead a0 b1 → a1 = b1) := by
@@ -2076,15 +2127,26 @@ theorem Opqk.det {x0 : LambdaHoare.Rust.Llbc.Bit} {x1 : LambdaHoare.Rust.Llbc.Va
   Opqk.det_block _ _ _ _ _ h1 _ h2
 
 theorem Opq.det_block :
-    (∀ (a0 : LambdaHoare.Rust.Llbc.Num) (a1 : LambdaHoare.Rust.Llbc.Val) (a2 : LambdaHoare.Rust.Llbc.St) (a3 : LambdaHoare.Rust.Llbc.Cres), Opq a0 a1 a2 a3 →
-      ∀ (b3 : LambdaHoare.Rust.Llbc.Cres), Opq a0 a1 a2 b3 → a3 = b3) := by
+    (∀ (a0 : LambdaHoare.Rust.Llbc.Num) (a1 : LambdaHoare.Rust.Llbc.Val) (a2 : LambdaHoare.Rust.Llbc.Val) (a3 : LambdaHoare.Rust.Llbc.St) (a4 : LambdaHoare.Rust.Llbc.Cres), Opq a0 a1 a2 a3 a4 →
+      ∀ (b4 : LambdaHoare.Rust.Llbc.Cres), Opq a0 a1 a2 a3 b4 → a4 = b4) := by
   det_rec
   all_goals (intros; first | trivial | (rename_i h2; cases h2 <;> det_tac))
 
-/-- `opq` is functional in its inputs 1, 2, 3 (arguments counted from 1). -/
-theorem Opq.det {x0 : LambdaHoare.Rust.Llbc.Num} {x1 : LambdaHoare.Rust.Llbc.Val} {x2 : LambdaHoare.Rust.Llbc.St} {y3 y3' : LambdaHoare.Rust.Llbc.Cres}
-    (h1 : Opq x0 x1 x2 y3) (h2 : Opq x0 x1 x2 y3') : y3 = y3' :=
-  Opq.det_block _ _ _ _ h1 _ h2
+/-- `opq` is functional in its inputs 1, 2, 3, 4 (arguments counted from 1). -/
+theorem Opq.det {x0 : LambdaHoare.Rust.Llbc.Num} {x1 : LambdaHoare.Rust.Llbc.Val} {x2 : LambdaHoare.Rust.Llbc.Val} {x3 : LambdaHoare.Rust.Llbc.St} {y4 y4' : LambdaHoare.Rust.Llbc.Cres}
+    (h1 : Opq x0 x1 x2 x3 y4) (h2 : Opq x0 x1 x2 x3 y4') : y4 = y4' :=
+  Opq.det_block _ _ _ _ _ h1 _ h2
+
+theorem Opqv.det_block :
+    (∀ (a0 : LambdaHoare.Rust.Llbc.Num) (a1 : LambdaHoare.Rust.Llbc.Val) (a2 : LambdaHoare.Rust.Llbc.Vres) (a3 : LambdaHoare.Rust.Llbc.St) (a4 : LambdaHoare.Rust.Llbc.Cres), Opqv a0 a1 a2 a3 a4 →
+      ∀ (b4 : LambdaHoare.Rust.Llbc.Cres), Opqv a0 a1 a2 a3 b4 → a4 = b4) := by
+  det_rec
+  all_goals (intros; first | trivial | (rename_i h2; cases h2 <;> det_tac))
+
+/-- `opqv` is functional in its inputs 1, 2, 3, 4 (arguments counted from 1). -/
+theorem Opqv.det {x0 : LambdaHoare.Rust.Llbc.Num} {x1 : LambdaHoare.Rust.Llbc.Val} {x2 : LambdaHoare.Rust.Llbc.Vres} {x3 : LambdaHoare.Rust.Llbc.St} {y4 y4' : LambdaHoare.Rust.Llbc.Cres}
+    (h1 : Opqv x0 x1 x2 x3 y4) (h2 : Opqv x0 x1 x2 x3 y4') : y4 = y4' :=
+  Opqv.det_block _ _ _ _ _ h1 _ h2
 
 theorem Bik.det_block :
     (∀ (a0 : LambdaHoare.Rust.Llbc.Res) (a1 : LambdaHoare.Rust.Llbc.Cres), Bik a0 a1 →

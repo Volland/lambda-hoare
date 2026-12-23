@@ -11,12 +11,15 @@ Website: **[lhoare.lean4knowledge.com](https://lhoare.lean4knowledge.com)** · m
 One relational definition interprets programs, searches for counterexamples and builds proofs.
 The same machinery then verifies safe Rust. ELPI does the work, and the Lean kernel checks every result.
 
-> **Status: Track A built through M6 (concurrent refutation); M6b (rely-guarantee proofs) is next. Track B is at the spike stage.**
-> `#lh_run`, `lh_refute`, `lh_wp`, `lh_hoare`, `lh_vcgen` and `lh_opsem` work on LHL @1cd8c69: all 23
-> negative Textbook tasks refuted, 10/10 program theorems in WP and Hoare, 9/9 in VCGen and opsem, every
-> one kernel-checked and axiom-clean. `lh_conc_refute` refutes concurrent programs of LHLConc. Track B (Rust, R1–R4) has its route tested by spikes S5 and S6 and
-> is not built yet. Each theorem is about the program under LHL's semantics. "Not refuted" never
-> means "correct".
+> **Status: Track A is built through M6c, without the LLM evaluation. Track B is built through R4 and R1d; `adler32` and `adler2` are verified in part.**
+> Track A, on LHL @1cd8c69: all 23 negative Textbook tasks refuted, 10/10 program theorems in WP and
+> Hoare, 9/9 in VCGen and opsem, and parallel quicksort and a coarse-grained GC proved by
+> rely-guarantee. Track B: `cargo lh translate` turns safe Rust into Lean images and `lh_rs_wp` proves
+> them, loops included. In the published crates `adler32` and `adler2`, 8 of 14 public functions are
+> proved; their main checksum loops are not. The 25 assumed `std` contracts are tested against the real
+> `std`, but no person has reviewed them yet. Every theorem is kernel-checked and uses at most the three
+> standard axioms. It is about the program under LHL's semantics or our Rust semantics, which is
+> conformance-tested against `rustc` and Miri. "Not refuted" never means "correct".
 
 ## The idea
 
@@ -80,10 +83,10 @@ A failed counterexample search never means the program is correct.
 | M2 | `lh_refute`: kernel-checked refutations (all 23 negative Textbook tasks) |
 | M3 | Proof layer: `lh_wp`, `lh_hoare`, with intermediate assertions inferred by unification |
 | M4 | `lh_vcgen` (checked against LHL's `vcj`), `lh_opsem` |
-| M5 | Benchmarks through LHL's grader, with and without an LLM |
+| M5 | Benchmarks through LHL's grader without an LLM; the LLM harness is built but not run |
 | M6 | Concurrency: interleaving search and kernel-checked refutations of LHLConc programs |
 | M6b | Rely-guarantee proofs for parallel quicksort and the coarse GC |
-| M6c | A faster interleaving search that finds the GC mutants unaided |
+| M6c | A faster interleaving search (70 to 21 ms per configuration); it still does not find the GC mutants unaided |
 
 **Track B (safe Rust, `rust/`)**
 
@@ -91,16 +94,18 @@ A failed counterexample search never means the program is correct.
 |---|---|
 | R1 | A safe-Rust semantics (Charon's LLBC) as an LF signature, exported to Lean; conformance against `rustc` and Miri |
 | R2 | ELPI translator clauses for Charon's LLBC, `cargo lh`, Prusti-style `#[lh::requires]`/`#[lh::ensures]` |
-| R3 | WP/Hoare-style rules over LLBC, proved sound |
-| R4 | Assumed contracts for `std`, and 2–3 real crates verified end to end |
+| R1b, R1c | The Rust semantics is deterministic, and total on loop-free code without calls, over well-formed inputs |
+| R3 | WP rules over LLBC, proved sound; `lh_rs_wp` |
+| R4 | Assumed contracts for `std`; `adler32` and `adler2` verified in part (8 of 14 public functions) |
+| R1d | Contracts that see the value behind a `&` argument (`Vec::len`, `Option::is_some`, …) |
 
 ## Papers
 
 - **P1**, *Hoare Logic as Clauses: λProlog Proof Search over Leanified Hoare Logic*. Preprint on Zenodo,
   version draft-2026-12-16, CC BY 4.0:
-  [doi:10.5281/zenodo.25303799](https://doi.org/10.5281/zenodo.25303799). The final results come with M5;
+  [doi:10.5281/zenodo.25303799](https://doi.org/10.5281/zenodo.25303799). The final results are not in it yet;
   to cite the latest version, use [doi:10.5281/zenodo.25303798](https://doi.org/10.5281/zenodo.25303798).
-- **P2**, on a safe-Rust semantics as an LF signature, is planned after R4.
+- **P2**, on a safe-Rust semantics as an LF signature, is planned.
 
 ```bibtex
 @misc{pavlyshyn2026clauses,
@@ -158,7 +163,7 @@ differs from Meta's in one way that matters:
 the kernel replays the execution it finds as a `Reach` derivation. It refutes a lost update in
 RacyCounter and a quicksort whose two threads sort overlapping ranges. For two unsafe variants of
 Dijkstra's on-the-fly garbage collector, the witness has to be given with `lh_conc_refute from`
-(141 and 349 steps), because the search does not reach them yet (M6c). When the search finds
+(141 and 349 steps), because the search does not reach them, even after the speedup of M6c. When the search finds
 nothing, it reports its bounds: entry states, `havoc` values, fuel, preemption bound and
 configurations explored. "Not refuted within these bounds" never means the program is correct.
 See [`docs/lh/conc-opsem.md`](docs/lh/conc-opsem.md).
@@ -170,6 +175,19 @@ checks the term. Parallel quicksort and the coarse-grained on-the-fly GC are pro
 LHL's grader passes both in the conc-rg arm. Their certificates take their lemma libraries from
 Meta's reference proofs and are about as long as them (`bench/results/M6b.json`). Each is a
 theorem about the program under LHL's semantics. See [`docs/lh/conc-rg.md`](docs/lh/conc-rg.md).
+
+## Safe Rust
+
+`cargo lh translate` runs Charon and turns each function into a Lean image, with its contract from
+`#[lh_spec::requires]` and `#[lh_spec::ensures]`. `lh_rs_wp` proves `FnHolds ext F g spec`: from every
+argument the precondition admits, `g` does not panic, does not get stuck, and meets its postcondition.
+A loop needs one invariant in a certificate. `ext` lists the assumed `std` contracts, and
+`#lh_rs_assumptions` prints them for a theorem.
+
+Proved so far: `sum_slice`, `max_index` and other small functions, 5 of 8 public functions of `adler32`
+1.2.0 and 3 of 6 of `adler2` 2.0.1. The main loops of both crates are not verified. The reports are in
+[`rust/case-studies/`](rust/case-studies), the contracts and their limits in
+[`rust/docs/std.md`](rust/docs/std.md).
 
 ## Where to read
 

@@ -40,7 +40,7 @@ syntax (name := lhConcRun) "#lh_conc_run " ident lhConcRunOpt* : command
     s!"\{\{(({get "arrays"}) : List (String × List Int))}} \{\{(({get "havoc"}) : List Int)}} " ++
     s!"\{\{(({get "schedule"}) : List String)}} {fuel} Out"
   let out ← liftTermElabM do
-    let sols ← Elpi.query lh_conc q LambdaHoare.Refute.searchSteps
+    let sols ← Elpi.query lh_conc q LambdaHoare.Conc.Common.searchSteps
     match sols.head? with
     | some (.ok sol) =>
       match (sol.get? "Out" : Option String) with

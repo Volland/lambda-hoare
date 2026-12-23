@@ -1,6 +1,7 @@
 # lh-certificates Specification
 
 ## Purpose
+
 Certificates: the creative part of a proof, given as data. A certificate is a value of LHL's own `LHL.Vcgen.Annots` (`LHL/Vcgen/Vcgen.lean:232`), one `ProcAnn` (`spec`, `invs`, `cuts`, `arity`; `LHL/Vcgen/Vcgen.lean:224`) per procedure, written in a Lean file and read by ELPI through reflection, plus λHoare's candidate-list extension tried by backtracking. It holds loop invariants and contracts, never an intermediate assertion: λHoare refuses every cut, because a cut is an assertion at a conditional join, which λHoare infers.
 
 ## Requirements

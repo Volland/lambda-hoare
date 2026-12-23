@@ -58,6 +58,7 @@ def regUndefLCall : Program where
 
 -- @tg: verifies:: [[openspec:lh-exec#Oracle-mode runs are deterministic#Faulting guard has one outcome]]
 -- @tg: verifies:: [[openspec:lh-exec#Differential agreement with LHL Interp#The reference wins on disagreement]]
+-- @tg: verifies:: [[openspec:lh-refute#Kernel replay is the reference#The kernel wins a disagreement]]
 def regressionCases : List Case := [
   { name := "regTwoArrays", prog := regTwoArrays, globals := [("n", 2)], arrays := [("a", [7, 8]), ("b", [1, 2, 3, 4])] },
   { name := "regFaultingGuard", prog := regFaultingGuard, fuel := 10 },
@@ -66,7 +67,8 @@ def regressionCases : List Case := [
   -- the run of the wrong-derivation test (tests/Exec/Reify.lean), kept as a case
   { name := "searchProg/false-branch", prog := LHL.Examples.searchProg, globals := [("n", 3)],
     arrays := [("a", [5, 1, 7])], fuel := 20 },
-  -- the run of the mirror-disagreement test (tests/RefuteFailures.lean), kept as a case
+  -- the simulated mirror disagreement of tests/RefuteFailures.lean (lh-refute): with the right
+  -- clauses the mirror agrees that `svSafe` passes its assertion at `x = 99`
   { name := "svSafe/oracle-99", prog := LHL.Examples.svSafe, havoc := [99], fuel := 100 } ]
 
 /--

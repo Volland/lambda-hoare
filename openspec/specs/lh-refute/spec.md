@@ -1,6 +1,7 @@
 # lh-refute Specification
 
 ## Purpose
+
 Counterexample search for LHL programs and the `lh_refute` tactic. ELPI enumerates entry states and havoc choices from a small domain enlarged by constants harvested from the program and spec, and runs each candidate on the execution layer. The first candidate that faults or breaks the postcondition becomes a kernel-checked proof of `¬ LHL.Holds S P` through LHL's `LHL.Interp.not_holds_of_runRefutes`. A failed search reports what it searched and never claims correctness.
 
 ## Requirements
@@ -49,11 +50,11 @@ Candidates SHALL be enumerated by increasing total absolute value of global inpu
 - **AND** it makes no claim about the program
 
 ### Requirement: Refutation through the verified interpreter
-`lh_refute` SHALL close `¬ LHL.Holds S P` with `LHL.Interp.not_holds_of_runRefutes (n := n) (hs := hs) (σ₀ := σ₀) (bad := bad) hmain hentry hpre hbad h`. Here `σ₀` is an explicit state built with `upd`, `hmain` is `rfl`, `hentry : LHL.IsEntryState P σ₀` has one case per declared array, and `h` is closed by `decide`. ELPI SHALL build the term with `{{ }}` quotations and check it with `lean.infer` before returning it.
+`lh_refute` SHALL close `¬ LHL.Holds S P` with `LHL.Interp.not_holds_of_runRefutes (n := n) (hs := hs) (σ₀ := σ₀) (bad := bad) hmain hentry hpre hbad h`. Here `σ₀` is an explicit state built with `upd`, `hmain` is `rfl`, `hentry : LHL.IsEntryState P σ₀` has one case per declared array, and `h` is closed by `decide +kernel`. Lean SHALL elaborate the term against the goal before closing it.
 
 #### Scenario: svBug refuted
 - **WHEN** `theorem svBug_not_ok : ¬ LHL.Holds LHL.Examples.safetySpec LHL.Examples.svBug := by lh_refute` is checked
-- **THEN** the proof term is `LHL.Interp.not_holds_of_runRefutes (n := _) (hs := [99]) (σ₀ := ⟨⟨fun _ => 0, fun _ => []⟩, fun _ => 0⟩) (bad := fun _ => false) rfl ⟨_, _, rfl, fun _ => rfl⟩ trivial (fun _ h => nomatch h) (by decide)`, up to the fuel value
+- **THEN** the proof term is `LHL.Interp.not_holds_of_runRefutes (n := _) (hs := [99]) (σ₀ := ⟨⟨fun _ => 0, fun _ => []⟩, fun _ => 0⟩) (bad := fun _ => false) rfl ⟨_, _, rfl, fun _ => rfl⟩ hpre (fun _ h => nomatch h) (by decide +kernel)`, up to the fuel value, where `hpre` is a tactic that tries `trivial` first
 
 #### Scenario: divProg and noValProg refuted by a fault
 - **WHEN** `lh_refute` runs on `¬ LHL.Holds LHL.Examples.safetySpec LHL.Examples.divProg` and on `¬ LHL.Holds LHL.Examples.safetySpec LHL.Examples.noValProg`
@@ -79,7 +80,7 @@ For a counterexample that ends in a normal exit, `lh_refute` SHALL build `bad` a
 The value of every theorem `lh_refute` produces SHALL mention only constants in the import closure of `Init`, `LHL.Core`, `LHL.Notation`, `LHL.Interp.Sound` and the module that defines the program and spec, computed as `lhl-check` computes it. That closure is shared by the `arms/*.json` scopes for refutations. In particular it SHALL NOT use `LHL.Interp.mkEntry`, `LHL.Interp.not_holds_of_runMain`, `LHL.Interp.Fast`, any `LambdaHoare.*` constant or `native_decide`.
 
 #### Scenario: Constants of a refutation are audited
-- **WHEN** `tests/Refute.lean` collects the constants of `arrayMaxBuggy_not_ok`'s value (`Lean.Expr.getUsedConstants`, transitively through auxiliary lemmas the tactic created)
+- **WHEN** `tests/RefuteScope.lean` collects the constants of `arrayMaxBuggy_not_ok`'s value, and of every other refutation's, (`Lean.Expr.getUsedConstants`, transitively through auxiliary lemmas the tactic created)
 - **THEN** every constant's module is in the allowed set, and the test fails naming any other constant
 
 #### Scenario: A refutation splices into a WP task template
@@ -94,7 +95,7 @@ When no candidate refutes, `lh_refute` SHALL fail with a message giving the inte
 - **THEN** it fails with a message listing the domain `{-3, …, 3} ∪ {99, 100, 101, 199, 200, 201}`, the candidates tried, `fuel ≤ 10000` and the time, ending with `This does not mean the program is correct.`
 
 #### Scenario: Timeout reports what was covered
-- **WHEN** `lh_refute (timeout := 1)` runs on a correct program whose candidates have no largest total (a `havoc` inside a loop, `havocLoop` in `tests/RefuteFailures.lean`), so the search ends only by timeout. (`ArrayMaxB`, named here first, exhausts its bounded space in 0.2 s and reports `no counterexample found`.)
+- **WHEN** `lh_refute (timeout := 1)` runs on `¬ LHL.Holds LHL.Bench.Textbook.ArrayMaxB.spec LHL.Bench.Textbook.ArrayMaxB.program` (a correct program, so the search ends only by timeout or exhaustion) and stops by timeout
 - **THEN** the message says `timeout after 1 s`, gives the total absolute value reached (`candidates up to |·| = k`), and makes no claim beyond that
 
 ### Requirement: Kernel replay is the reference
@@ -106,7 +107,7 @@ A candidate that ELPI's execution layer reports as refuting SHALL be accepted on
 - **AND** the case is added to `tests/Differential.lean` as a regression test before the clause is fixed
 
 ### Requirement: Benchmark refutations
-`tests/Refute.lean` and `tests/RefuteTextbook.lean` SHALL prove by `lh_refute` the four example refutations and the 23 Textbook-83 tasks that `refs/textbook/expected.json` marks `not_ok`, each stated exactly as its template's `_not_ok` theorem. `bench/refute_tasks.py` SHALL write per-task results and totals to `bench/results/M2.json`, and SHALL also measure the 20 SVD-100 negatives.
+`tests/Refute.lean` and `tests/RefuteTextbook/*.lean` SHALL prove by `lh_refute` the four example refutations and the 23 Textbook-83 tasks that `refs/textbook/expected.json` marks `not_ok`, each stated exactly as its template's `_not_ok` theorem. `bench/refute_tasks.py` SHALL write per-task results and totals to `bench/results/M2.json`, and SHALL also measure the 20 SVD-100 negatives.
 
 #### Scenario: The 23 Textbook negatives are the expected set
 - **WHEN** `bench/refute_tasks.py` reads `refs/textbook/expected.json`
@@ -114,7 +115,7 @@ A candidate that ELPI's execution layer reports as refuting SHALL be accepted on
 - **AND** each theorem's statement is `¬ LHL.Holds LHL.Bench.Textbook.<Name>.spec LHL.Bench.Textbook.<Name>.program`, as in `tasks/textbook/statements.jsonl`
 
 #### Scenario: All 23 Textbook negatives refuted
-- **WHEN** `lake test` checks `tests/RefuteTextbook.lean`
+- **WHEN** `lake test` checks `tests/RefuteTextbook/*.lean`
 - **THEN** all 23 theorems check, and `bench/results/M2.json` records `textbook_not_ok: 23/23` with, per task, the counterexample, its total absolute value, the fuel, the witness tier used and the wall time
 
 #### Scenario: Benchmark refutations are axiom-clean

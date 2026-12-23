@@ -5,31 +5,6 @@ type: Decision
 
 Decisions proposed by the design of each OpenSpec change. None is accepted yet: each is accepted or rejected when its change is applied, then moved to [[decisions]].
 
-## VCs computed in ELPI, checked against vcj by defeq
-
-ELPI computes the verification conditions; Lean checks them against LHL's generator `LHL.Vcgen.vcj` by definitional equality before they are discharged.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
-
-## Opsem through a Safe rule library proved by BigStep inversion
-
-Opsem proofs go through a library of `Safe` rules proved by inverting `BigStep`, inlined for export, because the opsem scope excludes `WpD` and `Lib.Eval`.
-
-- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
-
-Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
-
-## Certificate split for VCGen
-
-For VCGen the certificate's table is used without `main`'s entry; `main` contributes only its invariants (the cuts passed to LHL are `[]`), and its spec is unused.
-
-- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
-- motivated_by:: [[decisions#Certificates hold no cuts]]
-
-Status: proposed, from `openspec/changes/m4-vcgen-opsem/design.md`.
-
 ## Charon JSON through one generic mapping
 
 Charon's JSON becomes ELPI terms through one generic mapping; translator clauses then match on those terms.
@@ -70,58 +45,13 @@ Spec helpers such as `ValsLen` and `ValsNth` are judgments in the LF signature, 
 
 Status: proposed, from `openspec/changes/r2-rust-translator/design.md`.
 
-## Rust WP written in Lean and proved sound
+## P1 plan revised after the editor review
 
-The Rust WP calculus is written in Lean and proved sound against the exported semantics, not exported from LF.
+P1's main baseline is the vcgen arm, run with and without LHL's cuts. Its hypotheses are restated so that each can fail, and its size test pairs each task with its VCGen reference.
 
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
+- motivated_by:: [[decisions#P1 evaluates both without and with an LLM]] {note: "refines the measures; replaces the 'unification unaided' share with failure causes and side goals by kind"}
+- motivated_by:: [[decisions#Certificates hold no cuts]] {note: "the cost of refusing cuts on chain n is now H3"}
 
-Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
+Status: proposed, from the 2026-12-16 editor review (`paper/p1/reviews/editor-2026-12-16.md`); listed in the paper's §5.5.
 
-## Functional evaluators proved equal to the relations
-
-Functional evaluators used by proofs are proved equal to the exported relations.
-
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
-
-Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
-
-## RsAnnots has the shape of LHL's Annots
-
-Rust certificates, `RsAnnots`, have the same shape as LHL's `Annots`: per function a contract, invariants and cuts in pre-order.
-
-- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
-
-Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
-
-## Symbolic values are eigenvariables
-
-In Rust proofs, symbolic values are eigenvariables (`pi`) inside states of concrete shape.
-
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
-
-Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
-
-## Contracts are data over trace events
-
-Assumed `std` contracts are data over trace events, each with a check, a check-iff lemma and a satisfiability lemma so it cannot be vacuous.
-
-- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
-
-Status: proposed, from `openspec/changes/r4-std-contracts/design.md`.
-
-## std conformance by recorded events
-
-`std` contracts are tested against events recorded from the real `std`; the real `std` wins.
-
-- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
-
-Status: proposed, from `openspec/changes/r4-std-contracts/design.md`.
-
-## Case-study crates chosen by criteria first
-
-The 2–3 case-study crates are chosen against written criteria before any work on them starts.
-
-- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
-
-Status: proposed, from `openspec/changes/r4-std-contracts/design.md`.
+The old H1 compared certificates with LHL's reference Hoare proofs, and none exist at `1cd8c69`: `refs/textbook/` holds opsem, vcgen and wp only. The old H2, and the old H1's "zero intermediate assertions", were true by construction. H4 targeted the weakest arm at five checks (hoare, 62.7 %) instead of vcgen (80.7 %). Accepting this needs new measurements in M3 and M5: chain n = 2…10 with tree, DAG and exported-script sizes; failure causes; side goals by kind; vcgen with and without cuts; Lean elaborations per `lh` check; frozen prompts.

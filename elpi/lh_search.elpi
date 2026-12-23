@@ -1,651 +1,544 @@
-% λHoare M2: counterexample search on the execution layer, and the refutation term.
-% Needs lh_ast, lh_reflect, lh_eval, lh_bigstep and lh_show accumulated first.
-% Untrusted: a find becomes a theorem only through LHL.Interp.not_holds_of_runRefutes, whose run
-% premise the kernel checks by `decide` (decisions#Refutation search with harvested constants).
-%
-% The search is a lazy stream of solutions, one JSON object per solution (lh.search.go), which
-% the Lean driver (LambdaHoare/Refute.lean) reads in order: a header, then per total absolute
-% value K a level marker and one object per candidate, then an end marker. The driver counts,
-% keeps the wall-clock limit, and stops at the first refuting candidate.
+% λHoare: the counterexample search of `lh_refute` (M2). Untrusted: it proposes an entry state, a
+% havoc oracle and a fuel; `LHL.Interp.not_holds_of_runRefutes` and the kernel's `decide` on
+% `LHL.Interp.run` make the proof. Runs go through the M1 mirror (`lh.run.main`) in oracle mode.
+% Needs lh_ast, lh_reflect, lh_eval, lh_bigstep, lh_show and lh_assn accumulated first.
+% The search is [[decisions#Refutation search with harvested constants]] with the amendment
+% [[decisions#Refutation search details]]. Never read an empty search as correctness.
 
-% ---- sorting and small list helpers ----------------------------------------------------------
+% -- small list utilities -------------------------------------------------------------------------
+% Stable insertion sort: `Before A B` holds when A must come before B.
 pred lh.sort i:(A -> A -> prop), i:list A, o:list A.
-lh.sort _ [] [] :- !.
-lh.sort _ [X] [X] :- !.
-lh.sort Le L S :- lh.halve L A B, lh.sort Le A SA, lh.sort Le B SB, lh.merge Le SA SB S.
-pred lh.halve i:list A, o:list A, o:list A.
-lh.halve [] [] [].
-lh.halve [X] [X] [].
-lh.halve [X, Y | L] [X | A] [Y | B] :- lh.halve L A B.
-pred lh.merge i:(A -> A -> prop), i:list A, i:list A, o:list A.
-lh.merge _ [] L L :- !.
-lh.merge _ L [] L :- !.
-lh.merge Le [X | Xs] [Y | Ys] [X | Zs] :- Le X Y, !, lh.merge Le Xs [Y | Ys] Zs.
-lh.merge Le Xs [Y | Ys] [Y | Zs] :- lh.merge Le Xs Ys Zs.
+lh.sort _ [] [].
+lh.sort P [X|Xs] R :- lh.sort P Xs R0, lh.sort.ins P X R0 R.
+pred lh.sort.ins i:(A -> A -> prop), i:A, i:list A, o:list A.
+lh.sort.ins _ X [] [X].
+lh.sort.ins P X [Y|Ys] [Y|R] :- P Y X, not (P X Y), !, lh.sort.ins P X Ys R.
+lh.sort.ins _ X Ys [X|Ys].
 
-% Lexicographic order on keys; a prefix comes first.
-pred lh.lex.le i:list int, i:list int.
-lh.lex.le [] _ :- !.
-lh.lex.le [X | _] [Y | _] :- X < Y, !.
-lh.lex.le [X | Xs] [X | Ys] :- lh.lex.le Xs Ys.
-
-% Remove duplicates, keeping first occurrences.
 pred lh.dedup i:list A, o:list A.
-lh.dedup L R :- lh.dedup.acc L [] R.
-pred lh.dedup.acc i:list A, i:list A, o:list A.
-lh.dedup.acc [] _ [].
-lh.dedup.acc [X | L] Seen R :- std.mem! Seen X, !, lh.dedup.acc L Seen R.
-lh.dedup.acc [X | L] Seen [X | R] :- lh.dedup.acc L [X | Seen] R.
+lh.dedup [] [].
+lh.dedup [X|Xs] R :- std.mem! Xs X, !, lh.dedup Xs R.
+lh.dedup [X|Xs] [X|R] :- lh.dedup Xs R.
 
-pred lh.fst i:pair A B, o:A.
-lh.fst (pr A _) A.
-pred lh.snd i:pair A B, o:B.
-lh.snd (pr _ B) B.
-pred lh.proc.body i:pair string lh.proc, o:lh.cmd.
-lh.proc.body (pr _ (proc.mk _ _ B)) B.
+pred lh.minlist i:list int, o:int.
+lh.minlist [X] X :- !.
+lh.minlist [X|Xs] M :- lh.minlist Xs M0, M is min X M0.
 
 pred lh.sum i:list int, o:int.
-lh.sum L S :- std.fold L 0 (x\ a\ b\ b is a + x) S.
+lh.sum [] 0.
+lh.sum [X|Xs] S :- lh.sum Xs S0, S is X + S0.
 
-% ---- the domain ----------------------------------------------------------------------------
-% Value order of the amendment to D6: by absolute value, the positive value first
-% (0 < 1 < -1 < 2 < -2 …).
-pred lh.search.vle i:int, i:int.
-lh.search.vle A B :- AA is abs A, AB is abs B, AA < AB, !.
-lh.search.vle A B :- AA is abs A, AB is abs B, AA = AB, A >= B.
+pred lh.abssum i:list int, o:int.
+lh.abssum [] 0.
+lh.abssum [X|Xs] S :- lh.abssum Xs S0, S is abs X + S0.
 
+pred lh.now o:int.
+lh.now Ms :- gettimeofday T, Ms is truncate (T * 1000.0).
+
+% -- atoms of a program: integer literals, BitVec widths, havoc ---------------------------------
+kind lh.atom type.
+type a.int int -> lh.atom.
+type a.width int -> lh.atom.
+type a.havoc lh.atom.
+
+pred lh.occ.e i:lh.expr, o:lh.atom.
+lh.occ.e (e.lit K) (a.int K).
+lh.occ.e (e.aread _ E) A :- lh.occ.e E A.
+lh.occ.e (e.ibin _ X Y) A :- (lh.occ.e X A ; lh.occ.e Y A).
+lh.occ.e (e.iun _ X) A :- lh.occ.e X A.
+lh.occ.e (e.bvlit W K) A :- (A = a.width W ; A = a.int K).
+lh.occ.e (e.bvcast W X) A :- (A = a.width W ; lh.occ.e X A).
+lh.occ.e (e.bvscast W X) A :- (A = a.width W ; lh.occ.e X A).
+lh.occ.e (e.bvun W _ X) A :- (A = a.width W ; lh.occ.e X A).
+lh.occ.e (e.bvbin W _ X Y) A :- (A = a.width W ; lh.occ.e X A ; lh.occ.e Y A).
+pred lh.occ.b i:lh.bexpr, o:lh.atom.
+lh.occ.b (b.icmp _ X Y) A :- (lh.occ.e X A ; lh.occ.e Y A).
+lh.occ.b (b.bvcmp W _ X Y) A :- (A = a.width W ; lh.occ.e X A ; lh.occ.e Y A).
+lh.occ.b (b.not X) A :- lh.occ.b X A.
+lh.occ.b (b.and X Y) A :- (lh.occ.b X A ; lh.occ.b Y A).
+lh.occ.b (b.or X Y) A :- (lh.occ.b X A ; lh.occ.b Y A).
+pred lh.occ.c i:lh.cmd, o:lh.atom.
+lh.occ.c (c.lassign _ E) A :- lh.occ.e E A.
+lh.occ.c (c.gassign _ E) A :- lh.occ.e E A.
+lh.occ.c (c.store _ I E) A :- (lh.occ.e I A ; lh.occ.e E A).
+lh.occ.c (c.havocl _) a.havoc.
+lh.occ.c (c.havocg _) a.havoc.
+lh.occ.c (c.assert B) A :- lh.occ.b B A.
+lh.occ.c (c.assume B) A :- lh.occ.b B A.
+lh.occ.c (c.retv E) A :- lh.occ.e E A.
+lh.occ.c (c.call _ Es) A :- std.mem Es E, lh.occ.e E A.
+lh.occ.c (c.lcall _ _ Es) A :- std.mem Es E, lh.occ.e E A.
+lh.occ.c (c.seq X Y) A :- (lh.occ.c X A ; lh.occ.c Y A).
+lh.occ.c (c.ite B X Y) A :- (lh.occ.b B A ; lh.occ.c X A ; lh.occ.c Y A).
+lh.occ.c (c.while B X) A :- (lh.occ.b B A ; lh.occ.c X A).
+pred lh.occ.prog i:lh.prog, o:lh.atom.
+lh.occ.prog (prog.mk _ Ds _ _) A :- std.mem Ds (pr _ E), lh.occ.e E A.
+lh.occ.prog (prog.mk _ _ Ps _) A :- std.mem Ps (pr _ (proc.mk _ _ C)), lh.occ.c C A.
+
+% A size expression is free when it reads a global input.
+pred lh.search.free i:lh.expr.
+lh.search.free (e.gvar _) :- !.
+lh.search.free (e.aread _ E) :- lh.search.free E, !.
+lh.search.free (e.ibin _ X Y) :- (lh.search.free X ; lh.search.free Y), !.
+lh.search.free (e.iun _ X) :- lh.search.free X, !.
+lh.search.free (e.bvcast _ X) :- lh.search.free X, !.
+lh.search.free (e.bvscast _ X) :- lh.search.free X, !.
+lh.search.free (e.bvun _ _ X) :- lh.search.free X, !.
+lh.search.free (e.bvbin _ _ X Y) :- (lh.search.free X ; lh.search.free Y), !.
+
+% The longest havoc oracle tried: the number of havoc commands when each runs at most once (none
+% under a loop, none in a callee), else 4.
+pred lh.search.havocmax i:lh.prog, i:list lh.atom, o:int.
+lh.search.havocmax (prog.mk _ _ Ps M) Atoms K :-
+  std.filter Atoms (a\ a = a.havoc) Hs, std.length Hs N,
+  (N = 0, !, K = 0
+  ; std.mem Ps (pr P (proc.mk _ _ C)), not (P = M), lh.occ.c C a.havoc, !, K = 4
+  ; std.mem Ps (pr M (proc.mk _ _ C)), lh.search.hloop C, !, K = 4
+  ; K = N).
+pred lh.search.hloop i:lh.cmd.
+lh.search.hloop (c.while _ C) :- lh.occ.c C a.havoc, !.
+lh.search.hloop (c.seq X Y) :- (lh.search.hloop X ; lh.search.hloop Y), !.
+lh.search.hloop (c.ite _ X Y) :- (lh.search.hloop X ; lh.search.hloop Y), !.
+
+% -- the domain ---------------------------------------------------------------------------------
 /* @tg: implements:: [[openspec:lh-refute#Search domain with harvested constants]] */
-% lh.search.domain ProgConsts SpecConsts Widths Dom: -3..3, every constant c and c ± 1, and for
-% each BitVec width w: 0, 1, -1, 2^(w-1)-1, -2^(w-1), 2^w-1; deduplicated, in value order.
+% Program constants come from the reflected AST, spec constants from the unfolded `pre` and
+% `post` (lh_assn.elpi). Domain: -3..3, each constant and its neighbours, and for every BitVec
+% width w: 0, ±1, 2^(w-1)-1, -2^(w-1), 2^w-1. Ordered 0, 1, -1, 2, -2, … (smaller |v| first,
+% the positive value first on a tie).
 pred lh.search.domain i:list int, i:list int, i:list int, o:list int.
-lh.search.domain PC SC Ws Dom :-
-  std.iota 7 I7, std.map I7 (x\ y\ y is x - 3) Base,
-  std.append PC SC Cs,
-  std.map Cs (c\ l\ sigma A\ sigma B\ A is c - 1, B is c + 1, l = [c, A, B]) Ns, std.flatten Ns NC,
-  std.map Ws lh.search.bv.bounds Bs, std.flatten Bs BC,
-  std.flatten [Base, NC, BC] All, lh.dedup All D0, lh.sort lh.search.vle D0 Dom.
-pred lh.search.bv.bounds i:int, o:list int.
-lh.search.bv.bounds W [0, 1, -1, Max, Min, UMax] :-
-  W1 is W - 1, lh.pow2 W1 H, lh.pow2 W F, Max is H - 1, Min is 0 - H, UMax is F - 1.
+lh.search.domain PI SI Ws D :-
+  std.append PI SI Cs,
+  std.map Cs (c\ l\ sigma A\ sigma B\ A is c - 1, B is c + 1, l = [A, c, B]) Ns,
+  std.map Ws (w\ l\ sigma W1\ sigma H\ sigma F\ sigma A\ sigma B\ sigma C\
+      W1 is w - 1, lh.pow2 W1 H, lh.pow2 w F, A is H - 1, B is 0 - H, C is F - 1,
+      M1 is 0 - 1, l = [0, 1, M1, A, B, C]) Bs,
+  std.map [3, 2, 1] (x\ y\ y is 0 - x) Neg,
+  std.append Neg [0, 1, 2, 3] Base,
+  std.flatten [Base | Ns] L0, std.flatten [L0 | Bs] L1,
+  lh.dedup L1 L2, lh.sort lh.search.before L2 D.
+pred lh.search.before i:int, i:int.
+lh.search.before A B :- abs A < abs B, !.
+lh.search.before A B :- AA is abs A, AB is abs B, AA = AB, A > B.
 
-% Constants of the program: every integer literal (Expr.lit, and the value of Expr.bvLit).
-pred lh.search.prog.consts i:lh.prog, o:list int, o:list int.
-lh.search.prog.consts (prog.mk _ Ds Ps _) Cs Ws :-
-  std.map Ds lh.snd Es, lh.pc.es Es C1 W1,
-  std.map Ps lh.proc.body Bs, lh.pc.cs Bs C2 W2,
-  std.append C1 C2 Cs, std.append W1 W2 Ws.
-pred lh.pc.cs i:list lh.cmd, o:list int, o:list int.
-lh.pc.cs [] [] [].
-lh.pc.cs [B | Bs] C W :- lh.pc.c B C1 W1, lh.pc.cs Bs C2 W2, std.append C1 C2 C, std.append W1 W2 W.
-pred lh.pc.es i:list lh.expr, o:list int, o:list int.
-lh.pc.es [] [] [].
-lh.pc.es [E | Es] C W :- lh.pc.e E C1 W1, lh.pc.es Es C2 W2, std.append C1 C2 C, std.append W1 W2 W.
-pred lh.pc.e i:lh.expr, o:list int, o:list int.
-lh.pc.e (e.lit K) [K] [] :- !.
-lh.pc.e (e.lvar _) [] [] :- !.
-lh.pc.e (e.gvar _) [] [] :- !.
-lh.pc.e (e.aread _ I) C W :- !, lh.pc.e I C W.
-lh.pc.e (e.ibin _ A B) C W :- !, lh.pc.es [A, B] C W.
-lh.pc.e (e.iun _ A) C W :- !, lh.pc.e A C W.
-lh.pc.e (e.bvlit Wd K) [K] [Wd] :- !.
-lh.pc.e (e.bvcast Wd A) C [Wd | W] :- !, lh.pc.e A C W.
-lh.pc.e (e.bvscast Wd A) C [Wd | W] :- !, lh.pc.e A C W.
-lh.pc.e (e.bvun Wd _ A) C [Wd | W] :- !, lh.pc.e A C W.
-lh.pc.e (e.bvbin Wd _ A B) C [Wd | W] :- !, lh.pc.es [A, B] C W.
-pred lh.pc.b i:lh.bexpr, o:list int, o:list int.
-lh.pc.b b.tt [] [] :- !.
-lh.pc.b b.ff [] [] :- !.
-lh.pc.b (b.icmp _ A B) C W :- !, lh.pc.es [A, B] C W.
-lh.pc.b (b.bvcmp Wd _ A B) C [Wd | W] :- !, lh.pc.es [A, B] C W.
-lh.pc.b (b.not A) C W :- !, lh.pc.b A C W.
-lh.pc.b (b.and A B) C W :- !, lh.pc.b2 A B C W.
-lh.pc.b (b.or A B) C W :- !, lh.pc.b2 A B C W.
-pred lh.pc.b2 i:lh.bexpr, i:lh.bexpr, o:list int, o:list int.
-lh.pc.b2 A B C W :- lh.pc.b A C1 W1, lh.pc.b B C2 W2, std.append C1 C2 C, std.append W1 W2 W.
-pred lh.pc.c i:lh.cmd, o:list int, o:list int.
-lh.pc.c c.skip [] [] :- !.
-lh.pc.c (c.lassign _ E) C W :- !, lh.pc.e E C W.
-lh.pc.c (c.gassign _ E) C W :- !, lh.pc.e E C W.
-lh.pc.c (c.store _ I E) C W :- !, lh.pc.es [I, E] C W.
-lh.pc.c (c.havocl _) [] [] :- !.
-lh.pc.c (c.havocg _) [] [] :- !.
-lh.pc.c (c.assert B) C W :- !, lh.pc.b B C W.
-lh.pc.c (c.assume B) C W :- !, lh.pc.b B C W.
-lh.pc.c c.ret [] [] :- !.
-lh.pc.c (c.retv E) C W :- !, lh.pc.e E C W.
-lh.pc.c (c.call _ Es) C W :- !, lh.pc.es Es C W.
-lh.pc.c (c.lcall _ _ Es) C W :- !, lh.pc.es Es C W.
-lh.pc.c (c.seq A B) C W :- !, lh.pc.c2 A B C W.
-lh.pc.c (c.ite G A B) C W :- !, lh.pc.b G C0 W0, lh.pc.c2 A B C1 W1,
-  std.append C0 C1 C, std.append W0 W1 W.
-lh.pc.c (c.while G B) C W :- !, lh.pc.b G C0 W0, lh.pc.c B C1 W1,
-  std.append C0 C1 C, std.append W0 W1 W.
-pred lh.pc.c2 i:lh.cmd, i:lh.cmd, o:list int, o:list int.
-lh.pc.c2 A B C W :- lh.pc.c A C1 W1, lh.pc.c B C2 W2, std.append C1 C2 C, std.append W1 W2 W.
+pred lh.asc i:int, i:int.
+lh.asc A B :- A < B.
 
-% Constants of the spec: the Int and Nat literals of `pre` and `post`, following the spec's own
-% definitions (constants under Prefix), each unfolded once with lean.whnf. Literals behind other
-% definitions are not harvested (amendment point 4).
-kind lh.hv type.
-type hv list string -> list int -> lh.hv.
-pred lh.search.spec.consts i:string, i:term, o:list int.
-lh.search.spec.consts Prefix T Cs :- lean.whnf T T1, lh.hv.t Prefix T1 (hv [] []) (hv _ Cs0), std.rev Cs0 Cs.
-pred lh.hv.numty i:term.
-lh.hv.numty (const C _) :- lean.name->string C N, (N = "Int" ; N = "Nat"), !.
-pred lh.hv.t i:string, i:term, i:lh.hv, o:lh.hv.
-lh.hv.t _ (app (const C _) [Ty, lit (nat K), _]) (hv V A) (hv V [K | A]) :-
-  lean.name->string C "OfNat.ofNat", lh.hv.numty Ty, !.
-lh.hv.t _ (app (const C _) [Ty, _, app (const O _) [_, lit (nat K), _]]) (hv V A) (hv V [N | A]) :-
-  lean.name->string C "Neg.neg", lean.name->string O "OfNat.ofNat", lh.hv.numty Ty, !, N is 0 - K.
-lh.hv.t P (app H Args) S0 S :- !, lh.hv.t P H S0 S1, lh.hv.ts P Args S1 S.
-lh.hv.t P (fun _ _ F) S0 S :- !, pi x\ lh.hv.t P (F x) S0 S.
-lh.hv.t P (forall _ T F) S0 S :- !, lh.hv.t P T S0 S1, pi x\ lh.hv.t P (F x) S1 S.
-lh.hv.t P (let _ _ V F) S0 S :- !, lh.hv.t P V S0 S1, pi x\ lh.hv.t P (F x) S1 S.
-lh.hv.t P (proj _ _ T) S0 S :- !, lh.hv.t P T S0 S.
-lh.hv.t P (mdata _ T) S0 S :- !, lh.hv.t P T S0 S.
-lh.hv.t P (const C L) (hv V A) S :-
-  lean.name->string C N, lh.hv.inns P N, not (std.mem! V N), !,
-  lean.whnf (const C L) T1, lh.hv.unfolded P (const C L) T1 (hv [N | V] A) S.
-lh.hv.t _ _ S S.
-pred lh.hv.unfolded i:string, i:term, i:term, i:lh.hv, o:lh.hv.
-lh.hv.unfolded _ T T S S :- !.
-lh.hv.unfolded P _ T1 S0 S :- lh.hv.t P T1 S0 S.
-pred lh.hv.ts i:string, i:list term, i:lh.hv, o:lh.hv.
-lh.hv.ts _ [] S S.
-lh.hv.ts P [T | Ts] S0 S :- lh.hv.t P T S0 S1, lh.hv.ts P Ts S1 S.
-% N is in namespace P (P = "" follows nothing).
-pred lh.hv.inns i:string, i:string.
-lh.hv.inns P N :- not (P = ""), PD is P ^ ".", L is size PD, NL is size N, NL > L,
-  Pre is substring N 0 L, Pre = PD.
+% `{-3, …, 3} ∪ {99, 100, 101}`: the values outside -3..3, ascending.
+pred lh.search.show.domain i:list int, o:string.
+lh.search.show.domain D S :-
+  std.filter D (x\ abs x > 3) Ex0, lh.sort lh.asc Ex0 Ex,
+  (Ex = [], !, S = "{-3, …, 3}"
+  ; std.map Ex (x\ y\ y is int_to_string x) Ss, std.string.concat ", " Ss S0,
+    S is "{-3, …, 3} ∪ {" ^ S0 ^ "}").
 
-% ---- preconditions reflected into decidable connectives ---------------------------------------
-% A precondition `fun σ => S.pre σ` is applied to the opaque marker entryMark and read into
-% connectives over σ.gv / σ.lv / (σ.arr a).length and literals; unknown heads are unfolded
-% with lean.whnf. Anything else fails, and the driver decides `pre` in Lean instead.
-kind lh.fm type.
-type fm.true lh.fm.
-type fm.false lh.fm.
-type fm.and lh.fm -> lh.fm -> lh.fm.
-type fm.or lh.fm -> lh.fm -> lh.fm.
-type fm.not lh.fm -> lh.fm.
-type fm.imp lh.fm -> lh.fm -> lh.fm.
-type fm.cmp string -> lh.ie -> lh.ie -> lh.fm.
-kind lh.ie type.
-type ie.lit int -> lh.ie.
-type ie.gv string -> lh.ie.
-type ie.lv string -> lh.ie.
-type ie.len string -> lh.ie.
-type ie.add lh.ie -> lh.ie -> lh.ie.
-type ie.sub lh.ie -> lh.ie -> lh.ie.
-type ie.nsub lh.ie -> lh.ie -> lh.ie.
-type ie.mul lh.ie -> lh.ie -> lh.ie.
-type ie.neg lh.ie -> lh.ie.
-type ie.tonat lh.ie -> lh.ie.
+pred lh.search.show.set i:list int, o:string.
+lh.search.show.set L S :-
+  lh.dedup L L0, lh.sort lh.asc L0 L1,
+  std.map L1 (x\ y\ y is int_to_string x) Ss, std.string.concat ", " Ss S0, S is "{" ^ S0 ^ "}".
 
-pred lh.search.marker o:term.
-lh.search.marker (const N []) :- lean.string->name "LambdaHoare.Refute.entryMark" N.
-
-/* @tg: implements:: [[openspec:lh-refute#Precondition filtering]] */
-pred lh.search.pre.reflect i:term, o:lh.fm.
-lh.search.pre.reflect T Fm :- lh.search.marker M, lh.search.apply T M B, lh.fm.of B Fm.
-% T applied to M (the elaborator may have eta-reduced `fun σ => S.pre σ`).
-pred lh.search.apply i:term, i:term, o:term.
-lh.search.apply (fun _ _ F) M (F M) :- !.
-lh.search.apply (app H As) M (app H As1) :- !, std.append As [M] As1.
-lh.search.apply T M (app T [M]).
-pred lh.fm.of i:term, o:lh.fm.
-lh.fm.of (mdata _ T) Fm :- !, lh.fm.of T Fm.
-lh.fm.of T Fm :- lh.reflect.split T H Args, lh.fm.h H Args Fm, !.
-lh.fm.of (forall _ A F) (fm.imp FA FB) :- !, F = (x\ B), lh.fm.of A FA, lh.fm.of B FB.
-lh.fm.of T Fm :- lh.unfold.head T T1, !, lh.fm.of T1 Fm.
-
-% Unfold the head constant once (definition, or structure projection of a constructor), then
-% beta-reduce: unlike lean.whnf it stops before unfolding instances such as LE.le.
-pred lh.unfold.head i:term, o:term.
-lh.unfold.head (app (const C L) Args) R :- lean.whnf (const C L) V, not (V = const C L), !,
-  lh.beta V Args R0, lh.reduce.proj R0 R.
-lh.unfold.head (const C L) V :- lean.whnf (const C L) V, not (V = const C L).
-pred lh.beta i:term, i:list term, o:term.
-lh.beta T [] T :- !.
-lh.beta (fun _ _ F) [A | As] R :- !, lh.beta (F A) As R.
-lh.beta (app H Bs) As (app H Cs) :- !, std.append Bs As Cs.
-lh.beta T As (app T As).
-% `proj S i T` of a constructor application (structures without parameters, such as LHL.Spec).
-pred lh.reduce.proj i:term, o:term.
-lh.reduce.proj (proj _ I T) R :- !, lean.whnf T (app (const _ _) Fs), std.nth I Fs R.
-lh.reduce.proj (app (proj _ I T) As) R :- !, lean.whnf T (app (const _ _) Fs), std.nth I Fs F, lh.beta F As R.
-lh.reduce.proj T T.
-pred lh.fm.h i:string, i:list term, o:lh.fm.
-lh.fm.h "True" [] fm.true.
-lh.fm.h "False" [] fm.false.
-lh.fm.h "And" [A, B] (fm.and FA FB) :- lh.fm.of A FA, lh.fm.of B FB.
-lh.fm.h "Or" [A, B] (fm.or FA FB) :- lh.fm.of A FA, lh.fm.of B FB.
-lh.fm.h "Not" [A] (fm.not FA) :- lh.fm.of A FA.
-lh.fm.h "LE.le" [Ty, _, A, B] (fm.cmp "le" IA IB) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-lh.fm.h "LT.lt" [Ty, _, A, B] (fm.cmp "lt" IA IB) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-lh.fm.h "GE.ge" [Ty, _, A, B] (fm.cmp "le" IB IA) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-lh.fm.h "GT.gt" [Ty, _, A, B] (fm.cmp "lt" IB IA) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-lh.fm.h "Eq" [Ty, A, B] (fm.cmp "eq" IA IB) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-lh.fm.h "Ne" [Ty, A, B] (fm.not (fm.cmp "eq" IA IB)) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-pred lh.ie.of i:term, o:lh.ie.
-lh.ie.of T I :- lh.reflect.split T H Args, lh.ie.h H Args I, !.
-pred lh.ie.h i:string, i:list term, o:lh.ie.
-lh.ie.h "OfNat.ofNat" [Ty, lit (nat K), _] (ie.lit K) :- lh.hv.numty Ty.
-lh.ie.h "Neg.neg" [_, _, A] (ie.neg I) :- lh.ie.of A I.
-lh.ie.h "HAdd.hAdd" [Ty, _, _, _, A, B] (ie.add IA IB) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-lh.ie.h "HSub.hSub" [Ty, _, _, _, A, B] (ie.nsub IA IB) :-
-  Ty = const C _, lean.name->string C "Nat", !, lh.ie.of A IA, lh.ie.of B IB.
-lh.ie.h "HSub.hSub" [Ty, _, _, _, A, B] (ie.sub IA IB) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-lh.ie.h "HMul.hMul" [Ty, _, _, _, A, B] (ie.mul IA IB) :- lh.hv.numty Ty, lh.ie.of A IA, lh.ie.of B IB.
-lh.ie.h "LHL.State.gv" [M, N] (ie.gv X) :- lh.search.marker M, lh.reflect.name "LHL.GVar" N X.
-lh.ie.h "LHL.State.lv" [M, N] (ie.lv X) :- lh.search.marker M, lh.reflect.name "LHL.Var" N X.
-lh.ie.h "List.length" [_, A] (ie.len X) :-
-  A = app (const C _) [M, N], lean.name->string C "LHL.State.arr", lh.search.marker M,
-  lh.reflect.name "LHL.GAVar" N X.
-lh.ie.h "Int.toNat" [A] (ie.tonat I) :- lh.ie.of A I.
-lh.ie.h "Nat.cast" [_, _, A] I :- lh.ie.of A I.
-lh.ie.h "Int.ofNat" [A] I :- lh.ie.of A I.
-
-pred lh.fm.holds i:lh.fm, i:lh.state.
-lh.fm.holds fm.true _.
-lh.fm.holds (fm.and A B) S :- lh.fm.holds A S, lh.fm.holds B S.
-lh.fm.holds (fm.or A B) S :- (lh.fm.holds A S, ! ; lh.fm.holds B S).
-lh.fm.holds (fm.not A) S :- not (lh.fm.holds A S).
-lh.fm.holds (fm.imp A B) S :- (not (lh.fm.holds A S), ! ; lh.fm.holds B S).
-lh.fm.holds (fm.cmp Op A B) S :- lh.ie.val A S VA, lh.ie.val B S VB, lh.fm.cmp Op VA VB.
-pred lh.fm.cmp i:string, i:int, i:int.
-lh.fm.cmp "le" A B :- A =< B.
-lh.fm.cmp "lt" A B :- A < B.
-lh.fm.cmp "eq" A A.
-pred lh.ie.val i:lh.ie, i:lh.state, o:int.
-lh.ie.val (ie.lit K) _ K.
-lh.ie.val (ie.gv X) S V :- lh.st.glob S X V.
-lh.ie.val (ie.lv X) S V :- lh.st.loc S X V.
-lh.ie.val (ie.len X) S V :- lh.st.arr S X L, std.length L V.
-lh.ie.val (ie.add A B) S V :- lh.ie.val A S VA, lh.ie.val B S VB, V is VA + VB.
-lh.ie.val (ie.sub A B) S V :- lh.ie.val A S VA, lh.ie.val B S VB, V is VA - VB.
-lh.ie.val (ie.nsub A B) S V :- lh.ie.val A S VA, lh.ie.val B S VB, V is max 0 (VA - VB).
-lh.ie.val (ie.mul A B) S V :- lh.ie.val A S VA, lh.ie.val B S VB, V is VA * VB.
-lh.ie.val (ie.neg A) S V :- lh.ie.val A S VA, V is 0 - VA.
-lh.ie.val (ie.tonat A) S V :- lh.ie.val A S VA, V is max 0 VA.
-
-% ---- havoc bound, sizes, schedule ---------------------------------------------------------------
-% The most havoc choices any run can make: havocs in main and (to depth 8) its callees; a havoc
-% under a loop or deeper recursion is unbounded (-1), and only the wall-clock limit ends the search.
-pred lh.search.havocs i:lh.prog, o:int.
-lh.search.havocs (prog.mk _ _ Ps M) H :-
-  lh.find.proc Ps M (some (proc.mk _ _ B)), lh.hc.c Ps 8 B H, !.
-lh.search.havocs (prog.mk _ _ Ps M) 0 :- not (lh.find.proc Ps M (some _)), !.
-lh.search.havocs _ -1.
-pred lh.hc.c i:list (pair string lh.proc), i:int, i:lh.cmd, o:int.
-lh.hc.c _ _ (c.havocl _) 1 :- !.
-lh.hc.c _ _ (c.havocg _) 1 :- !.
-lh.hc.c Ps D (c.seq A B) N :- !, lh.hc.c Ps D A NA, lh.hc.c Ps D B NB, N is NA + NB.
-lh.hc.c Ps D (c.ite _ A B) N :- !, lh.hc.c Ps D A NA, lh.hc.c Ps D B NB, N is max NA NB.
-lh.hc.c Ps D (c.while _ B) 0 :- !, lh.hc.c Ps D B 0.
-lh.hc.c Ps D (c.call P _) N :- !, lh.hc.callee Ps D P N.
-lh.hc.c Ps D (c.lcall _ P _) N :- !, lh.hc.callee Ps D P N.
-lh.hc.c _ _ _ 0.
-pred lh.hc.callee i:list (pair string lh.proc), i:int, i:string, o:int.
-lh.hc.callee Ps _ P 0 :- not (lh.find.proc Ps P (some _)), !.
-lh.hc.callee Ps D P N :- D > 0, D1 is D - 1, lh.find.proc Ps P (some (proc.mk _ _ B)), lh.hc.c Ps D1 B N.
-
-% Fuel schedule 100 → 1000 → 10000, each capped at the configured fuel (amendment point 3).
-pred lh.search.schedule i:int, o:list int.
-lh.search.schedule Cap S :-
-  std.map [100, 1000, 10000] (x\ y\ y is min x Cap) S0, lh.dedup S0 S.
-
-% An expression reads a global (its array size is then free: lengths 0..4).
-pred lh.search.reads.global i:lh.expr.
-lh.search.reads.global (e.gvar _) :- !.
-lh.search.reads.global (e.aread _ I) :- !, lh.search.reads.global I.
-lh.search.reads.global (e.ibin _ A B) :- (lh.search.reads.global A, ! ; lh.search.reads.global B), !.
-lh.search.reads.global (e.iun _ A) :- !, lh.search.reads.global A.
-lh.search.reads.global (e.bvcast _ A) :- !, lh.search.reads.global A.
-lh.search.reads.global (e.bvscast _ A) :- !, lh.search.reads.global A.
-lh.search.reads.global (e.bvun _ _ A) :- !, lh.search.reads.global A.
-lh.search.reads.global (e.bvbin _ _ A B) :- (lh.search.reads.global A, ! ; lh.search.reads.global B).
-
-% Largest total absolute value any candidate can have, or -1 when unbounded.
-pred lh.search.maxcost i:lh.prog, i:list int, i:int, o:int.
-lh.search.maxcost _ _ H -1 :- H < 0, !.
-lh.search.maxcost (prog.mk Is Ds _ _) Dom H Max :-
-  std.map Dom (x\ y\ y is abs x) Abs, std.fold Abs 0 (x\ a\ b\ b is max a x) MA,
-  lh.dedup Is Is1, std.length Is1 NG,
-  lh.first.bindings Ds Ds1,
-  std.map Ds1 lh.search.maxlen Ls,
-  lh.sum Ls LT, Max is (NG + LT + H) * MA.
-
-pred lh.search.maxlen i:pair string lh.expr, o:int.
-lh.search.maxlen (pr _ E) 4 :- lh.search.reads.global E, !.
-lh.search.maxlen (pr _ E) N :- lh.eval E (st [] [] []) R, lh.size.of R N.
-
-% ---- candidates ---------------------------------------------------------------------------------
-% cand Cost Key Globals Arrays: Key orders equal totals (amendment point 1): total array length,
-% then globals, then array elements, by their positions in the domain.
-kind lh.cand type.
-type cand int -> list int -> list (pair string int) -> list (pair string (list int)) -> lh.cand.
-pred lh.search.cand.le i:lh.cand, i:lh.cand.
-lh.search.cand.le (cand _ K1 _ _) (cand _ K2 _ _) :- lh.lex.le K1 K2.
-
-% Values with absolute value at most B, in domain order, and the budget left.
-pred lh.search.pick i:list int, i:int, o:int, o:int.
-lh.search.pick Dom B V B1 :- std.mem Dom V, A is abs V, A =< B, B1 is B - A.
-pred lh.search.fill i:list int, i:int, i:int, o:list int, o:int.
-lh.search.fill _ 0 B [] B :- !.
-lh.search.fill Dom N B [V | Vs] B2 :- lh.search.pick Dom B V B1, N1 is N - 1, lh.search.fill Dom N1 B1 Vs B2.
-pred lh.search.idx i:list int, i:int, o:int.
-lh.search.idx Dom V I :- lh.search.idx.acc Dom V 0 I.
-pred lh.search.idx.acc i:list int, i:int, i:int, o:int.
-lh.search.idx.acc [V | _] V I I :- !.
-lh.search.idx.acc [_ | L] V I0 I :- I1 is I0 + 1, lh.search.idx.acc L V I1 I.
-
-% A candidate of total K (H = 0: exactly K; with havocs: at most K, the rest left to havocs).
-pred lh.search.cand i:list string, i:list (pair string lh.expr), i:list int, i:int, i:int, o:lh.cand.
-lh.search.cand Is Ds Dom H K (cand C Key Gs As) :-
-  std.length Is NG, lh.search.fill Dom NG K GVs R1,
-  std.zip Is GVs Gs,
-  lh.search.sizes Ds (st Gs [] []) Szs,
-  lh.search.arrays Dom Szs R1 As R2,
-  lh.search.exact H R2,
-  C is K - R2,
-  std.map Szs lh.snd Lens, lh.sum Lens LT,
-  std.map GVs (lh.search.idx Dom) GI,
-  std.map As lh.snd AVs, std.flatten AVs AV, std.map AV (lh.search.idx Dom) AI,
-  std.flatten [[LT], GI, AI] Key.
-pred lh.search.sizes i:list (pair string lh.expr), i:lh.state, o:list (pair string int).
-lh.search.sizes Ds S0 Szs :- lh.first.bindings Ds Ds1, std.map Ds1 (lh.search.size S0) Szs.
-pred lh.search.size i:lh.state, i:pair string lh.expr, o:pair string int.
-lh.search.size S0 (pr X E) (pr X N) :- lh.eval E S0 R, lh.size.of R N, lh.search.free.ok E N.
-% A free length (read from a global) stays in 0..4 (amendment point 2).
-pred lh.search.free.ok i:lh.expr, i:int.
-lh.search.free.ok E N :- lh.search.reads.global E, !, N =< 4.
-lh.search.free.ok _ _.
-% Without havocs a candidate's own values make the whole total.
-pred lh.search.exact i:int, i:int.
-lh.search.exact 0 R :- !, R = 0.
-lh.search.exact _ _.
-pred lh.search.arrays i:list int, i:list (pair string int), i:int, o:list (pair string (list int)), o:int.
-lh.search.arrays _ [] B [] B.
-lh.search.arrays Dom [pr X N | Szs] B [pr X Vs | As] B2 :-
-  lh.search.fill Dom N B Vs B1, lh.search.arrays Dom Szs B1 As B2.
-
+% -- candidates ---------------------------------------------------------------------------------
 /* @tg: implements:: [[openspec:lh-refute#Minimal-first candidate order and fuel deepening]] */
-% The candidates of level K, sorted by their keys.
-pred lh.search.entries i:lh.prog, i:list int, i:int, i:int, o:list lh.cand.
-lh.search.entries (prog.mk Is Ds _ _) Dom H K Es :-
-  lh.dedup Is Is1,
-  std.findall (lh.search.cand Is1 Ds Dom H K _) Sols,
-  std.map Sols lh.search.cand.of Cs,
-  lh.sort lh.search.cand.le Cs Es.
+% A level B holds the candidates of total absolute value exactly B (global inputs, array
+% elements, havoc choices; array lengths are not counted). One value is picked from the domain
+% under the remaining budget, or the smallest value over it is reported as `over D`: the total
+% B + D of a later level. The next level is the least such total, so no total is skipped and no
+% candidate is tried twice.
+kind lh.pick type.
+type val int -> int -> lh.pick.   % value, budget left
+type over int -> lh.pick.         % excess over the level
 
-pred lh.search.cand.of i:prop, o:lh.cand.
-lh.search.cand.of (lh.search.cand _ _ _ _ _ C) C.
-pred lh.search.out.of i:prop, o:lh.outcome.
-lh.search.out.of (lh.run.main _ _ _ _ O _) O.
+pred lh.search.pick i:list int, i:int, o:lh.pick.
+lh.search.pick [V|_] R (val V R1) :- A is abs V, A =< R, R1 is R - A.
+lh.search.pick [V|Vs] R P :- A is abs V, A =< R, lh.search.pick Vs R P.
+lh.search.pick [V|_] R (over D) :- A is abs V, A > R, D is A - R.
 
-% Havoc choices during a search: values of the domain within the remaining budget, recorded.
-type srch list int -> int -> list int -> lh.oracle.   % domain, budget left, choices (reversed)
-lh.havoc.choose (srch Dom B R) V (srch Dom B1 [V | R]) :- lh.search.pick Dom B V B1.
+% An input vector: globals (declaration order), arrays with their contents, the budget left for
+% havoc choices and the total array length; or `inover T`, a total of a later level.
+kind lh.inp type.
+type inp list (pair string int) -> list (pair string (list int)) -> int -> int -> lh.inp.
+type inover int -> lh.inp.
 
-% Every run of an entry at the first fuel level where none runs out of fuel (or the last).
-pred lh.search.paths i:lh.prog, i:list int, i:list int, i:lh.state, i:int, o:int, o:list lh.outcome.
-lh.search.paths Prog Dom [F | Fs] S0 B Fuel Os :-
-  std.findall (lh.run.main Prog F S0 (srch Dom B []) _ _) Sols,
-  std.map Sols lh.search.out.of Os0,
-  lh.search.paths.k Os0 Fs Prog Dom F S0 B Fuel Os.
-pred lh.search.paths.k i:list lh.outcome, i:list int, i:lh.prog, i:list int, i:int, i:lh.state, i:int, o:int, o:list lh.outcome.
-lh.search.paths.k Os [] _ _ F _ _ F Os :- !.
-lh.search.paths.k Os _ _ _ F _ _ F Os :- not (std.mem! Os o.out_of_fuel), !.
-lh.search.paths.k _ Fs Prog Dom _ S0 B Fuel Os :- lh.search.paths Prog Dom Fs S0 B Fuel Os.
+pred lh.search.input i:list int, i:list string, i:list (pair string lh.expr), i:int, o:lh.inp.
+lh.search.input Dom Gs Ds B I :- lh.search.globals Dom Gs Ds B B [] I.
 
-% ---- the stream ---------------------------------------------------------------------------------
-kind lh.pm type.
-type pm.elpi lh.fm -> lh.pm.
-type pm.lean lh.pm.
-pred lh.search.pm i:term, o:lh.pm.
-lh.search.pm PreF (pm.elpi F) :- lh.search.pre.reflect PreF F, !.
-lh.search.pm _ pm.lean.
+pred lh.search.globals i:list int, i:list string, i:list (pair string lh.expr), i:int, i:int,
+  i:list (pair string int), o:lh.inp.
+lh.search.globals Dom [] Ds B R Acc I :-
+  std.rev Acc G, lh.search.sizes Ds (st G [] []) Ns, lh.first.bindings Ns Ns1,
+  std.map Ns1 (p\ n\ sigma X\ p = pr X n) Lens, lh.sum Lens Lt,
+  lh.search.arrays Dom Ns1 B R [] G Lt I.
+lh.search.globals Dom [X|Xs] Ds B R Acc I :-
+  lh.search.pick Dom R P, lh.search.globals.k P Dom X Xs Ds B Acc I.
+pred lh.search.globals.k i:lh.pick, i:list int, i:string, i:list string,
+  i:list (pair string lh.expr), i:int, i:list (pair string int), o:lh.inp.
+lh.search.globals.k (val V R1) Dom X Xs Ds B Acc I :- lh.search.globals Dom Xs Ds B R1 [pr X V|Acc] I.
+lh.search.globals.k (over D) _ _ _ _ B _ (inover T) :- T is B + D.
+
+% Array sizes from the declarations over the chosen globals (no arrays, zero locals, as
+% IsEntryState and lh.entry do). A free size must land in 0..4; a fixed one is kept.
+pred lh.search.sizes i:list (pair string lh.expr), i:lh.state, o:list (pair string int).
+lh.search.sizes [] _ [].
+lh.search.sizes [pr A E|Ds] S [pr A N|Ns] :-
+  lh.eval E S R, lh.size.of R N, lh.search.size.ok E N, lh.search.sizes Ds S Ns.
+pred lh.search.size.ok i:lh.expr, i:int.
+lh.search.size.ok E N :- lh.search.free E, !, N =< 4.
+lh.search.size.ok _ _.
+
+pred lh.search.arrays i:list int, i:list (pair string int), i:int, i:int,
+  i:list (pair string (list int)), i:list (pair string int), i:int, o:lh.inp.
+lh.search.arrays _ [] _ R Acc G Lt (inp G As R Lt) :- std.rev Acc As.
+lh.search.arrays Dom [pr A N|Ns] B R Acc G Lt I :-
+  lh.search.cells Dom N B R [] Cs R1 Ov,
+  lh.search.arrays.k Ov Dom A Cs Ns B R1 Acc G Lt I.
+pred lh.search.arrays.k i:int, i:list int, i:string, i:list int, i:list (pair string int), i:int, i:int,
+  i:list (pair string (list int)), i:list (pair string int), i:int, o:lh.inp.
+lh.search.arrays.k 0 Dom A Cs Ns B R Acc G Lt I :- !, lh.search.arrays Dom Ns B R [pr A Cs|Acc] G Lt I.
+lh.search.arrays.k T _ _ _ _ _ _ _ _ _ (inover T).
+
+% N cells under budget R: the contents (Ov = 0), or Ov = T, the total of a later level.
+pred lh.search.cells i:list int, i:int, i:int, i:int, i:list int, o:list int, o:int, o:int.
+lh.search.cells _ 0 _ R Acc Cs R 0 :- !, std.rev Acc Cs.
+lh.search.cells Dom N B R Acc Cs R2 Ov :-
+  lh.search.alive, lh.search.pick Dom R P, lh.search.cells.k P Dom N B Acc Cs R2 Ov.
+pred lh.search.cells.k i:lh.pick, i:list int, i:int, i:int, i:list int, o:list int, o:int, o:int.
+lh.search.cells.k (val V R1) Dom N B Acc Cs R2 Ov :- N1 is N - 1, lh.search.cells Dom N1 B R1 [V|Acc] Cs R2 Ov.
+lh.search.cells.k (over D) _ _ B _ [] 0 T :- T is B + D.
+
+% Havoc oracles of total exactly R, at most K choices, no trailing zero (a run that reads past
+% the oracle gets 0, as LHL.Interp.run does); `hover T` is a total of a later level.
+kind lh.hs type.
+type hs list int -> lh.hs.
+type hover int -> lh.hs.
+pred lh.search.havocs i:list int, i:int, i:int, i:int, o:lh.hs.
+lh.search.havocs _ _ _ 0 (hs []).
+lh.search.havocs Dom K B R H :- K > 0, lh.search.alive,
+  lh.search.pick Dom R P, lh.search.havocs.k P Dom K B H.
+pred lh.search.havocs.k i:lh.pick, i:list int, i:int, i:int, o:lh.hs.
+lh.search.havocs.k (val 0 R1) Dom K B H :- !, K1 is K - 1,
+  lh.search.havocs Dom K1 B R1 H0, not (H0 = hs []), lh.search.cons 0 H0 H.
+lh.search.havocs.k (val V R1) Dom K B H :- K1 is K - 1, lh.search.havocs Dom K1 B R1 H0, lh.search.cons V H0 H.
+lh.search.havocs.k (over D) _ _ B (hover T) :- T is B + D.
+pred lh.search.cons i:int, i:lh.hs, o:lh.hs.
+lh.search.cons V (hs L) (hs [V|L]).
+lh.search.cons _ (hover T) (hover T).
+
+pred lh.search.ltot i:lh.inp, i:lh.inp.
+lh.search.ltot (inp _ _ _ L1) (inp _ _ _ L2) :- L1 < L2.
+
+% -- the search context and its counters ----------------------------------------------------------
+% sctx Prog Dom Hmax Fuels T0 Limit PreMode PostMode Defs
+kind lh.prem type.
+type pre.assn lh.ap -> lh.prem.      % reflected: evaluated in ELPI
+type pre.lean term -> lh.prem.       % a Lean decider `σ ↦ decide (pre σ)`, reduced by lean.whnf
+type pre.none string -> lh.prem.     % neither: the search refuses
+kind lh.postm type.
+type post.lean term -> lh.postm.     % `σ e ↦ decide ¬ post σ e`
+type post.none lh.postm.
 kind lh.sctx type.
-type sctx lh.prog -> list int -> lh.pm -> list int -> int -> int -> lh.sctx.  % prog, dom, pre, schedule, havocs, max
+type sctx lh.prog -> list int -> int -> list int -> int -> int -> lh.prem -> lh.postm -> lh.sctx.
 
-% lh.search.go P PreFun Prefix SpecT Cap Out: P the program, PreFun `fun σ => S.pre σ`, Prefix
-% the spec's namespace, SpecT the spec, Cap the configured fuel. Each solution is one JSON object.
-pred lh.search.go i:term, i:term, i:string, i:term, i:int, o:string.
-lh.search.go P PreF Prefix SpecT Cap Out :-
-  lh.reflect.prog P Prog, !,
-  lh.search.prog.consts Prog PC0 Ws0, lh.dedup PC0 PC, lh.dedup Ws0 Ws,
-  lh.search.spec.consts Prefix SpecT SC0, lh.dedup SC0 SC,
-  lh.search.domain PC SC Ws Dom,
-  lh.search.pm PreF PM,
-  lh.search.havocs Prog H,
-  lh.search.schedule Cap Sched,
-  lh.search.maxcost Prog Dom H Max,
-  lh.search.big Prog Big,
-  lh.json.hdr Prog Dom PC SC Ws PM H Max Sched Big Hdr,
-  lh.search.slots Prog H Slots, lh.search.lv Dom Slots Max Lv,
-  (Out = Hdr ; lh.search.stream Big (sctx Prog Dom PM Sched H Max) Lv Out).
+% stats Tried FilteredElpi FilteredLean Blocked OutOfFuel MaxFuel Unchecked Duplicates
+kind lh.stats type.
+type stats int -> int -> int -> int -> int -> int -> int -> lh.stats.
 
-% A program with an array of more cells than the search builds is not searched at all: its
-% header names the arrays and the stream ends (the report says why; nothing is claimed).
-pred lh.search.stream i:list (pair string int), i:lh.sctx, i:lh.lv, o:string.
-lh.search.stream [] Ctx Lv Out :- !, lh.search.levels Ctx Lv Out.
-lh.search.stream _ _ _ Out :- lh.json.end -1 Out.
-pred lh.search.maxcells o:int.
-lh.search.maxcells 1024.
-pred lh.search.big i:lh.prog, o:list (pair string int).
-lh.search.big (prog.mk _ Ds _ _) Big :-
-  lh.first.bindings Ds Ds1, lh.search.maxcells M,
-  std.filter Ds1 (d\ lh.search.big.one M d) Ds2,
-  std.map Ds2 (d\ b\ sigma X E N R\ d = pr X E, lh.eval E (st [] [] []) R, lh.size.of R N, b = pr X N) Big.
-pred lh.search.big.one i:int, i:pair string lh.expr.
-lh.search.big.one M (pr _ E) :- not (lh.search.reads.global E), lh.eval E (st [] [] []) R, lh.size.of R N, N > M.
+kind lh.sres type.
+type cont lh.sres.
+type found lh.state -> list int -> int -> lh.outcome -> int -> lh.sres.  % entry, oracle, fuel, outcome, total
+type exhausted int -> lh.sres.     % every level up to the given total
+type timeout int -> lh.sres.       % stopped at the given total
+type preundec lh.sres.
 
-% Levels: the achievable totals in increasing order. With at most 3 value slots (globals, array
-% cells and havocs together) they are the sums of at most 3 absolute values of the domain;
-% otherwise every integer up to the largest total (or without end, when havocs are unbounded).
-kind lh.lv type.
-type lv.list list int -> lh.lv.
-type lv.seq int -> int -> lh.lv.   % next, max (-1: no end)
-pred lh.search.levels i:lh.sctx, i:lh.lv, o:string.
-lh.search.levels _ (lv.list []) Out :- !, lh.json.end -1 Out.
-lh.search.levels Ctx (lv.list [K | Ks]) Out :- !,
-  ( lh.json.lvl K Out ; lh.search.level Ctx K Out ; lh.search.levels Ctx (lv.list Ks) Out ).
-lh.search.levels _ (lv.seq K Max) Out :- Max >= 0, K > Max, !, lh.json.end K Out.
-lh.search.levels Ctx (lv.seq K Max) Out :-
-  ( lh.json.lvl K Out
-  ; lh.search.level Ctx K Out
-  ; K1 is K + 1, lh.search.levels Ctx (lv.seq K1 Max) Out ).
+% The deadline of the running search, assumed (`=>`) while a level's candidates are enumerated,
+% so that a level too large to enumerate (thousands of fixed array cells) stops at the deadline.
+pred lh.search.deadline o:int, o:int.
+pred lh.search.alive.
+lh.search.alive :- lh.search.deadline T0 Lim, !, lh.now T, T - T0 =< Lim.
+lh.search.alive.
 
-pred lh.search.slots i:lh.prog, i:int, o:int.
-lh.search.slots _ H -1 :- H < 0, !.
-lh.search.slots (prog.mk Is Ds _ _) H S :-
-  lh.dedup Is Is1, std.length Is1 NG, lh.first.bindings Ds Ds1,
-  std.map Ds1 lh.search.maxlen Ls, lh.sum Ls LT, S is NG + LT + H.
-pred lh.search.lv i:list int, i:int, i:int, o:lh.lv.
-lh.search.lv Dom S _ (lv.list Ks) :- S >= 0, S =< 3, !,
-  std.map Dom (x\ y\ y is abs x) A0, lh.dedup A0 A,
-  lh.search.sums A S [0] Ks0, lh.dedup Ks0 Ks1, lh.sort (x\ y\ x =< y) Ks1 Ks.
-lh.search.lv _ _ Max (lv.seq 0 Max).
-pred lh.search.sums i:list int, i:int, i:list int, o:list int.
-lh.search.sums _ 0 Acc Acc :- !.
-lh.search.sums A N Acc R :-
-  std.map Acc (t\ l\ std.map A (a\ u\ u is t + a) l) Ls, std.flatten Ls Ns,
-  std.append Acc Ns All, lh.dedup All D, N1 is N - 1, lh.search.sums A N1 D R.
+pred lh.search.timeup i:lh.sctx.
+lh.search.timeup (sctx _ _ _ _ T0 Lim _ _) :- lh.now T, T - T0 > Lim.
 
-pred lh.search.level i:lh.sctx, i:int, o:string.
-lh.search.level (sctx Prog Dom PM Sched H _) K Out :-
-  lh.search.entries Prog Dom H K Es, std.mem Es E,
-  lh.search.entry Prog Dom PM Sched K E Out.
+pred lh.search.loop i:lh.sctx, i:int, i:lh.stats, o:lh.sres, o:lh.stats.
+lh.search.loop C B St R St2 :-
+  lh.search.level C B St R0 St1 Next, lh.search.loop.k R0 C B Next St1 R St2.
+pred lh.search.loop.k i:lh.sres, i:lh.sctx, i:int, i:int, i:lh.stats, o:lh.sres, o:lh.stats.
+lh.search.loop.k cont C _ Next St R St2 :- Next >= 0, !, lh.search.loop C Next St R St2.
+lh.search.loop.k cont _ B _ St (exhausted B) St :- !.
+lh.search.loop.k R _ _ _ St R St.
 
-pred lh.search.entry i:lh.prog, i:list int, i:lh.pm, i:list int, i:int, i:lh.cand, o:string.
-lh.search.entry Prog Dom PM Sched K (cand C _ Gs As) Out :-
-  S0 = st Gs As [],
-  lh.search.pre.ok PM S0 Ok,
-  lh.search.entry.k Ok Prog Dom Sched K C Gs As S0 Out.
-pred lh.search.pre.ok i:lh.pm, i:lh.state, o:bool.
-lh.search.pre.ok (pm.elpi F) S tt :- lh.fm.holds F S, !.
-lh.search.pre.ok (pm.elpi _) _ ff :- !.
-lh.search.pre.ok pm.lean _ tt.
-pred lh.search.entry.k i:bool, i:lh.prog, i:list int, i:list int, i:int, i:int, i:list (pair string int), i:list (pair string (list int)), i:lh.state, o:string.
-lh.search.entry.k ff _ _ _ K C Gs As _ Out :- !, C = K, lh.json.pre K Gs As Out.
-lh.search.entry.k tt Prog Dom Sched K C Gs As S0 Out :-
-  B is K - C, lh.search.paths Prog Dom Sched S0 B Fuel Os, std.mem Os O,
-  lh.json.run K C Gs As Fuel O Out.
+pred lh.search.level i:lh.sctx, i:int, i:lh.stats, o:lh.sres, o:lh.stats, o:int.
+lh.search.level C B St R St1 Next :-
+  C = sctx (prog.mk Gs Ds _ _) Dom _ _ T0 Lim _ _,
+  (lh.search.deadline T0 Lim => std.findall (lh.search.input Dom Gs Ds B _) L),
+  std.map L (g\ i\ g = lh.search.input _ _ _ _ i) Is0,
+  std.filter Is0 (i\ sigma T\ i = inover T) Ovs0,
+  std.map Ovs0 (i\ t\ i = inover t) Ov0,
+  std.filter Is0 (i\ sigma A\ sigma B1\ sigma C1\ sigma D1\ i = inp A B1 C1 D1) Is1,
+  lh.sort lh.search.ltot Is1 Is,
+  lh.search.inputs C B Is St Ov0 R St1 Ov1,
+  (Ov1 = [], !, Next is 0 - 1 ; lh.minlist Ov1 Next).
 
-% ---- JSON ---------------------------------------------------------------------------------------
-pred lh.json.str i:string, o:string.
-lh.json.str S Q :- Q is "\"" ^ S ^ "\"".
-pred lh.json.ints i:list int, o:string.
-lh.json.ints L S :- std.map L (x\ y\ y is int_to_string x) Ss, std.string.concat "," Ss S0, S is "[" ^ S0 ^ "]".
-pred lh.json.strs i:list string, o:string.
-lh.json.strs L S :- std.map L lh.json.str Ss, std.string.concat "," Ss S0, S is "[" ^ S0 ^ "]".
-pred lh.json.gs i:list (pair string int), o:string.
-lh.json.gs L S :-
-  std.map L (p\ s\ sigma X\ sigma V\ sigma QX\ p = pr X V, lh.json.str X QX, s is "[" ^ QX ^ "," ^ int_to_string V ^ "]") Ss,
-  std.string.concat "," Ss S0, S is "[" ^ S0 ^ "]".
-pred lh.json.as i:list (pair string (list int)), o:string.
-lh.json.as L S :-
-  std.map L (p\ s\ sigma X\ sigma V\ sigma QX\ sigma VS\ p = pr X V, lh.json.str X QX, lh.json.ints V VS, s is "[" ^ QX ^ "," ^ VS ^ "]") Ss,
-  std.string.concat "," Ss S0, S is "[" ^ S0 ^ "]".
-pred lh.json.hdr i:lh.prog, i:list int, i:list int, i:list int, i:list int, i:lh.pm, i:int, i:int, i:list int,
-  i:list (pair string int), o:string.
-lh.json.hdr (prog.mk Is Ds _ _) Dom PC SC Ws PM H Max Sched Big S :-
-  std.map Big (b\ j\ sigma X N\ b = pr X N, j is "[\"" ^ X ^ "\"," ^ int_to_string N ^ "]") JBs,
-  std.string.concat "," JBs JB0, JB is "[" ^ JB0 ^ "]",
-  lh.json.ints Dom JD, lh.json.ints PC JP, lh.json.ints SC JS, lh.json.ints Ws JW, lh.json.ints Sched JF,
-  lh.dedup Is Is1, lh.json.strs Is1 JI,
-  lh.first.bindings Ds Ds1, std.map Ds1 lh.fst ANs, lh.json.strs ANs JA,
-  lh.search.pm.name PM P,
-  S is "{\"t\":\"hdr\",\"dom\":" ^ JD ^ ",\"pc\":" ^ JP ^ ",\"sc\":" ^ JS ^ ",\"ws\":" ^ JW ^
-       ",\"pre\":\"" ^ P ^ "\",\"havocs\":" ^ int_to_string H ^ ",\"max\":" ^ int_to_string Max ^
-       ",\"sched\":" ^ JF ^ ",\"ints\":" ^ JI ^ ",\"arrays\":" ^ JA ^ ",\"big\":" ^ JB ^ "}".
-pred lh.search.pm.name i:lh.pm, o:string.
-lh.search.pm.name (pm.elpi _) "elpi".
-lh.search.pm.name pm.lean "lean".
-pred lh.json.lvl i:int, o:string.
-lh.json.lvl K S :- S is "{\"t\":\"lvl\",\"k\":" ^ int_to_string K ^ "}".
-pred lh.json.end i:int, o:string.
-lh.json.end K S :- S is "{\"t\":\"end\",\"k\":" ^ int_to_string K ^ "}".
-pred lh.json.pre i:int, i:list (pair string int), i:list (pair string (list int)), o:string.
-lh.json.pre K Gs As S :-
-  lh.json.gs Gs JG, lh.json.as As JA,
-  S is "{\"t\":\"pre\",\"k\":" ^ int_to_string K ^ ",\"c\":" ^ int_to_string K ^ ",\"g\":" ^ JG ^
-       ",\"a\":" ^ JA ^ ",\"f\":0,\"hs\":[],\"o\":\"pre\"}".
-% A run that ends with budget left was already counted at a lower total: no object.
-pred lh.json.run i:int, i:int, i:list (pair string int), i:list (pair string (list int)), i:int, i:lh.outcome, o:string.
-lh.json.run K C Gs As F (o.done R (srch _ 0 Rec)) S :- !,
-  std.rev Rec Hs, lh.json.res R JO, lh.json.runobj K C Gs As F Hs JO S.
-lh.json.run _ _ _ _ _ (o.done _ _) _ :- !, fail.
-lh.json.run K C Gs As F o.blocked S :- !, lh.json.runobj K C Gs As F [] "\"blocked\"" S.
-lh.json.run K C Gs As F o.out_of_fuel S :- lh.json.runobj K C Gs As F [] "\"oof\"" S.
-pred lh.json.res i:lh.res lh.exit, o:string.
-lh.json.res (r.err Fl) S :- lh.show.fault Fl N, S is "\"fault:" ^ N ^ "\"".
-lh.json.res (r.ok _) "\"ok\"".
-pred lh.json.runobj i:int, i:int, i:list (pair string int), i:list (pair string (list int)), i:int, i:list int, i:string, o:string.
-lh.json.runobj K C Gs As F Hs JO S :-
-  lh.json.gs Gs JG, lh.json.as As JA, lh.json.ints Hs JH,
-  S is "{\"t\":\"run\",\"k\":" ^ int_to_string K ^ ",\"c\":" ^ int_to_string C ^ ",\"g\":" ^ JG ^
-       ",\"a\":" ^ JA ^ ",\"f\":" ^ int_to_string F ^ ",\"hs\":" ^ JH ^ ",\"o\":" ^ JO ^ "}".
+pred lh.search.inputs i:lh.sctx, i:int, i:list lh.inp, i:lh.stats, i:list int, o:lh.sres, o:lh.stats, o:list int.
+lh.search.inputs _ _ [] St Ov cont St Ov.
+lh.search.inputs C B _ St Ov (timeout B) St Ov :- lh.search.timeup C, !.
+lh.search.inputs C B [inp G A Rem _|Is] St Ov R St2 Ov2 :-
+  Sig = st G A [],
+  lh.search.pre C Sig PR, !,
+  lh.search.input.k PR C B Sig Rem Is St Ov R St2 Ov2.
 
-% ---- the refutation term ----------------------------------------------------------------------
-/* @tg: implements:: [[openspec:lh-refute#Refutation through the verified interpreter]] */
-/* @tg: implements:: [[openspec:lh-refute#Refutations stay in every arm's scope]] */
-% lh.refute.term Prog Spec Unfold Arrays Gs As Hs N Wit Goal T Src builds
-%   LHL.Interp.not_holds_of_runRefutes (n := N) (hs := Hs) (σ₀ := σ₀) (bad := bad)
-%     rfl hentry hpre hbad (by decide)
-% as Lean source, with σ₀ an explicit `upd` state and `hentry` split per declared array, and
-% elaborates it against the goal; lean.infer must give back the goal. The term mentions only
-% LHL.Core, LHL.Interp.Sound, Init and the program's module: no LambdaHoare constant.
-kind lh.wit type.
-type wit.fault lh.wit.                    % a fault: bad := fun _ => false
-type wit.dec lh.wit.                      % tier 1: the decided negation of the postcondition
-type wit.obs string -> string -> lh.wit.  % tier 2 or 3: bad and hbad sources
-pred lh.refute.term i:string, i:string, i:list string, i:list string, i:list (pair string int),
-  i:list (pair string (list int)), i:list int, i:int, i:lh.wit, i:term, o:term, o:string.
-lh.refute.term Prog Spec Unfold Arrs Gs As Hs N Wit Goal T Src :-
-  lh.refute.state Gs As Sig,
-  lh.refute.unfold Unfold U,
-  lh.refute.entry Prog Arrs HEntry,
-  lh.refute.pre Spec U Sig HPre,
-  lh.refute.wit Wit Spec U Sig Bad HBad,
-  lh.json.ints Hs HsS,
-  Src is "LHL.Interp.not_holds_of_runRefutes (n := " ^ int_to_string N ^ ") (hs := " ^ HsS ^
-         ") (σ₀ := " ^ Sig ^ ") (bad := " ^ Bad ^ ") rfl " ^ HEntry ^ " " ^ HPre ^ " " ^ HBad ^
-         " (by decide)",
-  lh.refute.elab Src Goal T.
-pred lh.refute.elab i:string, i:term, o:term.
-lh.refute.elab Src Goal T :- lean.elab Src Goal T, lh.no.sorry T, lean.infer T Ty, lean.defeq Ty Goal, !.
-% lean.elab turns errors into `sorry`: a term that mentions sorryAx did not elaborate.
-pred lh.no.sorry i:term.
-lh.no.sorry T :- lh.mentions "sorryAx" T, !, fail.
-lh.no.sorry _.
-pred lh.mentions i:string, i:term.
-lh.mentions N (const C _) :- lean.name->string C N.
-lh.mentions N (app H As) :- (lh.mentions N H ; std.exists As (lh.mentions N)), !.
-lh.mentions N (fun _ T F) :- (lh.mentions N T ; pi x\ lh.mentions N (F x)), !.
-lh.mentions N (forall _ T F) :- (lh.mentions N T ; pi x\ lh.mentions N (F x)), !.
-lh.mentions N (let _ T V F) :- (lh.mentions N T ; lh.mentions N V ; pi x\ lh.mentions N (F x)), !.
-lh.mentions N (proj _ _ T) :- lh.mentions N T.
-lh.mentions N (mdata _ T) :- lh.mentions N T.
-lh.refute.elab _ _ _ :- lean.last-error E, M is "lh_refute: kernel replay rejected the term: " ^ E, lean.error M.
+% pre: `ok`, `filtered elpi`, `filtered lean`, or `undecidable`
+kind lh.preres type.
+type pr.ok lh.preres.
+type pr.elpi lh.preres.
+type pr.lean lh.preres.
+type pr.undec lh.preres.
+pred lh.search.pre i:lh.sctx, i:lh.state, o:lh.preres.
+lh.search.pre (sctx _ _ _ _ _ _ (pre.assn P) _) S R :- lh.assn.holds P S B, !, (B = tt, !, R = pr.ok ; R = pr.elpi).
+lh.search.pre (sctx _ _ _ _ _ _ (pre.lean D) _) S R :-
+  lh.src.state S Src, lean.elab Src _ T, lean.whnf (app D [T]) W, lh.bool W B, !,
+  (B = tt, !, R = pr.ok ; R = pr.lean).
+lh.search.pre _ _ pr.undec.
 
-pred lh.refute.state i:list (pair string int), i:list (pair string (list int)), o:string.
-lh.refute.state Gs As S :-
-  std.fold Gs "fun _ => 0" lh.refute.upd.g G,
-  std.fold As "fun _ => []" lh.refute.upd.a A,
-  S is "⟨⟨" ^ G ^ ", " ^ A ^ "⟩, fun _ => 0⟩".
-pred lh.refute.upd.g i:pair string int, i:string, o:string.
-lh.refute.upd.g (pr _ 0) A A :- !.
-lh.refute.upd.g (pr X V) A B :- B is "LHL.upd (" ^ A ^ ") \"" ^ X ^ "\" (" ^ int_to_string V ^ ")".
-pred lh.refute.upd.a i:pair string (list int), i:string, o:string.
-lh.refute.upd.a (pr _ []) A A :- !.
-lh.refute.upd.a (pr X V) A B :- lh.json.ints V VS, B is "LHL.upd (" ^ A ^ ") \"" ^ X ^ "\" " ^ VS.
-pred lh.refute.unfold i:list string, o:string.
-lh.refute.unfold L S :- std.string.concat ", " L S.
+pred lh.bool i:term, o:bool.
+lh.bool T B :- lh.assn.head T N [], lh.bool.n N B.
+pred lh.bool.n i:string, o:bool.
+lh.bool.n "Bool.true" tt.
+lh.bool.n "Bool.false" ff.
 
-% IsEntryState: one case per declared array, then `simp` for the undeclared ones.
-pred lh.refute.entry i:string, i:list string, o:string.
-lh.refute.entry _ [] "⟨_, _, rfl, fun _ => rfl⟩" :- !.
-lh.refute.entry Prog Arrs S :-
-  std.map-i Arrs (i\ a\ c\ c is "by_cases h" ^ int_to_string i ^ " : ga = \"" ^ a ^ "\"; (subst h" ^ int_to_string i ^ "; rfl)") Cs,
-  std.string.concat "; " Cs CS,
-  std.map-i Arrs (i\ a\ h\ h is "h" ^ int_to_string i ^ ", Ne.symm h" ^ int_to_string i) Hs,
-  std.string.concat ", " Hs HS,
-  S is "(by refine ⟨_, _, rfl, fun ga => ?_⟩; " ^ CS ^ "; simp [" ^ Prog ^ ", LHL.findSize, LHL.upd, " ^ HS ^ "])".
+pred lh.search.input.k i:lh.preres, i:lh.sctx, i:int, i:lh.state, i:int, i:list lh.inp, i:lh.stats,
+  i:list int, o:lh.sres, o:lh.stats, o:list int.
+lh.search.input.k pr.undec _ _ _ _ _ St Ov preundec St Ov.
+lh.search.input.k pr.elpi C B _ _ Is (stats T PE PL Bl Oof MF Un) Ov R St2 Ov2 :-
+  PE1 is PE + 1, lh.search.inputs C B Is (stats T PE1 PL Bl Oof MF Un) Ov R St2 Ov2.
+lh.search.input.k pr.lean C B _ _ Is (stats T PE PL Bl Oof MF Un) Ov R St2 Ov2 :-
+  PL1 is PL + 1, lh.search.inputs C B Is (stats T PE PL1 Bl Oof MF Un) Ov R St2 Ov2.
+lh.search.input.k pr.ok C B Sig Rem Is St Ov R St2 Ov2 :-
+  C = sctx _ Dom K _ T0 Lim _ _,
+  (lh.search.deadline T0 Lim => std.findall (lh.search.havocs Dom K B Rem _) L),
+  std.map L (g\ h\ g = lh.search.havocs _ _ _ _ h) Hs0,
+  std.filter Hs0 (h\ sigma T\ h = hover T) HOv0, std.map HOv0 (h\ t\ h = hover t) HOv,
+  std.filter Hs0 (h\ sigma X\ h = hs X) Hss0, std.map Hss0 (h\ x\ h = hs x) Hss,
+  std.append HOv Ov Ov1,
+  lh.search.runs C B Sig Hss St R0 St1,
+  lh.search.input.r R0 C B Is St1 Ov1 R St2 Ov2.
+pred lh.search.input.r i:lh.sres, i:lh.sctx, i:int, i:list lh.inp, i:lh.stats, i:list int,
+  o:lh.sres, o:lh.stats, o:list int.
+lh.search.input.r cont C B Is St Ov R St2 Ov2 :- !, lh.search.inputs C B Is St Ov R St2 Ov2.
+lh.search.input.r R _ _ _ St Ov R St Ov.
 
-% hpre: `trivial`, else the unfolded precondition by `decide`, else `simp` then `decide`.
-pred lh.refute.pre i:string, i:string, i:string, o:string.
-lh.refute.pre Spec U Sig H :-
-  Ty is "LHL.Spec.pre " ^ Spec ^ " " ^ Sig,
-  H1 is "(by dsimp only [" ^ U ^ "]; decide)",
-  H2 is "(by simp [" ^ U ^ ", LHL.State.gv, LHL.State.arr, LHL.State.lv, LHL.upd] <;> decide)",
-  std.mem ["trivial", H1, H2] H,
-  Src is "(" ^ H ^ " : " ^ Ty ^ ")", lean.elab Src _ P, lh.no.sorry P, !.
-lh.refute.pre _ _ _ _ :- lean.last-error E, M is "lh_refute: cannot prove the precondition at the entry state: " ^ E, lean.error M.
+% Each oracle, at fuel 100, then 1000, then 10000 (each capped by the configured fuel) while the
+% run is out of fuel and the deadline is not past. The deadline is checked between runs and fuel
+% levels only: one run is bounded by its fuel, not by the clock. The first fault, or the first exit the postcondition rejects, is found.
+pred lh.search.runs i:lh.sctx, i:int, i:lh.state, i:list (list int), i:lh.stats, o:lh.sres, o:lh.stats.
+lh.search.runs _ _ _ [] St cont St.
+lh.search.runs C B _ _ St (timeout B) St :- lh.search.timeup C, !.
+lh.search.runs C B Sig [H|Hs] St R St2 :-
+  C = sctx P _ _ Fuels _ _ _ _,
+  C = sctx _ _ _ _ T0 Lim _ _,
+  (lh.search.deadline T0 Lim => lh.search.run1 P Sig H Fuels O N), !,
+  St = stats T PE PL Bl Oof MF Un, T1 is T + 1, MF1 is max MF N,
+  lh.search.classify C Sig O Cl,
+  lh.search.runs.k Cl C B Sig H Hs N O (stats T1 PE PL Bl Oof MF1 Un) R St2.
 
-/* @tg: implements:: [[openspec:lh-refute#Postcondition witness]] */
-pred lh.refute.wit i:lh.wit, i:string, i:string, i:string, o:string, o:string.
-lh.refute.wit wit.fault _ _ _ "fun _ => false" "(fun _ h => nomatch h)".
-lh.refute.wit wit.dec Spec U Sig Bad HBad :-
-  I is "(by dsimp only [" ^ U ^ "]; infer_instance)",
-  Bad is "fun e => @decide (¬ LHL.Spec.post " ^ Spec ^ " " ^ Sig ^ " e) " ^ I,
-  HBad is "(fun _ hb => @of_decide_eq_true _ " ^ I ^ " hb)".
-lh.refute.wit (wit.obs Bad HBad) _ _ _ Bad HBad.
+pred lh.search.run1 i:lh.prog, i:lh.state, i:list int, i:list int, o:lh.outcome, o:int.
+lh.search.run1 P Sig H [F|Fs] O N :-
+  lh.run.main P F Sig (orc H) O0 _, !, lh.search.run1.k O0 P Sig H F Fs O N.
+pred lh.search.run1.k i:lh.outcome, i:lh.prog, i:lh.state, i:list int, i:int, i:list int, o:lh.outcome, o:int.
+lh.search.run1.k o.out_of_fuel P Sig H _ [F|Fs] O N :- lh.search.alive, !, lh.search.run1 P Sig H [F|Fs] O N.
+lh.search.run1.k O _ _ _ F _ O F.
 
-% The query the Lean driver sends: Lean terms for every argument, read with lh_reflect.
-pred lh.refute.q i:term, i:term, i:term, i:term, i:term, i:term, i:term, i:int, i:term, i:term,
-  i:term, i:term, o:term, o:string.
-lh.refute.q PT ST UT AT GT AsT HsT N KT BT HT Goal T Src :-
-  lh.reflect.string PT Prog, lh.reflect.string ST Spec,
-  lh.reflect.list lh.reflect.string UT U, lh.reflect.list lh.reflect.string AT Arrs,
-  lh.reflect.list (lh.reflect.pair lh.reflect.string lh.reflect.int) GT Gs,
-  lh.reflect.list (lh.reflect.pair lh.reflect.string (lh.reflect.list lh.reflect.int)) AsT As,
-  lh.reflect.list lh.reflect.int HsT Hs,
-  lh.reflect.string KT K, lh.reflect.string BT B, lh.reflect.string HT H,
-  lh.refute.wit.of K B H W, !,
-  lh.refute.term Prog Spec U Arrs Gs As Hs N W Goal T Src.
-pred lh.refute.wit.of i:string, i:string, i:string, o:lh.wit.
-lh.refute.wit.of "fault" _ _ wit.fault.
-lh.refute.wit.of "dec" _ _ wit.dec.
-lh.refute.wit.of "obs" B H (wit.obs B H).
+kind lh.cls type.
+type cl.bad lh.cls.         % refutes
+type cl.good lh.cls.        % a normal exit the postcondition accepts (or a fault-free skip)
+type cl.dup lh.cls.         % the oracle was not used up: a candidate of a lower level
+type cl.blocked lh.cls.
+type cl.oof lh.cls.
+type cl.unchecked lh.cls.   % a normal exit with no postcondition decider
+pred lh.search.classify i:lh.sctx, i:lh.state, i:lh.outcome, o:lh.cls.
+lh.search.classify _ _ o.blocked cl.blocked.
+lh.search.classify _ _ o.out_of_fuel cl.oof.
+lh.search.classify _ _ (o.done _ (orc [_|_])) cl.dup :- !.
+lh.search.classify _ _ (o.done (r.err _) _) cl.bad.
+lh.search.classify C Sig (o.done (r.ok E) _) Cl :- lh.search.post C Sig E Cl.
+
+pred lh.search.post i:lh.sctx, i:lh.state, i:lh.exit, o:lh.cls.
+lh.search.post (sctx _ _ _ _ _ _ _ post.none) _ _ cl.unchecked.
+lh.search.post (sctx P _ _ _ _ _ _ (post.lean D)) Sig E Cl :-
+  lh.src.state Sig S0, lean.elab S0 _ T0,
+  lh.src.exit P E SE, lean.elab SE _ TE,
+  lean.whnf (app D [T0, TE]) W, lh.bool W B, !,
+  (B = tt, !, Cl = cl.bad ; Cl = cl.good).
+lh.search.post _ _ _ cl.unchecked.
+
+pred lh.search.runs.k i:lh.cls, i:lh.sctx, i:int, i:lh.state, i:list int, i:list (list int), i:int,
+  i:lh.outcome, i:lh.stats, o:lh.sres, o:lh.stats.
+lh.search.runs.k cl.bad _ B Sig H _ N O St (found Sig H N O B) St :- !.
+lh.search.runs.k cl.blocked C B Sig _ Hs _ _ (stats T PE PL Bl Oof MF Un) R St2 :- !,
+  Bl1 is Bl + 1, lh.search.runs C B Sig Hs (stats T PE PL Bl1 Oof MF Un) R St2.
+lh.search.runs.k cl.oof C B Sig _ Hs _ _ (stats T PE PL Bl Oof MF Un) R St2 :- !,
+  Oof1 is Oof + 1, lh.search.runs C B Sig Hs (stats T PE PL Bl Oof1 MF Un) R St2.
+lh.search.runs.k cl.unchecked C B Sig _ Hs _ _ (stats T PE PL Bl Oof MF Un) R St2 :- !,
+  Un1 is Un + 1, lh.search.runs C B Sig Hs (stats T PE PL Bl Oof MF Un1) R St2.
+lh.search.runs.k cl.dup C B Sig _ Hs _ _ (stats T PE PL Bl Oof MF Un) R St2 :- !,
+  T0 is T - 1, lh.search.runs C B Sig Hs (stats T0 PE PL Bl Oof MF Un) R St2.
+lh.search.runs.k _ C B Sig _ Hs _ _ St R St2 :- lh.search.runs C B Sig Hs St R St2.
+
+% -- Lean source of states, exits and observations -----------------------------------------------
+pred lh.src.int i:int, o:string.
+lh.src.int V S :- V < 0, !, S is "(" ^ int_to_string V ^ ")".
+lh.src.int V S :- S is int_to_string V.
+pred lh.src.str i:string, o:string.
+lh.src.str X S :- S is "\"" ^ X ^ "\"".
+pred lh.src.upd i:string, i:list (pair string string), o:string.
+lh.src.upd B [] B.
+lh.src.upd B [pr X V|L] S :- lh.src.str X XS, B1 is "LHL.upd (" ^ B ^ ") " ^ XS ^ " " ^ V, lh.src.upd B1 L S.
+pred lh.src.scalars i:list (pair string int), o:string.
+lh.src.scalars L S :-
+  std.filter L (p\ sigma X\ sigma V\ p = pr X V, not (V = 0)) L1,
+  std.map L1 (p\ q\ sigma X\ sigma V\ sigma VS\ p = pr X V, lh.src.int V VS, q = pr X VS) L2,
+  lh.src.upd "fun _ => 0" L2 S.
+pred lh.src.arrays i:list (pair string (list int)), o:string.
+lh.src.arrays L S :-
+  std.filter L (p\ sigma X\ sigma V\ p = pr X V, not (V = [])) L1,
+  std.map L1 (p\ q\ sigma X\ sigma V\ sigma VS\ p = pr X V, lh.show.ints V VS, q = pr X VS) L2,
+  lh.src.upd "fun _ => []" L2 S.
+% `⟨⟨globals, arrays⟩, locals⟩`, as LHL's own refutations write entry states.
+pred lh.src.state.raw i:lh.state, o:string.
+lh.src.state.raw (st G A L) S :-
+  lh.src.scalars G GS, lh.src.arrays A AS, lh.src.scalars L LS,
+  S is "⟨⟨" ^ GS ^ ", " ^ AS ^ "⟩, " ^ LS ^ "⟩".
+pred lh.src.state i:lh.state, o:string.
+lh.src.state S Src :- lh.src.state.raw S R, Src is "(" ^ R ^ " : LHL.State)".
+pred lh.src.exit i:lh.prog, i:lh.exit, o:string.
+lh.src.exit _ (x.ok S) Src :- lh.src.state S SS, Src is "LHL.Exit.ok " ^ SS.
+lh.src.exit _ (x.ret none S) Src :- lh.src.state S SS, Src is "LHL.Exit.ret none " ^ SS.
+lh.src.exit _ (x.ret (some V) S) Src :- lh.src.state S SS, lh.src.int V VS,
+  Src is "LHL.Exit.ret (some " ^ VS ^ ") " ^ SS.
+
+% `IsEntryState P σ₀`: by cases on each declared array, as LHL/Examples/WP.lean:374 does.
+pred lh.src.hentry i:lh.prog, i:string, o:string.
+lh.src.hentry (prog.mk _ [] _ _) _ "⟨_, _, rfl, fun _ => rfl⟩" :- !.
+lh.src.hentry (prog.mk _ Ds _ _) PC S :-
+  std.map Ds (p\ x\ sigma E\ p = pr x E) Ns0, lh.dedup.keep Ns0 Ns,
+  std.map-i Ns (i\ x\ s\ sigma H\ sigma XS\ H is "h" ^ int_to_string i, lh.src.str x XS,
+      s is "by_cases " ^ H ^ " : ga = " ^ XS ^ "; (subst " ^ H ^ "; first | rfl | decide)") Cases,
+  std.map-i Ns (i\ x\ s\ sigma H\ H is "h" ^ int_to_string i, s is H ^ ", Ne.symm " ^ H) Hyps,
+  std.string.concat "; " Cases CS, std.string.concat ", " Hyps HS,
+  (PC = "", !, Simp is "LHL.findSize, LHL.upd, " ^ HS ; Simp is PC ^ ", LHL.findSize, LHL.upd, " ^ HS),
+  S is "(by refine ⟨_, _, rfl, fun ga => ?_⟩; " ^ CS ^ "; simp [" ^ Simp ^ "])".
+pred lh.dedup.keep i:list string, o:list string.
+lh.dedup.keep L R :- lh.dedup.keep.acc L [] R.
+pred lh.dedup.keep.acc i:list string, i:list string, o:list string.
+lh.dedup.keep.acc [] _ [].
+lh.dedup.keep.acc [X|Xs] Seen R :- std.mem! Seen X, !, lh.dedup.keep.acc Xs Seen R.
+lh.dedup.keep.acc [X|Xs] Seen [X|R] :- lh.dedup.keep.acc Xs [X|Seen] R.
+
+% The observation of a normal exit over the names the postcondition reads (tier 2).
+pred lh.src.obs i:lh.prog, i:list string, i:lh.exit, o:string.
+lh.src.obs (prog.mk Is Ds Ps M) Names E S :-
+  lh.exit.state E St,
+  (std.lookup! Ps M (proc.mk Pa Lo _), !, std.append Pa Lo Locs ; Locs = []),
+  std.map Ds (p\ x\ sigma X\ p = pr x X) As,
+  std.map Names (n\ l\ lh.src.obs1 Locs Is As St n l) Ls0, std.flatten Ls0 Ls1,
+  lh.src.obs.ret E Ls1 Ls,
+  (Ls = [], !, S = "fun _ => false"
+  ; std.string.concat " ∧ " Ls C, S is "fun e => decide (" ^ C ^ ")").
+pred lh.src.obs1 i:list string, i:list string, i:list string, i:lh.state, i:string, o:list string.
+lh.src.obs1 Locs _ _ St N [S] :- std.mem! Locs N, !,
+  lh.st.loc St N V, lh.src.int V VS, lh.src.str N NS, S is "e.state.loc " ^ NS ^ " = " ^ VS.
+lh.src.obs1 _ Is _ St N [S] :- std.mem! Is N, !,
+  lh.st.glob St N V, lh.src.int V VS, lh.src.str N NS, S is "e.state.glob.vars " ^ NS ^ " = " ^ VS.
+lh.src.obs1 _ _ As St N [S] :- std.mem! As N, !,
+  lh.st.arr St N V, lh.show.ints V VS, lh.src.str N NS, S is "e.state.glob.arrs " ^ NS ^ " = " ^ VS.
+lh.src.obs1 _ _ _ _ _ [].
+pred lh.src.obs.ret i:lh.exit, i:list string, o:list string.
+lh.src.obs.ret (x.ret (some V) _) L R :- !, lh.src.int V VS, S is "e.retVal = some " ^ VS, std.append L [S] R.
+lh.src.obs.ret _ L L.
+
+% -- entry point ------------------------------------------------------------------------------------
+% lh.refute.search P Pre Post PConst Defs PreDec PostDec FuelCap TimeoutMs Out
+%   P, Pre, Post: the program, `S.pre` and `S.post` as Lean terms; PConst: P's constant name or "";
+%   Defs: the spec module's definitions to unfold; PreDec/PostDec: Lean decider sources or "".
+% Out: `key value` lines read by LambdaHoare/Refute.lean.
+pred lh.refute.search i:term, i:term, i:term, i:string, i:list string, i:string, i:string, i:int, i:int, o:string.
+lh.refute.search PT PreT PostT PC Defs PreDec PostDec Cap Lim Out :-
+  lh.now T0,
+  lh.reflect.prog PT Prog,
+  std.findall (lh.occ.prog Prog _) As, std.map As (g\ a\ g = lh.occ.prog _ a) Atoms,
+  std.filter Atoms (a\ sigma K\ a = a.int K) AIs, std.map AIs (a\ k\ a = a.int k) PI0, lh.dedup PI0 PI,
+  std.filter Atoms (a\ sigma W\ a = a.width W) AWs, std.map AWs (a\ w\ a = a.width w) Ws0, lh.dedup Ws0 Ws,
+  lh.search.havocmax Prog Atoms K,
+  lean.whnf PreT PreW, lean.whnf PostT PostW,
+  std.findall (lh.occ.t Defs PreW _) SA, std.findall (lh.occ.t Defs PostW _) SB,
+  std.append SA SB SAB, std.map SAB (g\ k\ sigma OccD\ sigma OccT\ g = lh.occ.t OccD OccT k) SI0, lh.dedup SI0 SI,
+  lh.search.domain PI SI Ws Dom,
+  lh.search.premode Defs PreW PreDec PM,
+  lh.search.postmode PostDec QM,
+  lh.search.fuels Cap Fuels,
+  C = sctx Prog Dom K Fuels T0 Lim PM QM,
+  (PM = pre.none _, !, R = preundec, St = stats 0 0 0 0 0 0 0
+  ; lh.search.loop C 0 (stats 0 0 0 0 0 0 0) R St),
+  lh.now T1, Ms is T1 - T0,
+  lh.search.show.domain Dom DS,
+  (PI = [], !, PIS = "{}" ; lh.search.show.set PI PIS),
+  (SI = [], !, SIS = "{}" ; lh.search.show.set SI SIS),
+  (Ws = [], !, WS = "none" ; lh.search.show.set Ws WS),
+  St = stats T PE PL Bl Oof MF Un,
+  lh.search.premode.name PM PMN,
+  std.map [T, PE, PL, Bl, Oof, MF, Un, Ms, Cap, Lim, K] (x\ y\ y is int_to_string x)
+    [TS, PES, PLS, BlS, OofS, MFS, UnS, MsS, CapS, LimS, KS],
+  std.map [pr "domain" DS, pr "harvest.program" PIS, pr "harvest.spec" SIS, pr "widths" WS,
+    pr "tried" TS, pr "filtered.elpi" PES, pr "filtered.lean" PLS, pr "blocked" BlS,
+    pr "oof" OofS, pr "maxfuel" MFS, pr "unchecked" UnS, pr "ms" MsS, pr "fuelcap" CapS,
+    pr "timeout" LimS, pr "havocmax" KS, pr "premode" PMN] lh.kv Common,
+  lh.refute.result Prog PC Defs PostW R Res,
+  std.append Res Common Lines, std.string.concat "\n" Lines Out.
+
+pred lh.search.premode.name i:lh.prem, o:string.
+lh.search.premode.name (pre.assn _) "elpi".
+lh.search.premode.name (pre.lean _) "lean".
+lh.search.premode.name (pre.none _) "none".
+
+pred lh.search.premode i:list string, i:term, i:string, o:lh.prem.
+lh.search.premode Defs (fun _ _ F) _ (pre.assn P) :-
+  lean.fresh-fvar "σ" S, lh.assn.reflect Defs S (F S) P, !.
+lh.search.premode _ _ Src (pre.lean D) :- not (Src = ""), lean.elab Src _ D, !.
+lh.search.premode _ _ _ (pre.none "").
+
+pred lh.search.postmode i:string, o:lh.postm.
+lh.search.postmode "" post.none :- !.
+lh.search.postmode Src (post.lean D) :- lean.elab Src _ D, !.
+lh.search.postmode _ post.none.
+
+pred lh.search.fuels i:int, o:list int.
+lh.search.fuels Cap L :-
+  std.map [100, 1000, 10000] (f\ g\ g is min f Cap) L0, lh.dedup L0 L1, lh.sort lh.asc L1 L.
+
+pred lh.kv i:pair string string, o:string.
+lh.kv (pr K V) S :- S is K ^ " " ^ V.
+
+pred lh.refute.result i:lh.prog, i:string, i:list string, i:term, i:lh.sres, o:list string.
+lh.refute.result _ _ _ _ preundec ["status pre_undecidable"].
+lh.refute.result _ _ _ _ (exhausted B) ["status exhausted", L] :- L is "reached " ^ int_to_string B.
+lh.refute.result _ _ _ _ (timeout B) ["status timeout", L] :- L is "reached " ^ int_to_string B.
+lh.refute.result P PC Defs PostW (found Sig H N O B) Lines :-
+  P = prog.mk Is Ds _ _,
+  lh.src.state.raw Sig SS, lh.src.hentry P PC HE, lh.show.ints H HS,
+  lh.refute.outcome P Defs PostW O OL,
+  std.map Is (x\ s\ sigma V\ lh.st.glob Sig x V, s is x ^ " = " ^ int_to_string V) GL,
+  std.map Ds (p\ s\ sigma X\ sigma E\ sigma AV\ sigma VS\ p = pr X E, lh.st.arr Sig X AV, lh.show.ints AV VS, s is X ^ " = " ^ VS) AL,
+  std.flatten [GL, AL] EL, std.string.concat ", " EL ES,
+  NS is int_to_string N, BS is int_to_string B,
+  std.map [pr "status" "found", pr "sigma" SS, pr "hentry" HE, pr "oracle" HS,
+    pr "fuel" NS, pr "total" BS, pr "entry" ES] lh.kv Lines0,
+  std.append Lines0 OL Lines.
+
+pred lh.refute.outcome i:lh.prog, i:list string, i:term, i:lh.outcome, o:list string.
+lh.refute.outcome _ _ _ (o.done (r.err K) _) [L] :- lh.show.fault K F, L is "outcome fault " ^ F.
+lh.refute.outcome P Defs PostW (o.done (r.ok E) _) [L, LO, LV] :-
+  lh.show.exit E X, L is "outcome exit " ^ X,
+  std.findall (lh.occ.str Defs PostW _) SN, std.map SN (g\ s\ g = lh.occ.str _ _ s) Ns0,
+  lh.dedup.keep Ns0 Ns,
+  lh.src.obs P Ns E Obs, LO is "obs " ^ Obs,
+  lh.exit.state E St, lh.show.state P St Vs, std.string.concat ", " Vs VS, LV is "final " ^ VS.
