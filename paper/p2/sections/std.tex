@@ -1,0 +1,43 @@
+\section{The Standard Library as a Trace}
+\label{sec:std}
+
+Real crates call \code{std}, whose implementation uses \code{unsafe} code outside our fragment. Its
+functions have no body in the function table. We need to say what such a call does without adding
+axioms, and in a way that can be tested.
+
+\paragraph{Calls are answered by events.} The state carries a trace, a list of events. An event names a
+function, the arguments it expects, its answer (a value or a panic), and the new values behind the
+call's \code{\&mut} arguments. An opaque call consumes the first event if it matches. If not, the
+run ends in the \emph{environment} outcome, which is not a fault of the program. \code{FnHolds}
+quantifies over all traces, so a proof must cope with every answer the assumptions allow.
+
+\paragraph{Contracts are hypotheses.} A contract is a pair of a precondition on the arguments and a
+postcondition on the answer. \code{TraceOk ext tr} says that the trace \code{tr} respects the contracts in \code{ext}. A theorem
+\code{FnHolds ext F g spec} therefore reads: \emph{if} the library behaves as \code{ext} says,
+\emph{then} \code{g} meets \code{spec}. The assumptions are part of the statement, and a command prints them with
+their Rust paths. If a call has no contract, the tactic refuses to start and names the missing one.
+
+\paragraph{Three checks on an assumption.} A contract that is wrong makes a theorem useless without making
+it false. Each of the \res{std.contracts} contracts therefore comes with:
+\begin{enumerate}
+\item a \emph{satisfiability} theorem: every call its precondition admits has an allowed answer, so
+  the hypothesis is not contradictory there;
+\item a \emph{checker}, proved equivalent to the contract, that decides whether a concrete event
+  respects it;
+\item \emph{recorded events}: seeded calls of the real function, run natively and under Miri, and
+  passed to the checker. If an event fails, the real library is right and the contract is changed.
+\end{enumerate}
+
+\paragraph{Testing was not enough.} Two contracts passed every recorded event and were still wrong.
+\code{Vec::with\_capacity} promised never to panic, but it panics above \code{isize::MAX} bytes.
+\code{Vec::push} bounded the number of elements where the library bounds bytes. Reading the documentation
+found both. The generator had never drawn a capacity that large, and it now does.
+So far that reading was done by an AI agent, and an independent review by a person is still open.
+
+\paragraph{Arguments behind a shared reference.} In the first version an event showed a call's
+arguments exactly as the state holds them. For \code{\&T} that is a loan number, so a contract
+for \code{Vec::len} had nothing to talk about. We changed the trusted rule: an event now shows the value
+behind a top-level \code{\&} argument. This is reasonable for safe code because the value is frozen
+during the call. Types with interior mutability are the exception, and no contract of ours covers one. The converse is still missing. An event cannot describe an \emph{answer}
+that borrows from an argument, which excludes slice iterators and indexing by a range.
+Section~\ref{sec:evaluation} shows the cost.

@@ -2,6 +2,13 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## P2 — Paper draft (`p2-paper`), 2026-12-23
+
+- First draft of paper P2, *Safe Rust as an LF Signature* (`paper/p2/`, 11 pages). Every measured number is read from `bench/results/` or counted from the sources; the build fails on an undefined reference.
+- It reports 8 of 14 public functions of `adler32` and `adler2` proved, and that neither checksum loop is. Theorems are about the translated programs under our semantics, conformance-tested against rustc and Miri.
+- Not published. The owner's review, a fuller related-work search and the human review of the `std` contracts are open.
+- Found on the way: P1's build prints no bold or italic text on macOS, because XeTeX cannot use the variable STIX Two Text. P2 uses STIXGeneral. P1 is unchanged.
+
 ## `main` and `site` joined, 2026-12-23
 
 - The two lines implemented M1 to R2 and R1b separately. The merge keeps the code, proofs, results, specs and `tg.md/` of `site`, which has the later milestones, and the website, its Pages workflow and the README of `main`.

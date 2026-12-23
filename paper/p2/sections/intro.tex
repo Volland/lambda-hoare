@@ -1,0 +1,61 @@
+\section{Introduction}
+\label{sec:intro}
+
+Several tools prove functional properties of Rust programs. Prusti~\citep{astrauskas2019prusti},
+Creusot~\citep{denis2022creusot} and Verus~\citep{lattuada2023verus} generate verification conditions
+for SMT solvers. Aeneas~\citep{ho2022aeneas} translates a program into a pure function and hands it to
+a proof assistant. In each case a translation stands between the program and the statement that is
+finally proved, and the user trusts that translation.
+
+Foundational approaches state theorems over an operational semantics instead.
+RustBelt~\citep{jung2018rustbelt} and RefinedRust~\citep{gaeher2024refinedrust} do this in Rocq, with
+a separation logic that also covers \code{unsafe} code. Leanified Hoare
+Logic~\citep{pichardie2026lhl} does it in Lean for a small imperative language: one short trusted
+semantics, and any number of untrusted helpers whose output the kernel checks.
+
+This paper applies that second recipe to safe Rust, and asks how the trusted semantics should be
+written. It has two readers with different needs. An \emph{interpreter} must run it, because a
+semantics nobody can run cannot be tested against \code{rustc}. A \emph{proof assistant} must reason
+about it by induction and inversion. Writing it twice raises the question of whether the two agree.
+
+\paragraph{One signature, three uses.} We write the semantics once, as a signature in
+LF~\citep{harper1993lf}: a list of typed constants, one per rule (Figure~\ref{fig:arch}).
+\begin{itemize}
+\item \textbf{Run.} ELPI~\citep{dunchev2015elpi} reads each constant as a clause and executes programs
+  by search. We compare the outcomes with \code{rustc} and with Miri~\citep{jung2026miri}.
+\item \textbf{Export.} lean-elpi~\citep{leanelpi} turns each family into a Lean inductive type or
+  predicate, and each constant into a constructor of the same name.
+\item \textbf{Prove.} Theorems are stated over the exported families. ELPI and Lean tactics build the
+  proofs, and Lean's kernel checks them.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \input{figures/architecture}
+  \caption{One signature and its three uses. Blue is trusted, amber is not. Charon, the translator,
+    the planner and the tactics can all be wrong without making a false theorem provable: they only
+    produce programs to reason about and terms to check. A wrong translator can still make a
+    theorem speak about the wrong program, which is what the conformance tests look for.}
+  \label{fig:arch}
+\end{figure}
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A semantics of safe LLBC as an LF signature with one named rule per construct, including
+  explicit rules for every way a run can fail (§\ref{sec:semantics}).
+\item Its metatheory in Lean: determinism, a generated proof-carrying interpreter, and totality on
+  loop-free, call-free code, with a counterexample showing why that last theorem needs a
+  well-formedness condition (§\ref{sec:meta}).
+\item A weakest-precondition judgment proved sound against the export, and a tactic for which the user
+  writes loop invariants and nothing else (§\ref{sec:proofs}).
+\item A treatment of the standard library as a trace of answered calls, with assumed contracts that
+  are visible in every theorem, proved satisfiable, and tested against the real library
+  (§\ref{sec:std}).
+\item Two case studies on published crates, reported function by function, including what could not be
+  done (§\ref{sec:evaluation}).
+\end{enumerate}
+
+\paragraph{What this paper does not claim.} We do not prove that the semantics is faithful to Rust,
+and we do not verify the output of \code{rustc}. A theorem here is about the translated program under
+our semantics. The fragment is safe, sequential and monomorphic. Neither case study is a verified
+crate.

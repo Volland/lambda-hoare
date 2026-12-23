@@ -228,3 +228,12 @@ Fixes from the 2026-12-16 architecture review (`openspec/reviews/2026-12-16-all.
 - cites:: [[decisions#Certificates hold no cuts]] {intent: usesConclusionsFrom}
 
 The review report (`openspec/reviews/2026-12-16-all.md`) and its re-run (`2026-12-16-all-rerun.md`) hold the findings and their status. Status: applied to the proposed changes, 2026-12-16; re-run found one Major (R3 soundness needed `TraceOk`), fixed.
+
+## P2 — Paper
+
+Draft of paper P2, on safe Rust as an LF signature: one semantics that ELPI runs, that Lean receives as an export, and that proofs are stated over.
+
+- cites:: [[decisions#Two tracks and two papers]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Rust semantics as an LF signature on LLBC]] {intent: usesConclusionsFrom}
+
+OpenSpec change `openspec/changes/p2-paper/`, Track B. Status: first draft, 2026-12-23, not reviewed by the owner and not published. Numbers come from `bench/results/` or are counted from the sources (`paper/p2/scripts/results.py`). The draft says that the main loops of `adler32` and `adler2` are not verified and that no person has reviewed the `std` contracts.

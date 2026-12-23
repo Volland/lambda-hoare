@@ -1,0 +1,33 @@
+\section{Metatheory}
+\label{sec:meta}
+
+The signature is too large to trust because it reads well. The theorems in this section are about the
+semantics itself, and each one rules out a class of mistakes. All are proved in Lean over the export.
+
+\paragraph{Determinism.} \code{exec\_deterministic}: if a statement takes a state to $o_1$ and to
+$o_2$, then $o_1 = o_2$. It uses no axioms. A script analyses which positions of each judgment are
+inputs and which are outputs, and generates \res{meta.det} uniqueness theorems, which one tactic
+proves by the recursors of each mutual block.
+
+\paragraph{A proof-carrying interpreter.} The same analysis generates a fuel-bounded Lean interpreter
+with one function per judgment. Each function returns its outputs \emph{together with the derivation}, so
+soundness (\code{exec?\_sound}) is immediate. Because it is generated from the signature, a check in CI
+fails when the two differ.
+
+\paragraph{Totality.} On a statement without loops and calls, \code{exec?} returns an outcome whenever the
+fuel exceeds an explicit bound in the statement's depth and the state's size
+(\code{exec?\_loopfree\_total}). Reading a place, writing a place, and evaluating an operand or an
+rvalue are total as well. This is the theorem that a forgotten rule would break. As a test, we delete the
+division-by-zero rule from a copy of the signature, and the proof fails.
+
+\paragraph{The first statement was false.} We first specified totality for \emph{all} states. That is
+wrong. Take a state whose only local holds a value marked as lent, with an empty list of borrowers.
+Dropping that local has no derivation, and \code{strayLender\_none} proves that \code{exec?} returns
+nothing at any fuel. We had two options: add a fault rule for such states, or assume
+well-formedness. We chose the assumption, because a new rule would have changed the trusted semantics
+to repair a theorem about states that no run should produce.
+
+\paragraph{The gap that remains.} Totality does not cover loops and calls, and we have not proved that
+they preserve well-formedness. For programs that use them, a reachable state without a rule would make
+\code{FnHolds} hold vacuously on that path. The conformance tests (§\ref{sec:evaluation}) would
+report a run without an outcome, but only on the inputs they try.

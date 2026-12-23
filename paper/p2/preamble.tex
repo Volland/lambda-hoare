@@ -1,0 +1,125 @@
+% λHoare paper P2 — preamble. Builds with XeLaTeX (see build.sh).
+% Fonts: STIX (text), STIX Two (math) and JetBrains Mono, both SIL OFL, embedded as subsets.
+\usepackage[a4paper,top=27mm,bottom=30mm,inner=30mm,outer=30mm,headheight=14pt]{geometry}
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\defaultfontfeatures{Ligatures=TeX}
+% STIXGeneral, not STIX Two Text: macOS ships the latter as a variable font, from which XeTeX
+% cannot pick bold or italic (they print as regular, without a warning).
+\IfFontExistsTF{STIXGeneral}{\setmainfont{STIXGeneral}}{\setmainfont{Latin Modern Roman}}
+\IfFontExistsTF{Helvetica Neue}{\setsansfont{Helvetica Neue}[Scale=MatchLowercase]}{}
+\IfFontExistsTF{STIX Two Math}{\setmathfont{STIX Two Math}}{\setmathfont{Latin Modern Math}}
+\IfFontExistsTF{JetBrains Mono}{\setmonofont{JetBrains Mono}[Scale=MatchLowercase,Ligatures=ResetAll,RawFeature={-calt;-liga}]}{%
+  \IfFontExistsTF{JetBrainsMono NFM}{\setmonofont{JetBrainsMono NFM}[Scale=MatchLowercase,Ligatures=ResetAll,RawFeature={-calt;-liga}]}{%
+    \setmonofont{Latin Modern Mono}}}
+\usepackage{microtype}
+\usepackage[cmyk]{xcolor}   % print: every colour is specified and emitted in CMYK
+\usepackage{amsmath,amsthm,mathtools}
+\usepackage{graphicx,booktabs,tabularx,array,caption,subcaption,float}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{xspace,etoolbox,url}
+% compact lists (enumitem is not in this TeX install)
+\makeatletter
+\def\@listi{\leftmargin\leftmargini \parsep\z@ \topsep 3\p@ \partopsep\z@ \itemsep 1.5\p@}
+\let\@listI\@listi
+\def\@listii{\leftmargin\leftmarginii \labelwidth\leftmarginii \advance\labelwidth-\labelsep
+  \parsep\z@ \topsep 1\p@ \partopsep\z@ \itemsep 1\p@}
+\makeatother
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric,shapes.misc,decorations.pathreplacing,matrix}
+\usepackage[hidelinks,pdfusetitle,unicode]{hyperref}
+
+% ---------- palette (CMYK; legible in greyscale) ----------
+\definecolor{ink}{cmyk}{0.70,0.55,0.40,0.80}
+\definecolor{trust}{cmyk}{0.90,0.45,0.00,0.20}      % trusted base: deep blue
+\definecolor{trustbg}{cmyk}{0.12,0.05,0.00,0.00}
+\definecolor{untrust}{cmyk}{0.00,0.45,0.85,0.05}    % untrusted helpers: amber
+\definecolor{untrustbg}{cmyk}{0.00,0.06,0.14,0.00}
+\definecolor{given}{cmyk}{0.00,0.80,0.70,0.10}      % supplied by the certificate: brick
+\definecolor{inferred}{cmyk}{0.75,0.00,0.55,0.15}   % inferred by unification: green
+\definecolor{rule}{cmyk}{0.00,0.00,0.00,0.35}
+\definecolor{pendingbg}{cmyk}{0.00,0.00,0.00,0.08}
+\definecolor{codebg}{cmyk}{0.02,0.01,0.00,0.02}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period,width=.94\linewidth}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{3em}
+\linespread{1.06}
+
+% ---------- running heads ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Safe Rust as an LF Signature}
+\fancyhead[R]{\small\itshape Draft — not peer reviewed}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+% ---------- names ----------
+\newcommand{\lh}{λHoare\xspace}
+\newcommand{\LHL}{LHL\xspace}
+\newcommand{\elpi}{ELPI\xspace}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\arm}[1]{\textsf{#1}}
+
+% ---------- theorem-like ----------
+\theoremstyle{definition}
+\newtheorem{researchq}{RQ}
+\newtheorem{hypothesis}{Hypothesis}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+% ---------- inference rules (no mathpartir in this TeX install) ----------
+\newcommand{\infer}[3][]{%
+  \ensuremath{\dfrac{\,#2\,}{\,#3\,}\;\text{\scriptsize\textsc{#1}}}}
+
+% ---------- results: values come only from bench/results via scripts/results.py ----------
+% \res{key} prints the value generated into build/results.tex, or a visible pending marker.
+\newcommand{\pending}[1]{\colorbox{pendingbg}{\tiny\ttfamily ◆\,\detokenize{#1}}}
+\newcommand{\res}[1]{\ifcsname res@#1\endcsname\csname res@#1\endcsname\else\pending{#1}\fi}
+\newcommand{\defres}[2]{\expandafter\def\csname res@#1\endcsname{#2}}
+\IfFileExists{build/results.tex}{\input{build/results.tex}}{\IfFileExists{results.tex}{\input{results.tex}}{}}
+
+% ---------- listings ----------
+\lstdefinelanguage{elpi}{
+  morekeywords={pi,sigma,lp},
+  sensitive=true,
+  morecomment=[l]{\%},
+  morestring=[b]",
+}
+\lstdefinelanguage{lean}{
+  morekeywords={theorem,def,structure,abbrev,forall,by,fun,import,open,match,with,let,in,inductive,where},
+  sensitive=true,
+  morecomment=[l]{--},
+}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{trust}\bfseries,
+  commentstyle=\color{ink!70}\itshape,
+  stringstyle=\color{given},
+  columns=fullflexible,
+  keepspaces=true,
+  backgroundcolor=\color{codebg},
+  frame=lines,
+  framerule=0.4pt,
+  rulecolor=\color{rule},
+  xleftmargin=1em,
+  xrightmargin=1em,
+  aboveskip=0.8\baselineskip,
+  belowskip=0.6\baselineskip,
+  upquote=true,
+}
+
+% ---------- TikZ styles shared by the figures ----------
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  every node/.style={font=\small},
+  box/.style={draw=#1, line width=0.6pt, rounded corners=2pt, fill=white, align=center, inner sep=4pt},
+  box/.default=ink,
+  tbox/.style={box=trust, fill=trustbg},
+  ubox/.style={box=untrust, fill=untrustbg},
+  zone/.style={draw=#1, dashed, line width=0.5pt, rounded corners=4pt, inner sep=8pt},
+  flow/.style={->, line width=0.7pt, draw=ink},
+  lbl/.style={font=\footnotesize\itshape, text=ink},
+}
