@@ -22,6 +22,17 @@ structure Image where
   args : String := "v_nil"
   entry : String := "(st_mk fr_nil z tr_nil)"
 
+/-- A call of a function without a body in the image (`std`), as `cargo lh translate` records it:
+the callee's number in the table, its Rust path with type parameters named, their types in this
+instance, and the calling function with the call's place. For the path mapping and for messages;
+no theorem depends on it. -/
+structure OpaqueCall where
+  id : Nat
+  path : String
+  types : List String := []
+  caller : String
+  span : String
+
 namespace Run
 
 /-- A unary numeral in the signature's syntax. -/

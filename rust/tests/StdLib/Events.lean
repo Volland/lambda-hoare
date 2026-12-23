@@ -1,0 +1,29 @@
+import LambdaHoareRust.Std.Report
+
+/-! The event checker: a kept event of the real `Vec::pop` passes the library's contract and refutes a
+wrong draft. The full recordings are checked by `scripts/run-std-conformance.py`. -/
+
+namespace LambdaHoare.Rust.Std
+open LambdaHoare.Rust.Llbc
+
+/-- info: std conformance: Std.Vec.pop: 1 events pass, 1 of them inside pre (tested, not proved complete) -/
+#guard_msgs in #lh_rs_check_events Vec.pop "tests/std-conformance/events/regressions/vec_pop_empty.json"
+
+-- @tg: verifies:: [[openspec:rs-std-contracts#Conformance against real std#Real std wins over a wrong contract]]
+/-- A wrong draft of `Vec::pop`: it always returns `Some _`. -/
+def Vec.popDraftF : Val → Option (Val × Val)
+  | .v_cons (.v_mborrow _ (.v_array es)) .v_nil =>
+      some (some' ((toList es).getLast?.getD .v_nil), vlist [.v_array (vlist (toList es).dropLast)])
+  | _ => none
+def Vec.pop_draft : Contract := computes popDraftF
+def Vec.pop_draft.check : Val → Ret → Val → Bool := (computes_checked popDraftF).check
+/-- error: std conformance: Std.Vec.pop_draft fails on event #0 {"args":[{"mut":{"vec":[]}}],"outs":[{"vec":[]}],"ret":{"adt":[0,[]]}} (1 of 1 fail) — the real std wins; fix the contract -/
+#guard_msgs in #lh_rs_check_events Vec.pop_draft "tests/std-conformance/events/regressions/vec_pop_empty.json"
+
+/-- A contract whose `pre` admits no recorded call has not been tested. -/
+def Vec.pop_none : Contract := computes fun _ => none
+def Vec.pop_none.check : Val → Ret → Val → Bool := (computes_checked fun _ => none).check
+/-- error: std conformance: Std.Vec.pop_none: no event is inside pre, so nothing was tested -/
+#guard_msgs in #lh_rs_check_events Vec.pop_none "tests/std-conformance/events/regressions/vec_pop_empty.json"
+
+end LambdaHoare.Rust.Std

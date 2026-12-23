@@ -57,7 +57,7 @@ they constrain the borrow checker and do nothing at run time.
 <a id="unsupported"></a>A construct outside R1 stops the translation of its function. The function
 gets no image, and the diagnostic names the Charon constructor (`charon_ctor`), the function and
 its span. Examples: `StatementKind::InlineAsm`, raw pointers (`AggregateKind::RawPtr`,
-`BorrowKind::RawPtr`), globals (`PlaceKind::Global`), trait-method calls through a vtable, and
+`BorrowKind::RawPtr`), globals other than integer constants (`PlaceKind::Global`), trait-method calls through a vtable, and
 float constants. A JSON form with no clause at all is `unknown Charon form <key>`. No clause maps
 an unknown form to another statement. A function that reaches a refused function is refused too.
 

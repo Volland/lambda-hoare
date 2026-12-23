@@ -1,4 +1,5 @@
 import LambdaHoareRust.Statement
+import LambdaHoareRust.Std.Computes
 import Lean
 
 /-!
@@ -163,6 +164,74 @@ theorem Strip.plain {v w : Val} {t : Ity} (hty : v.AllTy (.int t) ∨ v.HasTy (.
   | strip_box => rcases hty with hty | hty <;> simp [Val.AllTy, Val.HasTy] at hty
   | strip_mborrow => rcases hty with hty | hty <;> simp [Val.AllTy, Val.HasTy] at hty
   | _ => rfl
+
+/-- An integer has no borrow, so a walk that ends or resolves one leaves it alone. -/
+theorem Tv.plainInt {op : Top} {v w : Val} {o : Tout} {t : Ity} (hty : v.HasTy (.int t))
+    (h : Tv op v w o) : w = v ∧ o = .ot_none := by
+  cases v <;> simp [Val.HasTy] at hty
+  cases h; exact ⟨rfl, rfl⟩
+
+/-- The same for a list of integers, whatever its length. -/
+theorem Tv.plain {op : Top} {t : Ity} : ∀ {v w : Val} {o : Tout}, v.AllTy (.int t) → Tv op v w o →
+    w = v ∧ o = .ot_none
+  | .v_nil, _, _, _, h => by cases h; exact ⟨rfl, rfl⟩
+  | .v_cons _ _, _, _, hty, h => by
+    simp only [Val.AllTy] at hty
+    cases h with | tv_cons hk hh =>
+    obtain ⟨rfl, rfl⟩ := Tv.plainInt hty.1 hh
+    cases hk with | tvk_none hk =>
+    obtain ⟨rfl, rfl⟩ := Tv.plain hty.2 hk
+    exact ⟨rfl, rfl⟩
+  | .v_bot, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_bool _, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_int _ _, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_adt _ _, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_array _, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_box _, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_mborrow _ _, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_mloan _, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_sborrow _ _, _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_sloan _ _, _, _, hty, _ => by simp [Val.AllTy] at hty
+
+/-- No loan is outstanding in a list of integers. -/
+theorem Dob.plain {m : Mode} {t : Ity} : ∀ {v : Val} {o : Obs}, v.AllTy (.int t) → Dob m v o →
+    o = .ob_none
+  | .v_nil, _, _, h => by cases h; rfl
+  | .v_cons x _, _, hty, h => by
+    simp only [Val.AllTy] at hty
+    cases h with | dob_cons hk hh =>
+    cases x <;> simp [Val.HasTy] at hty
+    cases hh
+    cases hk with | dobk_none hk => exact Dob.plain hty.2 hk
+  | .v_bot, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_bool _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_int _ _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_adt _ _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_array _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_box _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_mborrow _ _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_mloan _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_sborrow _ _, _, hty, _ => by simp [Val.AllTy] at hty
+  | .v_sloan _ _, _, hty, _ => by simp [Val.AllTy] at hty
+
+/-- A list of integers with one more integer at the end. -/
+theorem Val.AllTy.push {t : Ity} {x : Bits} (hx : x.len = t.width) :
+    ∀ {es : Val}, es.AllTy (.int t) → (vlist (Std.toList es ++ [.v_int t x])).AllTy (.int t)
+  | .v_nil, _ => by simp [Std.toList, vlist, Val.AllTy, Val.HasTy, hx]
+  | .v_cons _ _, h => by
+    simp only [Val.AllTy] at h
+    simp only [Std.toList, List.cons_append, vlist, Val.AllTy]
+    exact ⟨h.1, Val.AllTy.push hx h.2⟩
+  | .v_bot, h => by simp [Val.AllTy] at h
+  | .v_bool _, h => by simp [Val.AllTy] at h
+  | .v_int _ _, h => by simp [Val.AllTy] at h
+  | .v_adt _ _, h => by simp [Val.AllTy] at h
+  | .v_array _, h => by simp [Val.AllTy] at h
+  | .v_box _, h => by simp [Val.AllTy] at h
+  | .v_mborrow _ _, h => by simp [Val.AllTy] at h
+  | .v_mloan _, h => by simp [Val.AllTy] at h
+  | .v_sborrow _ _, h => by simp [Val.AllTy] at h
+  | .v_sloan _ _, h => by simp [Val.AllTy] at h
 
 /-- The length judgment: `Val.len`. -/
 theorem Vlen.spec {v : Val} {n : Num} (h : Vlen v n) : n.toNat = v.len := by

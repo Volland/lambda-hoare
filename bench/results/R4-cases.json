@@ -1,0 +1,16 @@
+{
+ "cases": {
+  "adler2::checksum": 137,
+  "adler2::default": 1,
+  "adler2::from_checksum": 126,
+  "adler2::new": 1,
+  "adler32::from_value": 130,
+  "adler32::hash": 135,
+  "adler32::new": 1,
+  "adler32::remove": 200,
+  "adler32::update": 190
+ },
+ "disagreements": [],
+ "miri": "nightly-2026-11-25",
+ "seed": 0
+}

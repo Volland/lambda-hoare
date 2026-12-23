@@ -70,3 +70,8 @@ jobs:
           python3 -I scripts/gen-exec-facts.py --check
           python3 -I scripts/check-rs-translator.py
           python3 -I scripts/check-rs-translator.py --self-test
+      - name: std contracts and case studies (R4), native only
+        run: |
+          (cd rust/tests/std-conformance && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
+          python3 -I scripts/run-std-conformance.py --no-miri
+          python3 -I scripts/run-case-conformance.py --no-miri

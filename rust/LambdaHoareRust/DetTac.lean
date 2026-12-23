@@ -24,7 +24,7 @@ applies, it also inverts a hypothesis whose other cases are refuted by a short s
 three single-case inversions of the hypotheses each case adds, or a forward lemma proving
 `False`). It leaves the goals it cannot close. Inversions that failed once are cached by their
 type, and the option `lh.inv.keep` names judgments it never inverts. `inv_on J` inverts the first hypothesis of judgment `J`, keeping every case. Setting the
-environment variable `LH_DET_TRACE` prints each inversion `inv_tac` makes.
+environment variable `LH_DET_TRACE=<file>` appends each inversion `inv_tac` makes to the file.
 -/
 
 namespace LambdaHoare.Rust.Det
@@ -37,6 +37,38 @@ register_option lh.inv.keep : String := {
   defValue := ""
   descr := "judgments inv_tac does not invert (comma-separated full names)"
 }
+
+/-- Judgments `inv_tac` inverts only when their inputs (every argument but the last) are closed:
+on literals the inversion computes, on symbolic bit strings it unfolds bit by bit. -/
+register_option lh.inv.keepOpen : String := {
+  defValue := ""
+  descr := "judgments inv_tac inverts only on closed inputs (comma-separated full names)"
+}
+
+/-- Whether `ty` is one of the judgments `ns` with a variable among its inputs. -/
+def openInputs (ns : List Name) (ty : Expr) : Bool :=
+  ty.getAppFn.isConst && ns.contains ty.getAppFn.constName! &&
+    ty.getAppArgs.pop.any fun a => a.hasFVar || a.hasMVar
+
+/-- Whether `ty` is a walk (`Tv`, `Dob`) of a value the context types as a list of any length
+(`Val.AllTy v t`): its inversion would never end, and a lemma gives its answer. -/
+def typedWalk (ty : Expr) : MetaM Bool := do
+  let f := ty.getAppFn
+  unless f.isConstOf `LambdaHoare.Rust.Llbc.Tv || f.isConstOf `LambdaHoare.Rust.Llbc.Dob do return false
+  let some v := ty.getAppArgs[1]? | return false
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let t ← instantiateMVars d.type
+    if t.isAppOfArity `LambdaHoare.Rust.Llbc.Val.AllTy 2 && t.getArg! 0 == v then
+      return !(v.isAppOf `LambdaHoare.Rust.Llbc.Val.v_nil || v.isAppOf `LambdaHoare.Rust.Llbc.Val.v_cons)
+  return false
+
+/-- Whether `inv_tac` may invert a hypothesis of type `ty`, given the options above. -/
+def invertibleHyp (ty : Expr) : MetaM Bool := do
+  if ← typedWalk (← instantiateMVars ty) then return false
+  let keep : String := (← getOptions).get `lh.inv.keepOpen ""
+  if keep.isEmpty then return true
+  return !openInputs ((keep.splitOn ",").map (·.toName)) (← instantiateMVars ty)
 
 /-- Whether `inv_tac` may invert a hypothesis of judgment `n`. -/
 def invertible (n : Name) : MetaM Bool := do
@@ -72,6 +104,72 @@ def useEq (g : MVarId) (pf : Expr) : MetaM (Option (List MVarId)) := do
     saved.restore
     return none
 
+/-- Whether `inv_tac` runs the evaluator on a hypothesis before inverting it (`computeStep`). -/
+register_option lh.inv.compute : Bool := {
+  defValue := false
+  descr := "inv_tac computes a judgment with its evaluator before inverting it"
+}
+
+/-- With `LH_DET_TRACE=<file>`, append a line to the file, with the time in ms. -/
+def note (what : String) : IO Unit := do
+  if let some f ← IO.getEnv "LH_DET_TRACE" then
+    let h ← IO.FS.Handle.mk f .append
+    h.putStrLn s!"{← IO.monoMsNow} {what}"
+
+/-- The components of a nested `PSigma.mk`, forced. -/
+partial def sigmaParts (e : Expr) : MetaM (Array Expr) := do
+  let e ← whnf e
+  if e.isAppOfArity ``PSigma.mk 4 then
+    return #[e.getArg! 2] ++ (← sigmaParts (e.getArg! 3))
+  if e.isAppOfArity ``PLift.up 2 then return #[e.getArg! 1]
+  return #[e]
+
+/-- A hypothesis `h : J xs ys`: run the evaluator `J? fuel xs`, whose answer carries a derivation
+`J xs ys'`, conclude `ys = ys'` by `J.det`, and drop `h`. One step where inversion takes one per
+bit or cell. Values the evaluator does not look into may be symbolic; when it is stuck on one,
+`none`, and `h` is inverted as usual. The judgments of `lh.inv.keep` and `lh.inv.keepOpen` are
+computed on closed inputs only: their facts on symbolic ones come from lemmas. -/
+def computeStep (cache : IO.Ref (Std.HashSet (Nat × Expr))) (g : MVarId) :
+    MetaM (Option (List MVarId)) := g.withContext do
+  unless (← getOptions).get `lh.inv.compute false do return none
+  let names (o : Name) : MetaM (List Name) :=
+    return ((← getOptions).get o "").splitOn "," |>.map (·.toName)
+  let closedOnly := (← names `lh.inv.keep) ++ (← names `lh.inv.keepOpen)
+  for h in (← getLCtx) do
+    if h.isImplementationDetail then continue
+    let ty ← instantiateMVars h.type
+    let .const c _ := ty.getAppFn | continue
+    let .str p s := c | continue
+    let ev := Name.str p (s ++ "?")
+    let some info := (← getEnv).find? ev | continue
+    let args := ty.getAppArgs
+    let k := info.type.getForallBinderNames.length - 1
+    let xs := args.extract 0 k
+    if xs.any (·.hasMVar) then continue
+    if closedOnly.contains c && xs.any (·.hasFVar) then continue
+    if (← cache.get).contains (1000, ty) then continue
+    cache.modify (·.insert (1000, ty))
+    let saved ← saveState
+    try
+      let r ← whnf (mkAppN (mkConst ev) (#[mkNatLit 600] ++ xs))
+      unless r.isAppOfArity ``Option.some 2 do saved.restore; continue
+      let parts ← sigmaParts (r.getArg! 1)
+      let ys' ← (parts.extract 0 (args.size - k)).mapM fun y => reduce y
+      if args.size == k then return some [← g.clear h.fvarId]
+      note s!"computed {c}"
+      let d ← mkAppM (c ++ `det) #[h.toExpr, parts.back!]
+      -- the values in normal form, not as the evaluator left them
+      let dt ← inferType d
+      let eqs ← (args.extract k args.size).zip ys' |>.mapM fun (y, y') => mkEq y y'
+      let want := eqs.pop.foldr (fun a b => mkAnd a b) eqs.back!
+      unless ← isDefEq dt want do saved.restore; continue
+      let (e, g1) ← g.note `hcomp d want
+      let g1 ← g1.clear h.fvarId
+      let gs ← g1.cases e
+      return some (gs.toList.map (·.mvarId))
+    catch _ => saved.restore
+  return none
+
 /-- Some index of the judgment `ty` is headed by a constructor: inverting it (when one case fits)
 makes progress. -/
 def indicesFixed (ty : Expr) : MetaM Bool := do
@@ -103,6 +201,7 @@ mutual
 /-- One step of `det_tac`; `none` when no step applies. `fwd` are forward lemmas `P → Q`, applied
 to a hypothesis `P` when no hypothesis `Q` is present yet. -/
 partial def step (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))) (depth : Nat) (g : MVarId) : MetaM (Option (List MVarId)) := g.withContext do
+  if let some gs ← computeStep cache g then return some gs
   let hyps := (← getLCtx).decls.toArray.filterMap id |>.filter (fun d => !d.isImplementationDetail)
   -- forward lemmas: instantiate each premise that is a proposition by a hypothesis
   for lem in fwd do
@@ -205,7 +304,7 @@ partial def step (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr)))
     let ty ← instantiateMVars h.type
     if ty.getAppFn.isConst && (← isProp ty) && (← indicesFixed ty) then
       if let some (.inductInfo _) := (← getEnv).find? ty.getAppFn.constName! then
-        unless ← invertible ty.getAppFn.constName! do continue
+        unless (← invertible ty.getAppFn.constName!) && (← invertibleHyp ty) do continue
         if (← cache.get).contains (depth, ty) then continue
         let saved ← saveState
         try
@@ -216,12 +315,12 @@ partial def step (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr)))
           for sg in gs do
             unless ← refutes fwd cache depth old sg.mvarId do open_ := open_.push sg.mvarId
           if open_.size ≤ 1 then
-            if (← IO.getEnv "LH_DET_TRACE").isSome then
-              IO.eprintln s!"inv d{depth} {ty.getAppFn.constName!} {gs.size}->{open_.size} hyps={hyps.size}"
+            note s!"inv d{depth} {ty.getAppFn.constName!} {gs.size}->{open_.size} hyps={hyps.size}"
             return some open_.toList
           saved.restore
         catch _ => saved.restore
         cache.modify (·.insert (depth, ty))
+        note s!"no inv d{depth} {ty.getAppFn.constName!} hyps={hyps.size}"
   return none
 
 /-- Run `step` until the goals close or no step applies. -/
@@ -298,7 +397,7 @@ partial def chase (fwd : Array Name) (cache : IO.Ref (Std.HashSet (Nat × Expr))
     let ty ← instantiateMVars h.type
     unless ty.getAppFn.isConst && (← isProp ty) do continue
     let some (.inductInfo _) := (← getEnv).find? ty.getAppFn.constName! | continue
-    unless ← invertible ty.getAppFn.constName! do continue
+    unless (← invertible ty.getAppFn.constName!) && (← invertibleHyp ty) do continue
     unless ← indicesFixed ty do continue
     let saved ← saveState
     try

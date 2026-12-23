@@ -91,12 +91,13 @@ usually means the invariant says too little about the result.
 
 The body calls a function with no body in the table, and `ext` has no contract for it. No rule
 proves such a call: the trace may answer it with a panic. Add a contract to `ext`; it is then a
-hypothesis of the theorem.
+hypothesis of the theorem. For a `std` function the message is `no assumed contract for <path>`, with
+the caller and the span; `rust/docs/std.md#adding` says what to do.
 
 ### call_rel
 
 A call answered by the trace. Its contract's postcondition is used when its precondition is trivially
-true. An open goal with outcome `o_fault (f_panic fk_explicit)` means that the contract admits a panic.
+true. A contract written with `computes` is evaluated at the call's arguments. An open goal with outcome `o_fault (f_panic fk_explicit)` means that the contract admits a panic.
 
 ### absurd
 
@@ -110,7 +111,15 @@ to `live`, `dead`, `drop`, `mention`, `nop`, `brk`, `cont` and `ret`.
 
 ## Limits
 
-- A `&mut` reborrow of a vector with symbolic contents is not handled: `push2` is proved by
-  direct inversion (`push2_holds` in `rust/tests/Semantics.lean`), not by `lh_rs_wp`.
+- A struct or enum argument needs its shape in `pre`: `match` on the constructor, as
+  `checksum.spec` in `rust/case-studies/Adler2.lean` does. `ArgsTy` alone leaves the value opaque to
+  the tactic, and the proof does not finish.
 - Loops that carry reborrows are out of scope.
-- Loop proofs are slow, 10 to 20 minutes each on the development machine.
+- Loop proofs are the slowest: `sum_slice` takes about 30 seconds and `max_index` about two
+  minutes on the development machine.
+
+## Tracing the tactic
+
+These environment variables name a file that the tactic appends to: `LH_RS_TIMES` (time per step),
+`LH_RS_ARITH` (goals given to `rs_arith`), `LH_RS_GOAL` (open goals) and `LH_DET_TRACE` (each
+inversion).

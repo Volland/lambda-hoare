@@ -4,6 +4,7 @@ import LambdaHoareRust.Proof.Arith
 import LambdaHoareRust.Proof.Index
 import LambdaHoareRust.Proof.ArithTac
 import LambdaHoareRust.Proof.Cert
+import LambdaHoareRust.Std.Computes
 
 /-!
 The Lean half of `lh_rs_wp`: it runs a proof plan, one `Wp` rule per statement as ELPI's
@@ -48,7 +49,8 @@ def splittable (ty : Expr) : MetaM Bool := do
   unless (`LambdaHoare.Rust.Llbc).isPrefixOf n do return false
   unless ← isProp ty do return false
   let some (.inductInfo _) := (← getEnv).find? n | return false
-  return !keptJudgments.contains n
+  return !keptJudgments.contains n && !LambdaHoare.Rust.Det.openInputs keptOpen ty
+    && !(← LambdaHoare.Rust.Det.typedWalk ty)
 
 /-- Try to close the main goal by arithmetic (`rs_arith` on `False`). -/
 def tryArith : TacticM Bool := do
@@ -243,6 +245,92 @@ def contractAnswer : TacticM Unit := do
   if ok && !(← getGoals).isEmpty then
     timed "rs_inv" (try evalTactic (← `(tactic| rs_inv)) catch _ => pure ())
 
+/-- A contract's precondition on the call's arguments: computed, or its witnesses read off the
+arguments and the rest from the context (`x.len = 8`). -/
+syntax "rs_pre" : tactic
+macro_rules | `(tactic| rs_pre) => `(tactic| first
+  | trivial
+  | rfl
+  | assumption
+  | (refine ⟨_, rfl, ?_⟩; rs_pre)
+  | (refine ⟨?_, ?_⟩ <;> rs_pre)
+  | rs_arith)
+
+/-- Unpack the contract fact `h`: the equations and witnesses of its conjunctions and existentials
+become hypotheses, for the inversion that follows to substitute. -/
+partial def unpack (g : MVarId) (h : FVarId) : MetaM MVarId := g.withContext do
+  let ty ← whnfR (← instantiateMVars (← h.getType))
+  if ty.isAppOfArity ``And 2 || ty.isAppOfArity ``Exists 2 then
+    let #[s] ← g.cases h | return g
+    let mut g := s.mvarId
+    for f in s.fields.reverse do
+      let f := s.subst.apply f
+      if f.isFVar then
+        if (← g.withContext do isProp (← inferType f)) then g ← unpack g f.fvarId!
+    return g
+  return g
+
+/-- Evaluate `e : Option α` to `some v`, proving each condition it branches on with `rs_pre`: the value
+and a proof of `e = some v`; `none` when a condition or a match is undecided. -/
+partial def evalSome (e : Expr) (fuel : Nat := 40) : TacticM (Option (Expr × Expr)) := do
+  let e ← whnfCore (← instantiateMVars e)
+  if fuel == 0 then return none
+  if e.isAppOfArity ``Option.some 2 then return some (e, ← mkEqRefl e)
+  if e.isAppOfArity ``ite 5 then
+    let #[α, c, inst, t, f] := e.getAppArgs | return none
+    let prove (p : Expr) : TacticM (Option Expr) := do
+      let s ← saveState
+      let gs ← getGoals
+      let m ← mkFreshExprSyntheticOpaqueMVar p
+      try
+        setGoals [m.mvarId!]
+        evalTactic (← `(tactic| rs_pre))
+        unless (← getGoals).isEmpty do throwError "open goals"
+        setGoals gs
+        return some (← instantiateMVars m)
+      catch _ => s.restore; return none
+    for (p, lem, x) in [(c, ``if_pos, t), (mkNot c, ``if_neg, f)] do
+      if let some h ← prove p then
+        let some (v, hv) ← evalSome x (fuel - 1) | return none
+        let hi := mkAppN (mkConst lem [← getLevel α]) #[c, inst, h, α, t, f]
+        return some (v, ← mkEqTrans (← mkExpectedTypeHint hi (← mkEq e x)) hv)
+    return none
+  match ← unfoldDefinition? e with
+  | some e' => evalSome e' (fuel - 1)
+  | none => return none
+
+/-- For a contract fact `h : ∀ c, ext g = some c → c.pre as → c.post as r o` whose contract is
+`computes f`: the answer `r = v ∧ o = o'` that `f as` gives, as `lh_hpost`. `false` when the
+contract is of another form or its value is undecided. -/
+def useComputes (h : FVarId) : TacticM Bool := withMainContext do
+  let .forallE _ _ (.forallE _ eqn _ _) _ ← instantiateMVars (← h.getType) | return false
+  let some (_, l, _) := eqn.eq? | return false
+  let c ← whnf l
+  unless c.isAppOfArity ``Option.some 2 do return false
+  let c ← whnfCore c.appArg!
+  let mut d := c
+  for _ in [0:4] do
+    if d.isAppOfArity ``Std.computes 1 then break
+    let some d' ← unfoldDefinition? d | return false
+    d ← whnfCore d'
+  unless d.isAppOfArity ``Std.computes 1 do return false
+  let hc := mkApp2 (.fvar h) c (← mkEqRefl (← mkAppM ``Option.some #[c]))
+  let .forallE _ pre _ _ ← instantiateMVars (← inferType hc) | return false
+  let as := pre.appArg!
+  let some (v, e) ← evalSome (mkApp d.appArg! as) | return false
+  let e ← mkExpectedTypeHint e (← mkEq (mkApp d.appArg! as) v)
+  let p ← mkAppM ``Std.computes_use #[hc, e]
+  let (_, g) ← (← getMainGoal).note `lh_hpost p
+  replaceMainGoal [g]
+  -- a list with an integer appended is a list of integers again (`Vec::push`)
+  let grown := (v.find? fun e => e.isAppOfArity ``vlist 1 && e.appArg!.isAppOfArity ``HAppend.hAppend 6)
+  if let some l := grown then
+    let ls ← PrettyPrinter.delab l
+    try evalTactic (← `(tactic| have := show Val.AllTy $ls (.int _) from
+      Val.AllTy.push (by first | rfl | assumption | rs_arith) (by assumption)))
+    catch e => mark s!"no type for the longer list: {(← e.toMessageData.toString).take 600}"
+  return true
+
 -- @tg: implements:: [[openspec:rs-proof#Opaque-call rule]]
 /-- Contract facts from the trace (`Wp.call_rel`'s opaque case): a hypothesis
 `TraceOk ext (tr_cons (ev G As R Xs) rest)` becomes `TraceOk ext rest` and, when `ext G` is a
@@ -266,19 +354,72 @@ partial def useTrace : TacticM Bool := withMainContext do
     let hc := mkIdent `lh_hcall
     try
       let hp := mkIdent `lh_hpost
-      evalTactic (← `(tactic| (have $hp:ident := $hc _ rfl (by trivial); dsimp only at $hp:ident)))
+      let some hd := (← withMainContext getLCtx).findFromUserName? `lh_hcall | throwError "no call fact"
+      unless ← useComputes hd.fvarId do
+        evalTactic (← `(tactic| (have $hp:ident := $hc _ rfl (by rs_pre); try dsimp only at $hp:ident)))
       evalTactic (← `(tactic| try simp only [reduceCtorEq, Ret.r_val.injEq, false_or, or_false] at $hp:ident))
-    catch _ => pure ()
+    catch e => mark s!"contract not used: {(← e.toMessageData.toString).take 1500}"
     try evalTactic (← `(tactic| clear $hc)) catch _ => pure ()
+    -- a postcondition stated for the arguments' shape (`∀ b, a = [b] → …`): at these arguments
+    let hp := mkIdent `lh_hpost
+    let ok ← (try
+        evalTactic (← `(tactic| first
+          | replace $hp:ident := $hp _ rfl
+          | replace $hp:ident := $hp _ _ rfl))
+        pure true
+      catch e => mark s!"post not specialised: {(← e.toMessageData.toString).take 1500}"; pure false)
+    if ok then
+      let g ← getMainGoal
+      if let some d := (← g.getDecl).lctx.findFromUserName? `lh_hpost then
+        replaceMainGoal [← unpack g d.fvarId]
     discard <| useTrace
     return true
   return false
+
+/-- Split an opaque call in the context by `Opq.answer`, take a wrapping operation in its one case
+(`Ovm.wrap`), or take a walk of an integer list in its (`Tv.plain`, `Dob.plain`); `none` when there
+is none of these. -/
+def splitOpq (g : MVarId) : MetaM (Option (List MVarId)) := g.withContext do
+  for d in (← getLCtx) do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    if ty.isAppOfArity ``Ovm 4 && (ty.getArg! 0).isConstOf ``Om.om_wrap && (ty.getArg! 1).isFVar then
+      let (h, g) ← g.note `hwrap (← mkAppM ``Ovm.wrap #[d.toExpr])
+      return some [← unpack (← g.clear d.fvarId) h]
+    if ← LambdaHoare.Rust.Det.typedWalk ty then
+      let lem := if ty.isAppOf ``Tv then ``Tv.plain else ``Dob.plain
+      for e in (← getLCtx) do
+        let et ← instantiateMVars e.type
+        unless et.isAppOfArity ``Val.AllTy 2 && et.getArg! 0 == ty.getArg! 1 do continue
+        let some pf ← (try some <$> mkAppM lem #[e.toExpr, d.toExpr] catch _ => pure none) | continue
+        let (h, g) ← g.note `hwalk pf
+        return some [← unpack (← g.clear d.fvarId) h]
+    unless ty.isAppOfArity ``Opq 4 do continue
+    let (h, g) ← g.note `hopq (← mkAppM ``Opq.answer #[d.toExpr])
+    let g ← g.clear d.fvarId
+    let subs ← g.cases h
+    return some (← subs.toList.mapM fun s => do
+      let some f := s.fields[0]? | return s.mvarId
+      unpack s.mvarId (s.subst.apply f).fvarId!)
+  return none
 
 /-- Symbolic inversion of the main goal's hypotheses (`rs_inv`), then: a goal arithmetic refutes
 is closed; otherwise a judgment with several live cases is split and each case treated the same
 way, at most `depth` times. Returns the goals left. -/
 partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
   timed "rs_inv" (try evalTactic (← `(tactic| rs_inv)) catch _ => pure ())
+  let mut gsO := []
+  let mut todo := ← getGoals
+  while !todo.isEmpty do
+    let g :: rest := todo | break
+    todo := rest
+    match ← (try splitOpq g catch _ => pure none) with
+    | none => gsO := gsO ++ [g]
+    | some gs =>
+      setGoals gs
+      timed "rs_inv" (evalTactic (← `(tactic| all_goals (try rs_inv))))
+      todo := (← getGoals) ++ todo
+  setGoals gsO
   let mut gsT := []
   for g in ← getGoals do
     setGoals [g]
@@ -408,10 +549,17 @@ elab "rs_nth" : tactic => do
     let some (_, l, r) := ty.eq? | continue
     unless l.isAppOfArity ``Val.nth 2 && r.isAppOfArity ``Option.some 2 do continue
     try
-      evalTactic (← `(tactic| rw [$(mkIdent d.userName):ident]))
+      try evalTactic (← `(tactic| rw [$(mkIdent d.userName):ident]))
+      catch _ =>
+        -- an index read as a literal bit string, which the goal has as a number: `(0b…0).toNat` is `0`
+        let (_, g) ← withMainContext do (← getMainGoal).note `hread d.toExpr
+        replaceMainGoal [g]
+        let hr := mkIdent `hread
+        evalTactic (← `(tactic| (simp only [reduceBitsToNat] at $hr:ident; rw [$hr:ident])))
       done := true
-    catch _ => pure ()
+    catch e => mark s!"rs_nth: {(← e.toMessageData.toString).take 600}"
   unless done do throwError "rs_nth: no element read rewrites the goal"
+  evalTactic (← `(tactic| try dsimp only))
 
 /-- `∀ j, j < L → ∃ b, es.nth j = some w ∧ P`: a hypothesis about every element of a list (a
 precondition's), recognized on its shape. -/
@@ -476,8 +624,11 @@ syntax "rs_post" : tactic
 macro_rules | `(tactic| rs_post) => `(tactic| first
   | rs_arith
   | omega
-  | rs_closed
+  -- before `rs_closed`, whose recursion limit on a symbolic read no alternative catches
   | (rs_nth; first | done | rs_arith | rs_closed)
+  -- the elements of a list a contract built (`Vec::push`)
+  | exact Std.toList_vlist _
+  | rs_closed
   | exact Val.sumNat_of_sumTo ‹_› (by rs_arith)
   -- no iteration ran: the sum is the empty sum (its hypothesis was simplified away)
   | exact Val.sumNat_of_sumTo (k := 0) (by rfl) (by rs_arith)
@@ -1155,7 +1306,7 @@ macro "rs_close_ret" : tactic => `(tactic| first
      | (right
         refine ⟨_, _, rfl, ?_⟩
         whnfR_goal
-        simp only [mutFinals, callerLocal, callerLocal.nth, List.length, List.range,
+        try simp only [mutFinals, callerLocal, callerLocal.nth, List.length, List.range,
           List.range.loop, List.zip, List.zipWith, List.filterMap]
         rs_post)))
 
@@ -1223,8 +1374,12 @@ def closeRet : TacticM Unit := do
       throwError "rs_close_ret: the outcome is not a return"
     timed "cr exists" (evalTactic (← `(tactic| with_reducible refine ⟨_, _, rfl, ?_⟩)))
     timed "cr whnfR" (evalTactic (← `(tactic| whnfR_goal)))
-    timed "cr simp" (evalTactic (← `(tactic| simp only [mutFinals, callerLocal, callerLocal.nth,
+    timed "cr simp" (evalTactic (← `(tactic| try simp only [mutFinals, callerLocal, callerLocal.nth,
       List.length, List.range, List.range.loop, List.zip, List.zipWith, List.filterMap])))
+    -- a post that is an equation of equal sides is closed by `simp`
+    if (← getGoals).isEmpty then continue
+    if (← IO.getEnv "LH_RS_TIMES").isSome then
+      mark s!"post goal: {(← ppExpr (← instantiateMVars (← getMainTarget))).pretty.take 1500}"
     timed "cr rs_post" (evalTactic (← `(tactic| rs_post)))
     unless (← getGoals).isEmpty do throwError "rs_close_ret: post not closed"
 

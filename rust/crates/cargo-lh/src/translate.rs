@@ -4,6 +4,7 @@
 use crate::charon::{self, Pin};
 use crate::diag::{Diagnostic, Error, Result};
 use crate::jterm;
+use crate::opaque::{self, OpaqueCall};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -27,6 +28,8 @@ pub struct Translated {
     pub args: u64,
     pub table: String,
     pub lean: String,
+    /// The opaque calls the function reaches, for the `std` contracts.
+    pub opaque: Vec<OpaqueCall>,
 }
 
 /// The result of translating a crate: images and diagnostics.
@@ -104,11 +107,13 @@ pub fn translate(home: &Path, llbc: &Path, fns: &[String]) -> Result<(Value, Out
             format!("{krate}::{f}")
         };
         if r["ok"] == Value::Bool(true) {
+            let table = r["table"].as_str().unwrap_or("").to_string();
             res.images.push(Translated {
                 func,
                 id: r["id"].as_u64().unwrap_or(0),
                 args: r["args"].as_u64().unwrap_or(0),
-                table: r["table"].as_str().unwrap_or("").to_string(),
+                opaque: opaque::opaque_calls(&v, &table),
+                table,
                 lean: r["lean"].as_str().unwrap_or("").to_string(),
             });
         } else {
@@ -175,6 +180,7 @@ pub fn image_file(krate: &str, charon_version: &str, t: &Translated) -> String {
          def {f}.id : LambdaHoare.Rust.Llbc.Num := {id}\n\n\
          /-- `{func}` for `#lh_rs_run`. -/\n\
          def {f}.image : LambdaHoare.Rust.Image where\n  table := {table}\n  fns := [({fname}, {n})]\n\n\
+         {opaques}\
          end LambdaHoare.Rust.Out.{krate}\n",
         func = t.func,
         lean = t.lean,
@@ -182,6 +188,41 @@ pub fn image_file(krate: &str, charon_version: &str, t: &Translated) -> String {
         table = lean_str(&t.table),
         fname = lean_str(f),
         n = t.id,
+        opaques = opaques_def(t),
+    )
+}
+
+/// `f.opaques`: the opaque calls `f` reaches; nothing when there are none.
+fn opaques_def(t: &Translated) -> String {
+    if t.opaque.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<String> = t
+        .opaque
+        .iter()
+        .map(|c| {
+            let types: Vec<String> = c.types.iter().map(|t| lean_str(t)).collect();
+            // an empty list is the field's default (`[]` is a token of the signature's syntax)
+            let types = if types.is_empty() {
+                String::new()
+            } else {
+                format!(", types := [{}]", types.join(", "))
+            };
+            format!(
+                "  {{ id := {}, path := {}{types},\n    caller := {}, span := {} }}",
+                c.id,
+                lean_str(&c.path),
+                lean_str(&c.caller),
+                lean_str(&c.span),
+            )
+        })
+        .collect();
+    format!(
+        "/-- The calls `{func}` reaches whose callee has no body here: each needs an assumed contract. -/\n\
+         def {f}.opaques : List LambdaHoare.Rust.OpaqueCall := [\n{rows}\n]\n\n",
+        func = t.func,
+        f = short(&t.func),
+        rows = rows.join(",\n"),
     )
 }
 

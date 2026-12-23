@@ -195,8 +195,12 @@ A reviewed library of assumed contracts for the std API, conformance-tested agai
 
 - cites:: [[decisions#Safe Rust with std as contract hypotheses]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Rust scope is real crates]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Contracts are data over trace events]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#std conformance by recorded events]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Case studies are adler2 and adler32]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Integer constants are translated to their literal]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/r4-std-contracts/`, Track B. Status: proposed.
+OpenSpec change `openspec/changes/r4-std-contracts/`, Track B. Status: applied in part, 2026-12-23. 19 contracts pass 20,201 events of the real `std`, natively and under Miri, which is not a proof that they are right. 8 of 14 public functions of `adler32` and `adler2` are proved; the main loops are not. Open: the owner's review of the contracts, the `std` functions that take `&`, and the spec's `fnv` scenario, which no chosen crate meets. See [[rust-std]].
 
 ## P1 — Paper
 

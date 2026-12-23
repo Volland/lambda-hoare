@@ -125,6 +125,9 @@ lh.rs.ty-ity J I :- j.un J (j.obj [j.pr "Scalar" S]), j.at S "Integer" T, lh.rs.
 % The integer type of local N of the function being translated (set by lh.rs.tr.decl).
 pred lh.rs.local-ity i:int, o:llbc.ity.
 
+% The literal of integer constant N of the crate (set by lh.rs.tr.table).
+pred lh.rs.global-int i:int, o:json.
+
 % ==== places =====================================================================================
 pred lh.rs.tr.place i:json, o:llbc.place.
 lh.rs.tr.place (j.obj Fs) P :- j.get Fs "kind" K, !, lh.rs.tr.pkind K P.
@@ -136,7 +139,8 @@ lh.rs.tr.pkind (j.obj [j.pr "Local" (j.num N)]) (llbc.pl_local U) :- !, lh.rs.nu
 % PlaceKind::Projection — bodies/places.rs:23
 lh.rs.tr.pkind (j.obj [j.pr "Projection" (j.arr [JP, E])]) P :- !,
   lh.rs.tr.place JP Q, lh.rs.tr.proj E Q P.
-% PlaceKind::Global — bodies/places.rs:26 — refused (statics are outside R1)
+% PlaceKind::Global — bodies/places.rs:26 — refused, except a read of an integer constant
+% (lh.rs.tr.operand): statics and constants that are not one integer literal are outside R1
 lh.rs.tr.pkind (j.obj [j.pr "Global" _]) X :- !, lh.rs.refuse "PlaceKind::Global" X.
 lh.rs.tr.pkind J X :- lh.rs.unknown "PlaceKind" J X.
 
@@ -176,6 +180,9 @@ lh.rs.variant (j.num N) U :- lh.rs.num N U.
 pred lh.rs.tr.operand i:json, o:llbc.operand.
 % Operand::Copy — bodies/expressions.rs:81: the place and the proof it is Copy
 lh.rs.tr.operand (j.obj [j.pr "Copy" (j.arr [P | _])]) (llbc.op_copy Q) :- !, lh.rs.tr.place P Q.
+% A read of a named constant whose initializer is one integer literal is that literal — helper
+lh.rs.tr.operand (j.obj [j.pr "Read" P]) (llbc.op_const V) :- j.at P "kind" (j.obj [j.pr "Global" G]),
+  j.at G "id" (j.num N), lh.rs.global-int N C, !, lh.rs.tr.const C V.
 % Operand::Read — bodies/expressions.rs:87
 lh.rs.tr.operand (j.obj [j.pr "Read" P]) (llbc.op_read Q) :- !, lh.rs.tr.place P Q.
 % Operand::Move — bodies/expressions.rs:89
@@ -503,7 +510,8 @@ lh.rs.nth N [_ | Xs] X :- N > 0, M is N - 1, lh.rs.nth M Xs X.
 % function with a body is translated; a function of another crate is a builtin when its path names
 % one, and opaque (answered by the trace) otherwise.
 pred lh.rs.tr.table i:json, o:llbc.fntable.
-lh.rs.tr.table Crate T :- j.at Crate "fun_decls" (j.arr Ds), !, lh.rs.tr.decls Ds T.
+lh.rs.tr.table Crate T :- j.at Crate "fun_decls" (j.arr Ds), !, lh.rs.globals Crate Ds Hyps,
+  Hyps => lh.rs.tr.decls Ds T.
 lh.rs.tr.table J X :- lh.rs.unknown "TranslatedCrate" J X.
 
 pred lh.rs.tr.decls i:list json, o:llbc.fntable.
@@ -534,6 +542,34 @@ lh.rs.tr.fun D R (llbc.ft_body G llbc.z (lh.rs.bad M Sp) R) :- j.at D "item_meta
 lh.rs.tr.fun D R (llbc.ft_builtin G B R) :- lh.rs.fun-path D P, lh.rs.builtin P B, !,
   j.at D "def_id" (j.num Id), lh.rs.num Id G.
 lh.rs.tr.fun D R (llbc.ft_opaque G R) :- j.at D "def_id" (j.num Id), lh.rs.num Id G.
+
+% The integer constants of the crate, as `lh.rs.global-int Id Const` facts. A constant qualifies when it
+% is a `const` (not a `static`), and its initializer's body only assigns one integer literal to the
+% return place. Any other global has no fact, so a read of it is refused.
+/* @tg: implements:: [[openspec:rs-translator#Integer constants]] */
+pred lh.rs.globals i:json, i:list json, o:list prop.
+lh.rs.globals Crate Ds Hyps :- j.at Crate "global_decls" (j.arr Gs), !, lh.rs.globals-int Gs Ds Hyps.
+lh.rs.globals _ _ [].
+
+pred lh.rs.globals-int i:list json, i:list json, o:list prop.
+lh.rs.globals-int [] _ [].
+lh.rs.globals-int [j.obj [j.pr "Ok" G] | Gs] Ds [lh.rs.global-int N C | Hs] :-
+  j.at G "global_kind" (j.str "NamedConst"), j.at G "def_id" (j.num N), j.at G "value" V, j.un V V1,
+  j.at V1 "kind" (j.obj [j.pr "Call" (j.arr [F, j.arr []])]), j.at F "kind" (j.obj [j.pr "Fun" (j.num Id)]),
+  lh.rs.fun-by-id Ds Id D, lh.rs.int-literal-body D C, !, lh.rs.globals-int Gs Ds Hs.
+lh.rs.globals-int [_ | Gs] Ds Hs :- lh.rs.globals-int Gs Ds Hs.
+
+pred lh.rs.fun-by-id i:list json, i:int, o:json.
+lh.rs.fun-by-id [j.obj [j.pr "Ok" D] | _] Id D :- j.at D "def_id" (j.num Id), !.
+lh.rs.fun-by-id [_ | Ds] Id D :- lh.rs.fun-by-id Ds Id D.
+
+pred lh.rs.int-literal-body i:json, o:json.
+lh.rs.int-literal-body D C :- j.at D "body" (j.obj [j.pr "Structured" B]), j.at B "body" Blk,
+  j.at Blk "statements" (j.arr [S1, S2, S3]), j.at S1 "kind" (j.obj [j.pr "StorageLive" (j.num 0)]),
+  j.at S3 "kind" (j.str "Return"), j.at S2 "kind" (j.obj [j.pr "Assign" (j.arr [P, R])]),
+  j.at P "kind" (j.obj [j.pr "Local" (j.num 0)]),
+  R = j.obj [j.pr "Use" (j.arr [j.obj [j.pr "Const" C] | _])], j.un C C1,
+  j.at C1 "kind" (j.obj [j.pr "Integer" _]).
 
 % The integer types of a body's locals, as `lh.rs.local-ity` facts — helper
 pred lh.rs.locals-ity i:list json, o:list prop.

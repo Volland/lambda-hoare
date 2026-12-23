@@ -257,7 +257,7 @@ Safe Rust plus `unsafe` blocks: needs a UB memory model (Tree Borrows, provenanc
 
 <consequence kind="risk">
 
-A wrong assumed contract makes a theorem vacuous or misleading. Assumed contracts are reviewed, kept in one library, and conformance-tested against the real `std` like the translator.
+A wrong assumed contract makes a theorem vacuous or misleading. Assumed contracts are reviewed, kept in one library, and conformance-tested against the real `std` like the translator: [[decisions#Contracts are data over trace events]], [[decisions#std conformance by recorded events]].
 
 </consequence>
 
@@ -1530,3 +1530,45 @@ A symbolic run keeps frames, loan ids and value constructors concrete, with inte
 - motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
 
 Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn. R3 (`rust/elpi/lh_rs_proof.elpi`, `rust/LambdaHoareRust/Proof/Plan.lean`). Each `Wp.seq` assertion is found by Lean's higher-order pattern unification. Loops that carry reborrows, and a `&mut` reborrow of a vector with symbolic contents (`push2`), are outside what the tactic handles.
+
+## Contracts are data over trace events
+
+Assumed `std` contracts are data over trace events, each with a check, a check-iff lemma and a satisfiability lemma, so that no admitted call is left without an outcome.
+
+- motivated_by:: [[glossary#Assumed contract]]
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/r4-std-contracts/`).
+
+## std conformance by recorded events
+
+Each contract is checked on events recorded from the real `std`, natively and under Miri. When an event fails, the real `std` wins and the contract is fixed.
+
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+- motivated_by:: [[decisions#Charon front end with an ELPI translator]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/r4-std-contracts/`).
+
+## Case studies are adler2 and adler32
+
+R4 verifies `adler2` 2.0.1 and `adler32` 1.2.0, chosen by the criteria written in R4's design before any work on them. `fnv`, the first candidate, fails two criteria.
+
+- motivated_by:: [[decisions#Rust scope is real crates]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/r4-std-contracts/`). Chosen by the owner after the inspection below.
+
+The criteria: published, `#![forbid(unsafe_code)]`, only `std` and `core`, at most about 2,000 lines, mostly integers, slices and structs, at least five `pub` functions. About 30 crates were screened on 2026-12-23.
+
+- `adler32` 1.2.0: 354 lines, 8 `pub fn`. With integer constants all its functions translate.
+- `adler2` 2.0.1: 442 lines, 6 `pub fn`. `compute`, and so `write_slice` and `adler32_slice`, is refused (`CastKind::Unsize`, a computed constant).
+- `fnv` 1.0.7: no `forbid(unsafe_code)`, 1 `pub fn`. Rejected; a failing crate is replaced, not patched.
+
+Both crates compute Adler-32, so the study says little about other kinds of code.
+
+## Integer constants are translated to their literal
+
+The translator replaces a read of a `const` whose initializer is one integer literal by that literal. Statics and computed constants stay refused.
+
+- motivated_by:: [[decisions#Rust scope is real crates]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/r4-std-contracts/`). Added to R4 by the owner. The translator is untrusted and the signature is unchanged; conformance runs check the value.

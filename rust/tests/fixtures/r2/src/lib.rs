@@ -47,3 +47,22 @@ pub fn bad_lean(o: Option<u32>) -> u32 {
 pub fn mid(lo: usize, hi: usize) -> usize {
     lo + (hi - lo) / 2
 }
+
+const LIMIT: u32 = 65521;
+const TWICE: u32 = LIMIT * 2;
+static START: u32 = 7;
+
+/// Reads an integer constant: translated, with the literal in place of `LIMIT` (R4).
+pub fn with_const(x: u32) -> u32 {
+    x % LIMIT
+}
+
+/// Reads a constant whose initializer computes: `PlaceKind::Global`, refused.
+pub fn with_computed_const(x: u32) -> u32 {
+    x % TWICE
+}
+
+/// Reads a `static`: `PlaceKind::Global`, refused.
+pub fn with_static(x: u32) -> u32 {
+    x % START
+}

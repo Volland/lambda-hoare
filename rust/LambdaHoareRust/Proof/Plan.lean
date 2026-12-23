@@ -1,6 +1,7 @@
 import Elpi
 import LambdaHoareRust.Run
 import LambdaHoareRust.Proof.Tactic
+import LambdaHoareRust.Proof.Opaque
 
 /-!
 `lh_rs_wp`: proves `FnHolds ext F g spec` by a plan from ELPI. The goal's function table is
@@ -141,6 +142,7 @@ def checkOpaqueContracts (ext F g : Expr) : MetaM Unit := do
     let some (_, _, num) := entries.find? (fun (m, o, _) => m == n && o) | continue
     let c ← whnf (mkApp ext num)
     if c.isAppOf ``Option.none then
+      if let some call := (← recordedCalls F).find? (·.id == n) then throwError (missingContract call)
       throwError "lh_rs_wp: no contract in ext for opaque function {n}: rule Wp.call_rel has no case for its call, since a trace may answer it with a panic (see rust/docs/proof.md#opaque)"
 
 -- @tg: implements:: [[openspec:rs-proof#lh_rs_wp tactic]]

@@ -1,0 +1,64 @@
+% The assumed contracts of `std` (R4): one clause per contract, headed by the Rust path.
+%
+%   lh.rs.std.contract Path Types Contract Args
+%
+% `Path` is the callee's path as `cargo lh translate` records it (`f.opaques`): type parameters by
+% name, an impl on primitive integers as `<impl T>`, a trait method by its types. `Types` are the types
+% this instance has for the path's parameters. `Contract` is a definition in namespace
+% `LambdaHoare.Rust.Std` (rust/LambdaHoareRust/Std/), and `Args` the integer types it takes.
+% UNTRUSTED: a wrong clause gives a theorem another `ext`, which the theorem's statement shows and
+% `#lh_rs_assumptions` prints. Read in both directions (that command goes from contract to path).
+% How to add a contract: rust/docs/std.md#adding.
+
+pred lh.rs.std.contract o:string, o:list string, o:string, o:list string.
+
+/* @tg: implements:: [[openspec:rs-std-contracts#Path mapping]] */
+% Std.Vec.new — Std/Vec.lean
+lh.rs.std.contract "alloc::vec::Vec::<T>::new" [_] "Vec.new" [].
+% Std.Vec.with_capacity — Std/Vec.lean
+lh.rs.std.contract "alloc::vec::Vec::<T>::with_capacity" [_] "Vec.with_capacity" [].
+% Std.Vec.push — Std/Vec.lean
+lh.rs.std.contract "alloc::vec::Vec::<T>::push" [_] "Vec.push" [].
+% Std.Vec.pop — Std/Vec.lean
+lh.rs.std.contract "alloc::vec::Vec::<T>::pop" [_] "Vec.pop" [].
+
+% Std.Option.unwrap — Std/Option.lean
+lh.rs.std.contract "core::option::Option::<T>::unwrap" [_] "Option.unwrap" [].
+% Std.Option.unwrap_or — Std/Option.lean
+lh.rs.std.contract "core::option::Option::<T>::unwrap_or" [_] "Option.unwrap_or" [].
+% Std.Option.ok_or — Std/Option.lean
+lh.rs.std.contract "core::option::Option::<T>::ok_or" [_] "Option.ok_or" [].
+
+% Std.Result.unwrap — Std/Result.lean
+lh.rs.std.contract "core::result::Result::<T, E>::unwrap" [_, _] "Result.unwrap" [].
+% Std.Result.unwrap_or — Std/Result.lean
+lh.rs.std.contract "core::result::Result::<T, E>::unwrap_or" [_, _] "Result.unwrap_or" [].
+
+% Std.u32_from_u8 — Std/Int.lean
+lh.rs.std.contract "<u32 as core::convert::From<u8>>::from" [] "u32_from_u8" [].
+% Std.u32_from_u16 — Std/Int.lean
+lh.rs.std.contract "<u32 as core::convert::From<u16>>::from" [] "u32_from_u16" [].
+% Std.checked_add — Std/Int.lean
+lh.rs.std.contract "core::num::<impl T>::checked_add" [T] "checked_add" [T] :- lh.rs.std.int T.
+% Std.checked_sub — Std/Int.lean
+lh.rs.std.contract "core::num::<impl T>::checked_sub" [T] "checked_sub" [T] :- lh.rs.std.int T.
+% Std.checked_mul — Std/Int.lean
+lh.rs.std.contract "core::num::<impl T>::checked_mul" [T] "checked_mul" [T] :- lh.rs.std.int T.
+% Std.saturating_add — Std/Int.lean
+lh.rs.std.contract "core::num::<impl T>::saturating_add" [T] "saturating_add" [T] :- lh.rs.std.int T.
+% Std.saturating_sub — Std/Int.lean
+lh.rs.std.contract "core::num::<impl T>::saturating_sub" [T] "saturating_sub" [T] :- lh.rs.std.int T.
+% Std.abs — Std/Int.lean
+lh.rs.std.contract "core::num::<impl T>::abs" [T] "abs" [T] :- lh.rs.std.int T.
+
+% Std.Cmp.min — Std/Cmp.lean (integers only: another `T` has its own `Ord`)
+lh.rs.std.contract "core::cmp::min::<T>" [T] "Cmp.min" [T] :- lh.rs.std.int T.
+% Std.Cmp.max — Std/Cmp.lean (integers only)
+lh.rs.std.contract "core::cmp::max::<T>" [T] "Cmp.max" [T] :- lh.rs.std.int T.
+
+% The primitive integer types — helper
+pred lh.rs.std.int o:string.
+lh.rs.std.int "u8".    lh.rs.std.int "u16".   lh.rs.std.int "u32".
+lh.rs.std.int "u64".   lh.rs.std.int "u128".  lh.rs.std.int "usize".
+lh.rs.std.int "i8".    lh.rs.std.int "i16".   lh.rs.std.int "i32".
+lh.rs.std.int "i64".   lh.rs.std.int "i128".  lh.rs.std.int "isize".

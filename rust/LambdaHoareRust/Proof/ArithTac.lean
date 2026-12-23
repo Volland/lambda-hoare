@@ -1,4 +1,4 @@
-import LambdaHoareRust.Proof.Div
+import LambdaHoareRust.Proof.Bitw
 
 /-!
 `rs_arith`: the arithmetic of the semantics' bit-level judgments, from the facts of
@@ -67,9 +67,6 @@ def arithFacts (g : MVarId) : MetaM MVarId := g.withContext do
         g := g'
   return g
 
-/-- Add the arithmetic facts of the context's bit arithmetic (`arithFacts`). -/
-elab "rs_arith_facts" : tactic => liftMetaTactic fun g => return [← arithFacts g]
-
 /-- A closed bit string's value and width. -/
 partial def bitsLit? (e : Expr) : Option (Nat × Nat) :=
   if e.isConstOf ``Bits.bnil then some (0, 0)
@@ -85,6 +82,52 @@ partial def numLit? (e : Expr) : Option Nat :=
   if e.isConstOf ``Num.z then some 0
   else if e.isAppOfArity ``Num.s 1 then (numLit? (e.getArg! 0)).map (· + 1)
   else none
+
+/-- The amounts `n` of the shifts `Shln n _ _` in the context, when literal. -/
+def shiftAmounts : MetaM (Array Nat) := do
+  let mut ns := #[]
+  for d in (← getLCtx) do
+    let ty ← instantiateMVars d.type
+    if ty.isAppOfArity ``Shln 3 then
+      if let some n := numLit? (ty.getArg! 0) then
+        unless ns.contains n do ns := ns.push n
+  return ns
+
+/-- The facts of `Proof/Bitw.lean` for the shifts, masks and casts in the context. A mask's fact
+needs a literal of low ones; an `or`'s, a literal left shift to split the value at. -/
+def bitwFacts (g : MVarId) : MetaM MVarId := g.withContext do
+  let mut g := g
+  let amounts ← shiftAmounts
+  let add (g : MVarId) (pf : Expr) : MetaM MVarId := return (← g.note `harith pf).2
+  for h in (← getLCtx) do
+    if h.isImplementationDetail then continue
+    let ty ← instantiateMVars h.type
+    if ty.isAppOfArity ``Shrn 4 && (ty.getArg! 0).isConstOf ``Bit.k0 then
+      g ← add g (← mkAppM ``Shrn.spec #[h.toExpr])
+    if ty.isAppOfArity ``Shln 3 then g ← add g (← mkAppM ``Shln.spec #[h.toExpr])
+    if ty.isAppOfArity ``Resize 4 && (ty.getArg! 0).isConstOf ``Bit.k0 then
+      g ← add g (← mkAppM ``Resize.spec #[h.toExpr, ← mkEqRefl (ty.getArg! 0)])
+    if ty.isAppOfArity ``Andb 3 then
+      if let some (m, _) := bitsLit? (ty.getArg! 1) then
+        let k := Nat.log2 (m + 1)
+        if m + 1 == 2 ^ k then
+          let side ← mkDecideProof (← mkEq (mkNatLit (m + 1)) (← mkAppM ``HPow.hPow #[mkNatLit 2, mkNatLit k]))
+          g ← add g (mkAppN (← mkAppM ``Andb.mask #[h.toExpr]) #[mkNatLit k, side])
+    -- a wrapping operation: `Iadd`, `Isub` or `Imul` with result `o`, and `o.Is r`
+    let lem := if ty.isAppOfArity ``Iadd 4 then ``Iadd.wrap else if ty.isAppOfArity ``Isub 4 then ``Isub.wrap
+      else if ty.isAppOfArity ``Imul 4 then ``Imul.wrap else Name.anonymous
+    if !lem.isAnonymous && (ty.getArg! 0).isConstOf ``Sgn.sg_u && (ty.getArg! 3).isFVar then
+      for h' in (← getLCtx) do
+        if h'.isImplementationDetail then continue
+        let ty' ← instantiateMVars h'.type
+        if ty'.isAppOfArity ``Ares.Is 2 && ty'.getArg! 0 == ty.getArg! 3 then
+          g ← add g (← mkAppM lem #[h.toExpr, h'.toExpr])
+    if ty.isAppOfArity ``Orb 3 then
+      for k in amounts do g ← add g (mkApp (← mkAppM ``Orb.add #[h.toExpr]) (mkNatLit k))
+  return g
+
+/-- Add the arithmetic facts of the context's bit arithmetic (`arithFacts`). -/
+elab "rs_arith_facts" : tactic => liftMetaTactic fun g => return [← arithFacts g]
 
 /-- `Bits.toNat` of a closed bit string, computed (checked by reduction). -/
 dsimproc reduceBitsToNat (Bits.toNat _) := fun e => do
@@ -110,7 +153,7 @@ def numeric (ty : Expr) : Bool :=
 /-- Copy the numeric hypotheses (with the facts of `arithFacts`) under the names `ha_0 …`; the
 state hypotheses are left alone, as they are too large to simplify. -/
 def arithCopies (g : MVarId) : MetaM (MVarId × Nat) := do
-  let g ← arithFacts g
+  let g ← bitwFacts (← arithFacts g)
   -- every bit string is below 2 ^ its width
   let g ← g.withContext do
     let mut g := g
@@ -132,6 +175,78 @@ def arithCopies (g : MVarId) : MetaM (MVarId × Nat) := do
       g := g'
       n := n + 1
     return (g, n)
+
+theorem mulEq {a b c d : Nat} (h1 : a = c) (h2 : b = d) : a * b = c * d := by rw [h1, h2]
+
+/-- The products of two non-literal numbers in `e`: `omega` reads each as an unknown. -/
+partial def products (e : Expr) (acc : Array Expr := #[]) : Array Expr :=
+  match e with
+  | .app f a =>
+    let acc := products a (products f acc)
+    if e.isAppOfArity ``HMul.hMul 6 && (e.getArg! 0).isConstOf ``Nat && !e.hasLooseBVars
+        && (e.getArg! 4).nat?.isNone && (e.getArg! 5).nat?.isNone && !acc.contains e then acc.push e
+    else acc
+  | .mdata _ b => products b acc
+  | _ => acc
+
+/-- Prove `p` by `omega` from the context, or fail. -/
+def byOmega (p : Expr) : TacticM Expr := withMainContext do
+  let mv ← mkFreshExprMVar p
+  let rest ← Lean.Elab.Term.TermElabM.run' (Lean.Elab.Tactic.run mv.mvarId! (evalTactic (← `(tactic| omega))))
+  unless rest.isEmpty do throwError "open"
+  instantiateMVars mv
+
+/-- For a product `A * B`: the least literals `m`, `n` of the context with `A ≤ m` and `B ≤ n` give
+the bound `A * B ≤ m * n`, which `omega` cannot find. -/
+def boundProduct (f : Expr) : TacticM Unit := withMainContext do
+  let mut lits : Array Nat := #[]
+  for d in (← getLCtx) do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    unless ← isProp ty do continue
+    if (ty.find? (·.isConstOf ``Bits.toNat)).isNone || ty.approxDepth.toNat > 40 then continue
+    lits := collect ty lits
+  let least (a : Expr) : TacticM (Nat × Expr) := do
+    for n in lits.qsort (· < ·) do
+      if let some pf ← (try some <$> byOmega (← mkAppM ``LE.le #[a, mkNatLit n]) catch _ => pure none) then
+        return (n, pf)
+    throwError "no bound"
+  let (m, h1) ← least (f.getArg! 4)
+  let (n, h2) ← least (f.getArg! 5)
+  let le ← mkAppM ``LE.le #[f, mkNatLit (m * n)]
+  let (_, g) ← (← getMainGoal).note `hprod (← mkAppM ``Nat.mul_le_mul #[h1, h2]) le
+  replaceMainGoal [g]
+where
+  collect (e : Expr) (acc : Array Nat) : Array Nat :=
+    match e.nat? with
+    | some n => if acc.contains n then acc else acc.push n
+    | none => match e with
+      | .app f a => collect a (collect f acc)
+      | .mdata _ b => collect b acc
+      | _ => acc
+
+/-- For a product `P * Q` of the goal and a product `A * B` of the facts `hs`: when linear
+arithmetic gives `A = P` and `B = Q`, note `A * B = P * Q`. -/
+def matchProducts (hs : Array Ident) : TacticM Unit := withMainContext do
+  let goals := products (← instantiateMVars (← getMainTarget))
+  if goals.isEmpty then return
+  let mut facts := #[]
+  for h in hs do
+    if let some d := (← getLCtx).findFromUserName? h.getId then
+      facts := products (← instantiateMVars d.type) facts
+  for f in facts do
+    for t in goals do
+      if f == t then continue
+      let saved ← saveState
+      try
+        let e1 ← byOmega (← mkEq (f.getArg! 4) (t.getArg! 4))
+        let e2 ← byOmega (← mkEq (f.getArg! 5) (t.getArg! 5))
+        let pf ← mkAppM ``mulEq #[e1, e2]
+        let (_, g) ← (← getMainGoal).note `hprod pf
+        replaceMainGoal [g]
+        try boundProduct f catch _ => pure ()
+        break
+      catch _ => saved.restore
 
 /-- Close the goal by arithmetic: the facts of the bit arithmetic in the context, the values of
 literal bit strings, then `omega`, on copies of the numeric hypotheses only. -/
@@ -216,6 +331,7 @@ elab "rs_arith" : tactic => do
         Nat.reduceAdd, true_implies, forall_const] at $hs* ⊢))
     catch _ => pure ()
   if (← getGoals).isEmpty then return
+  matchProducts hs
   try evalTactic (← `(tactic| first | omega | (split <;> omega)))
   catch e =>
     if let some f ← (IO.getEnv "LH_RS_ARITH" : IO _) then

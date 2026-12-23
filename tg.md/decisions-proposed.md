@@ -45,30 +45,6 @@ Spec helpers such as `ValsLen` and `ValsNth` are judgments in the LF signature, 
 
 Status: proposed, from `openspec/changes/r2-rust-translator/design.md`.
 
-## Contracts are data over trace events
-
-Assumed `std` contracts are data over trace events, each with a check, a check-iff lemma and a satisfiability lemma so it cannot be vacuous.
-
-- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
-
-Status: proposed, from `openspec/changes/r4-std-contracts/design.md`.
-
-## std conformance by recorded events
-
-`std` contracts are tested against events recorded from the real `std`; the real `std` wins.
-
-- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
-
-Status: proposed, from `openspec/changes/r4-std-contracts/design.md`.
-
-## Case-study crates chosen by criteria first
-
-The 2–3 case-study crates are chosen against written criteria before any work on them starts.
-
-- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
-
-Status: proposed, from `openspec/changes/r4-std-contracts/design.md`.
-
 ## P1 plan revised after the editor review
 
 P1's main baseline is the vcgen arm, run with and without LHL's cuts. Its hypotheses are restated so that each can fail, and its size test pairs each task with its VCGen reference.
