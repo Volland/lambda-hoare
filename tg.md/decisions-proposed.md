@@ -45,39 +45,6 @@ Spec helpers such as `ValsLen` and `ValsNth` are judgments in the LF signature, 
 
 Status: proposed, from `openspec/changes/r2-rust-translator/design.md`.
 
-## Rust WP written in Lean and proved sound
-
-The Rust WP calculus is written in Lean and proved sound against the exported semantics, not exported from LF.
-
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
-
-Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
-
-## Rust WP premises are the exported relations
-
-The Rust WP's premises are the exported relations, inverted symbolically by `rs_inv`, with forward facts for bit arithmetic; no second, functional copy of the semantics. Amended on 2026-12-21 from functional evaluators.
-
-- motivated_by:: [[decisions#Uniqueness by recursors and a mode analysis]]
-
-Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
-
-## RsAnnots has the shape of LHL's Annots
-
-Rust certificates, `RsAnnots`, have the shape of LHL's `Annots` without cuts: per function a contract and loop invariants in pre-order.
-
-- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
-- motivated_by:: [[decisions#Certificates hold no cuts]]
-
-Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
-
-## ELPI plans Rust proofs over symbolic states
-
-In Rust proofs, ELPI answers a plan, Lean runs it, and symbolic values are free variables in states of concrete shape, split by the arguments' types. Amended on 2026-12-21 from `pi` eigenvariables in ELPI-built terms.
-
-- motivated_by:: [[decisions#Rust semantics as an LF signature on LLBC]]
-
-Status: proposed, from `openspec/changes/r3-rust-proof-rules/design.md`.
-
 ## Contracts are data over trace events
 
 Assumed `std` contracts are data over trace events, each with a check, a check-iff lemma and a satisfiability lemma so it cannot be vacuous.

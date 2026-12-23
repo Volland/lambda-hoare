@@ -2,25 +2,31 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
-## R3 — Rust proof rules (`r3-rust-proof-rules`), in progress
+## R3 — Rust proof rules (`r3-rust-proof-rules`), 2026-12-23
 
 - **Ported** from the first R3 run's work in progress (`06f98c8`..`7e49f77` on main), by the owner's decision of 2026-12-21, which also sets the route and the trust-base extension below.
 - **WP over LLBC** (`Proof/Wp.lean`): one rule per statement form, premises over the exported relations; `Wp.sound` and `fnProvable_holds` prove it against `Exec` (`[propext]`).
-- **`lh_rs_wp`**: ELPI (`rust/elpi/lh_rs_proof.elpi`) plans the rules, Lean runs the plan; `rs_inv` inverts premises symbolically and `rs_arith` closes bit arithmetic from forward facts. Proved: `incr`, `get_or_zero`, `mid`.
+- **`lh_rs_wp`**: ELPI (`rust/elpi/lh_rs_proof.elpi`) plans the rules, Lean runs the plan; `rs_inv` inverts premises symbolically and `rs_arith` closes bit arithmetic from forward facts. Proved: `incr`, `get_or_zero`, `mid`, `get`, `sum_slice`, `max_index`.
 - **Typed preconditions** (owner's decision): `Statement.lean` gains `Ty`, `ArgTy`, `Val.HasTy`, `ArgsTy`, `Bits.len`, `Ity.width` and `Val.sumNat` (213 lines, cap raised to 220), and every generated `pre` begins with `ArgsTy`.
 - **Amended**: D-R3.2 (relations, not functional evaluators) and D-R3.4 (ELPI plans, Lean builds the term), with the `rs-proof` requirements that follow them; R1c's fuel bound (depth and state size).
 - **Slice bound** (owner's decision): `Val.HasTy` gives a slice fewer than `2^63` elements (Rust's `isize::MAX`); `get` is proved by `lh_rs_wp`, with `rs_nth` rewriting element reads in a postcondition.
-- **Loops**: `Wp.loop` in `lh_rs_wp cert := c`, with the invariants of `rust/certs/` (`RsInv` sees the arguments). A dry run of the body frames the invariant: at the loop's head the state is the entry state with the slots the body writes replaced by fresh variables. `sum_slice` is proved (`rust/tests/Proof/Loops.lean`, about 10 minutes) with one invariant: `i ≤ len`, `s = es.sumTo i`, `s ≤ 999 * i`. New in the tactic:
+- **Loops**: `Wp.loop` in `lh_rs_wp cert := c`, with the invariants of `rust/certs/` (`RsInv` sees the arguments). A dry run of the body frames the invariant: at the loop's head the state is the entry state with the slots the body writes replaced by fresh variables. `sum_slice` is proved (`rust/tests/Proof/Loops/SumSlice.lean`, about 10 minutes) with one invariant: `i ≤ len`, `s = es.sumTo i`, `s ≤ 999 * i`. New in the tactic:
   - `rs_inst` applies a hypothesis about every element of a list at the elements the run read;
   - the view helpers' lemmas (`Val.sumTo_step`, `Val.sumTo_step0`, `Val.sumNat_of_sumTo`) close a partial sum's step and the post;
   - a fault outcome is refuted by arithmetic before anything else is tried.
 - **Proof terms**: each statement's continuation is proved on a fresh goal and becomes an auxiliary theorem once all goals close (84 for `sum_slice`), and the inner steps record no info trees: Lean instantiated nested delayed assignments, and every recorded goal, in time quadratic in the run's length. `lh_rs_wp` runs without error recovery, so a step that fails (a nested `by` included) is never kept with `sorry`, and a leaf of an invariant that no closer proves is reported as a goal instead of dropped.
-- **`max_index`** is proved (`rust/tests/Proof/Loops.lean`, about 18 minutes; axioms `[propext, Classical.choice, Quot.sound]`) with one invariant: `m < i ≤ len` and `Val.IsMaxTo es i m`, `xs[m]` a largest of the first `i` elements. New for it:
+- **`max_index`** is proved (`rust/tests/Proof/Loops/MaxIndex.lean`, about 18 minutes with its certificate alone; 47 minutes in the full test run, where a weak candidate fails first and other builds share the machine; axioms `[propext, Classical.choice, Quot.sound]`) with one invariant: `m < i ≤ len` and `Val.IsMaxTo es i m`, `xs[m]` a largest of the first `i` elements. New for it:
   - signed comparisons: `Flipmsb.spec` and `Cmpi.s_spec` (`Proof/Div.lean`) order `Cmpi .sg_s` by `Bits.toInt`, and `rs_arith` uses them (`[propext, Quot.sound]`);
   - `Val.eltI` and `Val.IsMaxTo` with their entry, keep and replace steps, and the post lemmas `Val.isMaxTo_forall_i32` and `Val.isMaxTo_zero_i32`;
   - `rs_post` proves a conjunction one conjunct at a time, and `rs_arith` rewrites `decide p = true` to `p` before its literal simprocs.
 - **Audit**: `rust/tests/Axioms.lean` pins the axioms of the forward lemmas `rs_arith` adds and of the view helpers' lemmas (29 entries, none beyond `propext`, `Classical.choice`, `Quot.sound`); `rust/tests/Proof/Facts.lean` checks that an `Iadd` on a free payload is closed from `iadd_u_ok` with `Iadd` kept whole, a signed comparison's order, and the certificate types.
-- Open: certificate search, the opaque-call tests, the proof mirror, the overflow error test, docs.
+- **Opaque calls**: `lh_rs_wp` uses a callee's contract through `TraceOk` (`callG_holds`, `[propext, Quot.sound]`, `rust/tests/Proof/Errors.lean`). It refuses to plan when `ext` has no contract for the callee, and leaves the panic open when a contract admits one. `push2`, whose `&mut Vec` has symbolic contents, is still proved by `inv_tac` only.
+- **Certificate search**: `lh_rs_wp candidates := c (depth := n) (time := s)` tries the candidates in order, stops each at the first goal it cannot close, and reports where each failed. `max_index_holds` is proved this way: `max_index.weak` fails at the bounds check, `max_index.cert` succeeds.
+- **Failure reports**: every goal left names the `Wp` rule or certificate entry it comes from, with an anchor in `rust/docs/proof.md`. `incr` without its precondition fails at `Wp.assert` with `fk_overflow`.
+- **Proof mirror**: `scripts/check-rs-mirror.py --proof` checks 20 statement forms against 18 `Wp`/`WpCases` rules and the planner's 18 clauses.
+- **No intermediate assertion** is written by hand: unification infers 161 for the six functions, and their certificates hold 2 invariants (`rust/tests/Proof/Report.lean`).
+- **Docs**: `rust/docs/proof.md`, `tg.md/architecture/rust-proof.md`, four decisions. Decisions taken while applying are in the change's `notes.md`.
+- **Measurements**: `bench/results/R3.json`. The axioms of the six theorems are `[propext, Quot.sound]` for `incr` and `get_or_zero` and all three allowed ones for `mid`, `get`, `sum_slice` and `max_index`.
 - Not refuted ≠ correct: each `*_holds` theorem is about the program under our semantics, which is conformance-tested against rustc and Miri, not about rustc's output.
 
 ## R1b — LLBC metatheory (`r1b-llbc-metatheory`), 2026-12-21

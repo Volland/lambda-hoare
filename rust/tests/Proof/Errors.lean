@@ -50,13 +50,15 @@ theorem callG_holds : FnHolds g7 callG (num 0) callGSpec := by lh_rs_wp
 example : FnHolds (fun _ => none) callG (num 0) callGSpec := by lh_rs_wp
 
 -- @tg: verifies:: [[openspec:rs-proof#Opaque-call rule#A contract that admits panics blocks the proof]]
-/-- outcome: Outcome.o_fault (Fault.f_panic FaultKind.fk_explicit) -/
+/-- at: rule Wp.call_rel, a premise not closed (see rust/docs/proof.md#call_rel)
+  outcome: Outcome.o_fault (Fault.f_panic FaultKind.fk_explicit) -/
 #guard_msgs (error, substring := true) in
 example : FnHolds g7p callG (num 0) callGSpec := by lh_rs_wp
 
 open Out.s5_conformance in
 -- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Overflow is not provable away]]
-/-- outcome: Outcome.o_fault (Fault.f_panic FaultKind.fk_overflow) -/
+/-- at: rule Wp.assert, a premise not closed (see rust/docs/proof.md#assert)
+  outcome: Outcome.o_fault (Fault.f_panic FaultKind.fk_overflow) -/
 #guard_msgs (error, substring := true) in
 example : FnHolds (fun _ => none) incr.table incr.id
     { incr.spec with pre := fun args => ArgsTy args [.mut (.int .u32)] ∧ True } := by lh_rs_wp

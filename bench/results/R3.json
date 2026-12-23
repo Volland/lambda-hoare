@@ -1,0 +1,81 @@
+{
+ "axioms": {
+  "incr_holds": [
+   "propext",
+   "Quot.sound"
+  ],
+  "get_or_zero_holds": [
+   "propext",
+   "Quot.sound"
+  ],
+  "mid_holds": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "get_holds": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "sum_slice_holds": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "max_index_holds": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "callG_holds": [
+   "propext",
+   "Quot.sound"
+  ],
+  "fnProvable_holds": [
+   "propext"
+  ]
+ },
+ "change": "r3-rust-proof-rules",
+ "elaboration_wall_s": {
+  "tests/Proof/Facts.lean": 16,
+  "tests/Proof/Report.lean": 17,
+  "tests/Proof/Examples.lean (incr, get_or_zero, mid, get)": 123,
+  "tests/Proof/Errors.lean (three failure reports, callG)": 367,
+  "tests/Proof/Loops/SumSliceWeak.lean (candidate fails)": 464,
+  "tests/Proof/Loops/SumSlice.lean": 587,
+  "tests/Proof/Loops/MaxIndex.lean (weak candidate fails, second succeeds)": 2802,
+  "tests/Axioms.lean": 24,
+  "lake test, whole": 2840
+ },
+ "lean_elpi_rev": "707b20012b03c309941873e00ccb87d131f572de",
+ "lean_toolchain": "leanprover/lean4:v4.35.0",
+ "lines": {
+  "Proof/Arith.lean": 181,
+  "Proof/ArithTac.lean": 231,
+  "Proof/Cert.lean": 182,
+  "Proof/Div.lean": 223,
+  "Proof/Index.lean": 84,
+  "Proof/Inv.lean": 41,
+  "Proof/Plan.lean": 214,
+  "Proof/Tactic.lean": 1322,
+  "Proof/Wp.lean": 117,
+  "Proof/WpSound.lean": 185,
+  "lh_rs_proof.elpi": 90,
+  "certs/max_index.lean": 40,
+  "certs/sum_slice.lean": 39,
+  "Statement.lean": 214
+ },
+ "machine": "Darwin arm64 (Apple M2 Max)",
+ "mirror": {
+  "statement_forms": 20,
+  "rules": 18,
+  "planner_clauses": 18
+ },
+ "proofs": {
+  "functions_proved": 6,
+  "loop_invariants_written": 2,
+  "assertions_inferred": 161
+ },
+ "note": "Wall times from one `lake test` run on 2026-12-23 with the modules built in parallel and other Lean builds running on the machine, so they are upper estimates. An earlier run of max_index with its certificate alone took about 18 minutes."
+}

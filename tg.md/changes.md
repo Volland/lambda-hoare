@@ -185,7 +185,7 @@ WP and Hoare-style rules over the LLBC semantics, proved sound in Lean, with pro
 - cites:: [[decisions#Generated preconditions carry the argument types]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#A slice's type bounds its length]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/r3-rust-proof-rules/`, Track B. Status: in progress. Checkpoint `7aeabd9` (2026-12-21): WP over LLBC with soundness, `lh_rs_wp`, typed preconditions; `incr`, `get_or_zero`, `mid` and `get` proved. 2026-12-22: loops with certificate invariants (`rust/certs/`); `sum_slice` and `max_index` proved, with axioms `[propext, Classical.choice, Quot.sound]`; all six example functions are proved. Open: certificate search, the proof mirror, docs.
+OpenSpec change `openspec/changes/archive/2026-12-23-r3-rust-proof-rules/`, Track B. Status: archived, 2026-12-23. `lh_rs_wp` proves `incr`, `get_or_zero`, `mid`, `get`, `sum_slice` and `max_index` against their contracts, with no axiom beyond `[propext, Classical.choice, Quot.sound]`; the two loops take one invariant each. `push2`, whose `&mut Vec` has symbolic contents, is still proved by `inv_tac` only. See [[rust-proof]].
 
 ## R4 — std contracts and case studies
 

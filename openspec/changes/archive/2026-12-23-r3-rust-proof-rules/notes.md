@@ -64,3 +64,18 @@ decisions yourself and record them"). Owner decisions taken earlier are in `task
   scenario's 10 s: one candidate of a loop function takes minutes. Both can be set per call.
 - `max_index_holds` is itself proved through the search with `[weak, cert]`, which verifies the
   *Second candidate* scenario without a second 18-minute proof.
+
+## Requirement wording aligned with the route (2026-12-23)
+
+The delta spec still named the first design's constructors. It now names what is built, on the
+owner's route decision of 2026-12-21. No program spec changed.
+
+- *WP rules over LLBC*: `WpBlock` is `Wp.seq` and `WpCases`; `Wp.opaque` is `Wp.call_rel`; premises
+  are the exported relations, not `Proof/Eval.lean`'s evaluators.
+- *Opaque-call rule*: the contract is used through `TraceOk ext`. A callee with no contract is
+  refused by the tactic, before planning, not by a premise of the rule.
+- *Overflow is not provable away*: rule `Wp.assert`. The report shows the outcome `fk_overflow`, not
+  the arithmetic goal `a + 1 < 2 ^ 32`.
+- *Certificate search*: `inv_weak` fails at `Wp.assert`, since LLBC checks bounds by an assertion,
+  not in the assignment. The failure text shows the outcome, not the arithmetic goal.
+
