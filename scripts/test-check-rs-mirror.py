@@ -40,6 +40,30 @@ def main() -> int:
         code, out = run("check-rs-mirror.py", "--sig", str(sig))
         ok &= check(code == 1, "deleting exec_loop_continue fails the check")
         ok &= check("ERROR StatementKind::Continue" in out, "and names StatementKind::Continue as uncovered")
+    # @tg: verifies:: [[openspec:rs-proof#WP rules over LLBC#One rule per statement form]]
+    code, out = run("check-rs-mirror.py", "--proof")
+    ok &= check(code == 0, "the proof mirror check passes on the committed rules and planner")
+    for f, rule in (("s_assign", "Wp.assign"), ("s_loop", "Wp.loop"), ("s_call", "Wp.call, Wp.call_rel"),
+                    ("s_panic", "no rule, faults"), ("s_ub", "no rule, faults")):
+        ok &= check(re.search(rf"^{f}: {re.escape(rule)}", out, re.M) is not None, f"it prints {f} with {rule}")
+    wp = ROOT / "rust" / "LambdaHoareRust" / "Proof" / "Wp.lean"
+    planner = ROOT / "rust" / "elpi" / "lh_rs_proof.elpi"
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / "Wp.lean"
+        src = wp.read_text()
+        f.write_text(src.replace("  | brk {Q S N} : Good Q (.o_break N S) → Wp F Γ (.s_break N) Q S\n", ""))
+        ok &= check(f.read_text() != src, "Wp.brk can be deleted from a copy")
+        code, out = run("check-rs-mirror.py", "--proof", "--wp", str(f))
+        ok &= check(code == 1 and "ERROR s_break: a statement form with no Wp rule" in out,
+                    "deleting Wp.brk fails the check, naming s_break")
+        # @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#Clause coverage]]
+        f = pathlib.Path(d) / "planner.elpi"
+        lines = planner.read_text().split("\n")
+        i = next(i for i, ln in enumerate(lines) if ln.startswith("% Wp.loop — "))
+        f.write_text("\n".join(lines[:i] + lines[i + 2:]))
+        code, out = run("check-rs-mirror.py", "--proof", "--planner", str(f))
+        ok &= check(code == 1 and re.search(r"^ERROR Wp\.loop .*no clause in lh_rs_proof", out, re.M) is not None,
+                    "deleting the planner's loop clause fails the check, naming Wp.loop")
     # @tg: verifies:: [[openspec:rs-semantics#Statement file#Statement file is small and self-contained]]
     stmt = (ROOT / "rust" / "LambdaHoareRust" / "Statement.lean").read_text()
     ok &= check(stmt.count("\n") <= 220, f"Statement.lean has {stmt.count(chr(10))} lines (at most 220)")

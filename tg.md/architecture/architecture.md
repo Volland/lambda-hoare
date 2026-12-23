@@ -12,3 +12,4 @@ How λHoare's layers are built, one file per layer.
 - [[concurrency]] — the `CStep` mirror, `#lh_conc_run`, the bounded interleaving search and `lh_conc_refute` (M6)
 - [[rust-semantics]] — the LLBC signature, its export, the statement file, `#lh_rs_run` and conformance (R1)
 - [[rust-translator]] — `cargo lh`, the ELPI translator, refusals, generated images and contracts (R2)
+- [[rust-proof]] — `Wp` over LLBC, the ELPI planner, `lh_rs_wp`, certificates and their search (R3)

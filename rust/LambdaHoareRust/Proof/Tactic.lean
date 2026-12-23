@@ -232,11 +232,65 @@ def stripTyped (g : MVarId) : MetaM MVarId := g.withContext do
     catch _ => pure ()
   return g
 
+/-- Once the trace's answer is split (`r_val V` or `r_panic`), simplify the contract fact
+`lh_hpost` (`useTrace`) and invert again: an answer the contract excludes closes its case. -/
+def contractAnswer : TacticM Unit := do
+  let hp := mkIdent `lh_hpost
+  let ok ← (try
+      evalTactic (← `(tactic| simp only [reduceCtorEq, Ret.r_val.injEq, false_or, or_false] at $hp:ident))
+      pure true
+    catch _ => pure false)
+  if ok && !(← getGoals).isEmpty then
+    timed "rs_inv" (try evalTactic (← `(tactic| rs_inv)) catch _ => pure ())
+
+-- @tg: implements:: [[openspec:rs-proof#Opaque-call rule]]
+/-- Contract facts from the trace (`Wp.call_rel`'s opaque case): a hypothesis
+`TraceOk ext (tr_cons (ev G As R Xs) rest)` becomes `TraceOk ext rest` and, when `ext G` is a
+contract whose precondition `trivial` proves, its postcondition for `As R Xs` (definitions of
+`Statement.lean` only). When `ext G` is not a contract nothing is learned: the answer stays free,
+a panic included. `true` when a hypothesis was used. Untrusted: it only builds terms. -/
+partial def useTrace : TacticM Bool := withMainContext do
+  let g ← getMainGoal
+  for d in (← getLCtx) do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    unless ty.isAppOfArity ``TraceOk 2 do continue
+    let tr ← whnfR ty.appArg!
+    unless tr.isAppOfArity ``Llbc.Trace.tr_cons 2 do continue
+    let hl ← mkAppM ``And.left #[d.toExpr]
+    let hr ← mkAppM ``And.right #[d.toExpr]
+    let (_, g1) ← g.note `lh_hcall hl
+    let (_, g2) ← g1.note `lh_htr hr
+    let g3 ← (try g2.clear d.fvarId catch _ => pure g2)
+    replaceMainGoal [g3]
+    let hc := mkIdent `lh_hcall
+    try
+      let hp := mkIdent `lh_hpost
+      evalTactic (← `(tactic| (have $hp:ident := $hc _ rfl (by trivial); dsimp only at $hp:ident)))
+      evalTactic (← `(tactic| try simp only [reduceCtorEq, Ret.r_val.injEq, false_or, or_false] at $hp:ident))
+    catch _ => pure ()
+    try evalTactic (← `(tactic| clear $hc)) catch _ => pure ()
+    discard <| useTrace
+    return true
+  return false
+
 /-- Symbolic inversion of the main goal's hypotheses (`rs_inv`), then: a goal arithmetic refutes
 is closed; otherwise a judgment with several live cases is split and each case treated the same
 way, at most `depth` times. Returns the goals left. -/
 partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
   timed "rs_inv" (try evalTactic (← `(tactic| rs_inv)) catch _ => pure ())
+  let mut gsT := []
+  for g in ← getGoals do
+    setGoals [g]
+    if ← (try useTrace catch _ => pure false) then
+      timed "rs_inv" (try evalTactic (← `(tactic| rs_inv)) catch _ => pure ())
+      for g' in ← getGoals do
+        setGoals [g']
+        contractAnswer
+        gsT := gsT ++ (← getGoals)
+    else
+      gsT := gsT ++ (← getGoals)
+  setGoals gsT
   let gs ← getGoals
   let mut out := []
   let mut gs2 := []
@@ -434,6 +488,8 @@ macro_rules | `(tactic| rs_post) => `(tactic| first
   | (simp only [Val.v_adt.injEq, Val.v_int.injEq, Val.v_cons.injEq, Num.s.injEq, reduceCtorEq,
       false_and, and_false, false_implies, true_implies, forall_const, and_self, implies_true]
      first | done | rs_arith | rs_closed)
+  -- a post that names the returned value exactly (`r = u32 7`)
+  | rfl
   -- a conjunction, one conjunct at a time
   | (refine ⟨?_, ?_⟩ <;> rs_post))
 
@@ -476,6 +532,43 @@ structure LoopCtx where
   /-- The goals run on a fresh copy (`sealGoal`), with the copy: each original goal is assigned
   at the end (`unsealGoals`), from its copy's proof made an auxiliary theorem. -/
   seals : Option (IO.Ref (Array (MVarId × MVarId))) := none
+  /-- Where each goal a step could not close came from (the rule, the certificate entry or the
+  post) with its doc anchor under `rust/docs/proof.md`: the failure report names them. -/
+  origins : Option (IO.Ref (Array (MVarId × String))) := none
+  /-- Search (`lh_rs_wp candidates := …`): stop at the first goal a step cannot close. -/
+  failFast : Bool := false
+  /-- The time (`IO.monoMsNow`) after which no further statement is started. -/
+  deadline : Option Nat := none
+
+/-- Record that the goals `gs` were left by `what` (anchor `a` in `rust/docs/proof.md`). -/
+def noteOrigin (c : LoopCtx) (gs : List MVarId) (what a : String) : IO Unit := do
+  let some r := c.origins | return
+  r.modify (· ++ (gs.map (·, s!"{what} (see rust/docs/proof.md#{a})")).toArray)
+
+/-- The goal `new` continues `old`: it keeps `old`'s record. -/
+def moveOrigin (c : LoopCtx) (old new : MVarId) : IO Unit := do
+  let some r := c.origins | return
+  if let some (_, o) := (← r.get).findRev? (·.1 == old) then r.modify (·.push (new, o))
+
+/-- Whether the goal is `Good Q (o_fault k)`: a fault the proof must show unreachable. -/
+def isFaultGoal (g : MVarId) : MetaM Bool := g.withContext do
+  let ty := (← instantiateMVars (← g.getType)).cleanupAnnotations
+  return ty.isAppOfArity ``Good 2 && (← instantiateMVars (ty.getArg! 1)).cleanupAnnotations.isAppOfArity ``Outcome.o_fault 1
+
+/-- In a search, a goal no step closes ends the candidate: where it came from, and the goal. -/
+def failFastOn (c : LoopCtx) (gs : List MVarId) : TacticM Unit := do
+  unless c.failFast do return
+  let some g := gs.head? | return
+  g.withContext do
+    let recs ← match c.origins with
+      | some r => r.get
+      | none => pure #[]
+    let at_ := ((recs.findRev? (·.1 == g)).map (·.2)).getD "a goal"
+    let ty := (← instantiateMVars (← g.getType)).cleanupAnnotations
+    let e := if ty.isAppOfArity ``Good 2 then ty.getArg! 1 else ty
+    let what := if ty.isAppOfArity ``Good 2 then "outcome" else "⊢"
+    let s ← withOptions (fun o => o.setBool `pp.deepTerms false) do ppExpr (← instantiateMVars e)
+    throwError "{at_}: {what} {(s.pretty.take 200).toString}"
 
 /-- Run the rest of the proof of the main goal on a fresh copy, to be made an auxiliary theorem
 by `unsealGoals`: the proof of a long run is otherwise one term of nested delayed assignments, which
@@ -793,12 +886,32 @@ def applyLoopLemma (g : MVarId) (lem : Name) (oargs : Array Expr)
   mark "apply: assigned"
   return some h.mvarId!
 
+/-- Refute the main goal's fault outcome: its hypotheses are contradictory. -/
+def closeFault : TacticM Unit := do
+  timed "cr fault" (evalTactic (← `(tactic| (exfalso; try rs_inv; try rs_inst; rs_arith))))
+  unless (← getGoals).isEmpty do throwError "rs_close_ret: a fault is not refuted"
+
 mutual
 /-- Run plan `p` on the main goal `Wp F Γ s Q S`; return the goals left, each an outcome to be
 judged by `Q` (`Good Q o`). -/
 partial def runPlan (c : LoopCtx) (p : Plan) : TacticM (List MVarId) := do
+  if let some d := c.deadline then
+    if (← IO.monoMsNow) > d then throwError "the time budget ran out"
   match p with
-  | .leaf r => runLeaf r
+  | .leaf r =>
+    let gs ← runLeaf r
+    noteOrigin c gs s!"rule Wp.{r}, a premise not closed" r
+    unless c.failFast do return gs
+    -- a fault is refuted from the hypotheses alone: at once, so a wrong candidate ends here
+    let mut out := []
+    for g in gs do
+      if ← isFaultGoal g then
+        setGoals [g]
+        let ok ← (try closeFault; pure true catch _ => pure false)
+        unless ok do failFastOn c [g]
+      else out := out ++ [g]
+    setGoals out
+    return out
   | .seq a b =>
     timed "refine seq" (evalTactic (← `(tactic| refine Wp.seq _ ?_ (fun _ h => h))))
     let gs ← runPlan c a
@@ -912,6 +1025,8 @@ partial def runLoop (c : LoopCtx) (k : Nat) (body : Plan) : TacticM (List MVarId
     setGoals [ge]
     evalTactic (← `(tactic| rs_beta))
     timed "loop: entry invariant" (closeInv nex)
+    noteOrigin c (← getGoals) s!"rule Wp.loop, certificate entry invs[{k}] on entry" "loop"
+    failFastOn c (← getGoals)
     let entryLeft ← getGoals
     -- the body, from a state of the frame's shape
     setGoals [gb]
@@ -939,7 +1054,8 @@ partial def runLoop (c : LoopCtx) (k : Nat) (body : Plan) : TacticM (List MVarId
       mark "loop: body branch"
       let rs ← runPlan c body
       mark s!"loop: body branch done, {rs.length} outcomes"
-      for r in rs do
+      for r0 in rs do
+        let r := r0
         setGoals [r]
         mark "loop outcome: read"
         let rt := (← r.getType).cleanupAnnotations
@@ -963,6 +1079,8 @@ partial def runLoop (c : LoopCtx) (k : Nat) (body : Plan) : TacticM (List MVarId
           mark "loop outcome: lemma applied"
           setGoals [h]
           timed "loop: preserved invariant" (closeInv nex)
+          noteOrigin c (← getGoals) s!"rule Wp.loop, certificate entry invs[{k}] preserved by the body" "loop"
+          failFastOn c (← getGoals)
           out := out ++ (← getGoals)
         else if o.isAppOfArity ``Outcome.o_break 2 && (o.getArg! 0).isConstOf ``Num.z then
           let τ := o.appArg!
@@ -988,6 +1106,7 @@ partial def runLoop (c : LoopCtx) (k : Nat) (body : Plan) : TacticM (List MVarId
               applyLoopLemma r ``good_loop_cont_out #[n, o.getArg! 1]
                 (good (mkApp2 (mkConst ``Outcome.o_continue) n (o.getArg! 1)))
             else pure (some r)
+          for h in h?.toList do moveOrigin c r0 h
           out := out ++ h?.toList
     setGoals out
     return out
@@ -1049,13 +1168,18 @@ def closeRet : TacticM Unit := do
     return
   -- a fault is never allowed: the run that reached it must be impossible, refuted by arithmetic
   if tgt.isAppOfArity ``Good 2 && (← instantiateMVars (tgt.getArg! 1)).isAppOfArity ``Outcome.o_fault 1 then
-    timed "cr fault" (evalTactic (← `(tactic| (exfalso; try rs_inv; try rs_inst; rs_arith))))
-    unless (← getGoals).isEmpty do throwError "rs_close_ret: a fault is not refuted"
+    closeFault
     return
   timed "cr refine" (evalTactic (← `(tactic| refine Or.inr ⟨?_, fun _ e => nomatch e⟩)))
   timed "cr onOk" (evalTactic (← `(tactic| try simp only [onOk])))
   evalTactic (← `(tactic| intro c hr))
   timed "cr rs_inv" (evalTactic (← `(tactic| rs_inv)))
+  let mut gsC := []
+  for g in ← getGoals do
+    setGoals [g]
+    contractAnswer
+    gsC := gsC ++ (← getGoals)
+  setGoals gsC
   mark s!"cr goals {(← getGoals).length}"
   for g in ← getGoals do
     setGoals [g]
@@ -1109,7 +1233,8 @@ Throws with the goals left when the plan does not close. -/
 def runFn (p : Plan) (c : LoopCtx := {}) : TacticM Unit := do
   let root ← getMainGoal
   let r ← IO.mkRef #[]
-  let c := { c with seals := some r }
+  let origins ← IO.mkRef #[]
+  let c := { c with seals := some r, origins := some origins }
   timed "pre: apply fnProvable_holds (Γ" (evalTactic (← `(tactic| apply fnProvable_holds (Γ := fun _ => none))))
   timed "pre: refine ⟨fun _ _ h => (by " (evalTactic (← `(tactic| refine ⟨fun _ _ h => (by cases h), ?_, ?_, ?_, ?_⟩)))
   let gs ← getGoals
@@ -1139,7 +1264,12 @@ def runFn (p : Plan) (c : LoopCtx := {}) : TacticM Unit := do
     for r in ← runPlan c p do
       setGoals [r]
       try timed "rs_close_ret" closeRet
-      catch _ => mark "close failed"; left := left ++ [r]
+      catch _ =>
+        mark "close failed"; left := left ++ [r]
+        -- a fault keeps its record, the rule whose statement may fault
+        unless ← isFaultGoal r do
+          noteOrigin c [r] "the outcome against the spec's post (rs_close_ret)" "post"
+        failFastOn c [r]
   mark s!"left {left.length}"
   if left.isEmpty then
     timed "unseal" (unsealGoals r)
@@ -1164,6 +1294,9 @@ def runFn (p : Plan) (c : LoopCtx := {}) : TacticM Unit := do
       let tgt ← instantiateMVars (← g.getType)
       let ts ← withOptions (fun o => o.setBool `pp.deepTerms false) do ppExpr tgt
       lines := lines.push s!"⊢ {ts.pretty.take 600}"
+      -- the latest record: a goal handed on is recorded again where it finally failed
+      if let some (_, o) := (← origins.get).findRev? (·.1 == g) then
+        lines := lines.push s!"  at: {o}"
       let tgt' := tgt.cleanupAnnotations
       if tgt'.isAppOfArity ``Good 2 then
         let o ← whnfR (tgt'.getArg! 1)
@@ -1175,7 +1308,7 @@ def runFn (p : Plan) (c : LoopCtx := {}) : TacticM Unit := do
         h.putStrLn (s ++ "\n----")
         h.flush
       return m!"{s}"
-    throwError m!"lh_rs_wp: {left.length} goal(s) left:\n{MessageData.joinSep shown "\n\n"}"
+    throwError m!"lh_rs_wp: {left.length} goal(s) left (not a claim that the function is incorrect):\n{MessageData.joinSep shown "\n\n"}"
   setGoals []
 
 /-- `lh_rs_wp_plan p`: `runFn` with the plan `p`, a closed term of type `Plan`. -/

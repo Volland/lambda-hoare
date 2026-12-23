@@ -178,6 +178,12 @@ WP and Hoare-style rules over the LLBC semantics, proved sound in Lean, with pro
 
 - cites:: [[decisions#Rust semantics as an LF signature on LLBC]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Two layers in ELPI over the LHL kernel]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#The Rust WP is a Lean inductive proved sound]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Wp premises are the exported relations]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Rust certificates have the shape of LHL Annots]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Symbolic states have a concrete shape]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#Generated preconditions carry the argument types]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#A slice's type bounds its length]] {intent: usesConclusionsFrom}
 
 OpenSpec change `openspec/changes/r3-rust-proof-rules/`, Track B. Status: in progress. Checkpoint `7aeabd9` (2026-12-21): WP over LLBC with soundness, `lh_rs_wp`, typed preconditions; `incr`, `get_or_zero`, `mid` and `get` proved. 2026-12-22: loops with certificate invariants (`rust/certs/`); `sum_slice` and `max_index` proved, with axioms `[propext, Classical.choice, Quot.sound]`; all six example functions are proved. Open: certificate search, the proof mirror, docs.
 

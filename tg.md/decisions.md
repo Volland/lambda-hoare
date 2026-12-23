@@ -377,6 +377,8 @@ LHL's `Annots` in Lean, plus a λHoare candidate-list extension.
 
 </option>
 
+Track B uses the analogous type `RsAnnots` over the LLBC state: [[decisions#Rust certificates have the shape of LHL Annots]].
+
 ## Certificates hold no cuts
 
 Every λHoare tactic refuses a certificate whose `cuts` holds a `some` entry; `lh_vcgen` passes `[]` as LHL's cuts. Rust certificates (`FnAnn`) have no `cuts` field.
@@ -1473,3 +1475,48 @@ Without it `get`'s theorem is false under the semantics: `xs.len()` becomes a 64
 `#[requires(xs.len() < …)]` in each contract: it changes the specs, and every slice contract would have to repeat Rust's own invariant.
 
 </option>
+
+## The Rust WP is a Lean inductive proved sound
+
+`Wp` and `WpCases` are hand-written Lean inductives over the exported LLBC semantics, proved sound by `Wp.sound`; they are not LF rules and not part of the trusted export (D-R3.1).
+
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+- motivated_by:: [[decisions#Two layers in ELPI over the LHL kernel]]
+
+Status: accepted, 2026-12-21. R3 (`rust/LambdaHoareRust/Proof/Wp.lean`, `Proof/WpSound.lean`). An opaque call is sound because its answers come from a trace under `TraceOk`, which holds of every suffix of the trace a run consumes.
+
+<option id="wp-as-lf" outcome="rejected">
+
+The WP as LF rules in the export: proof rules would join the trust base, and LF cannot state their premises over Lean propositions.
+
+</option>
+
+## Wp premises are the exported relations
+
+The premises of a `Wp` rule are the exported judgments themselves, inverted symbolically by `rs_inv`; bit arithmetic is not inverted, its facts come from forward lemmas (D-R3.2, amended).
+
+- motivated_by:: [[decisions#Uniqueness by recursors and a mode analysis]]
+
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn (the route of the first R3 run). R3 (`rust/LambdaHoareRust/Proof/Inv.lean`, `Proof/Arith.lean`, `Proof/Div.lean`). There is one definition of each judgment, the exported one. The original choice was evaluator functions proved equal to the relations.
+
+## Rust certificates have the shape of LHL Annots
+
+A Rust certificate is a `FnAnn` per function: loop invariants in pre-order and an optional contract, never an intermediate assertion; `RsAnnots` and `RsCandidates` collect them (D-R3.3).
+
+- motivated_by:: [[decisions#Certificates are LHL Annots in Lean files]]
+
+Status: accepted, 2026-12-21. R3 (`rust/LambdaHoareRust/Proof/Cert.lean`, `rust/certs/`). An invariant is a proposition over the arguments, the loop's entry state and the state at its head, written with untrusted view helpers. The tactic frames it: slots the body never writes keep their entry values.
+
+<option id="rust-attribute" outcome="rejected">
+
+Invariants as `#[lh::invariant]` attributes: it would mix certificates into the crate under test.
+
+</option>
+
+## Symbolic states have a concrete shape
+
+A symbolic run keeps frames, loan ids and value constructors concrete, with integer bits and slice contents as free variables; ELPI plans the rules and Lean runs the plan (D-R3.4, amended).
+
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+
+Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn. R3 (`rust/elpi/lh_rs_proof.elpi`, `rust/LambdaHoareRust/Proof/Plan.lean`). Each `Wp.seq` assertion is found by Lean's higher-order pattern unification. Loops that carry reborrows, and a `&mut` reborrow of a vector with symbolic contents (`push2`), are outside what the tactic handles.

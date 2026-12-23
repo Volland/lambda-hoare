@@ -29,4 +29,11 @@ def sum_slice.cert : FnAnn where
         s.toNat ≤ 999 * i.toNat
     | _ => False]
 
+/-- Too weak: with only `i ≤ len`, nothing keeps `s + xs[i]` from overflowing. -/
+def sum_slice.weak : FnAnn where
+  invs := [fun args _ τ => match args with
+    | [.shr (.v_array es)] => ∃ s i, LocalIs τ 2 (.v_int .u32 s) ∧ LocalIs τ 3 (.v_int .usize i) ∧
+        s.len = 32 ∧ i.len = 64 ∧ i.toNat ≤ es.len
+    | _ => False]
+
 end LambdaHoare.Rust.Out.s5_conformance

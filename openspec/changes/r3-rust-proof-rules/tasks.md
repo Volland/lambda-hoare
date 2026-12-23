@@ -22,7 +22,7 @@
 
 - [x] 4.1 `Proof/Tactic.lean`, `Proof/Plan.lean`: `lh_rs_wp` runs the plan, `M` by unification at `Wp.seq`, premises by `rs_inv`/`rs_arith`, typed argument splits, outcomes judged by the spec; `-- @tg: implements:: [[openspec:rs-proof#lh_rs_wp tactic]]`
 - [ ] 4.2 `Wp.loop` in the tactic: the invariant from the certificate by pre-order index; `lh_rs_wp cert := c`; structured errors naming the rule, the statement and the certificate entry (done 2026-12-22 but the structured errors: the invariant is framed by a dry run of the body, its leaves closed by `rs_arith`, `rs_inst` and the view helpers' step lemmas, proofs sealed as auxiliary theorems per statement)
-- [ ] 4.3 `scripts/check-rs-mirror.py --proof`: `Wp` constructors against `exec`'s statement forms and against `lh_rs_proof.elpi` headers
+- [x] 4.3 `scripts/check-rs-mirror.py --proof`: `Wp` constructors against `exec`'s statement forms and against `lh_rs_proof.elpi` headers
 
 ## 5. Certificates and examples
 
@@ -34,7 +34,7 @@
 - [x] 6.1 `incr`, `get_or_zero`, `mid` proved by `lh_rs_wp` (`rust/tests/Proof/Examples.lean`)
 - [x] 6.2 `get` (done 2026-12-21, after the owner's slice-length bound in `Val.HasTy`), `sum_slice` and `max_index` (done 2026-12-22, `rust/tests/Proof/Loops.lean`) proved; `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]`
 - [ ] 6.3 `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Overflow is not provable away]]` (`#guard_msgs` on the error)
-- [ ] 6.4 `# @tg: verifies:: [[openspec:rs-proof#WP rules over LLBC#One rule per statement form]]` (mirror script test); `# @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#Clause coverage]]`
+- [x] 6.4 `# @tg: verifies:: [[openspec:rs-proof#WP rules over LLBC#One rule per statement form]]` (mirror script test); `# @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#Clause coverage]]`
 - [x] 6.5 `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#A symbolic addition is inverted]]`, `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#Arithmetic facts are axiom-clean]]` (`rust/tests/Proof/Facts.lean`, `rust/tests/Axioms.lean`; done 2026-12-23)
 - [ ] 6.6 `-- @tg: verifies:: [[openspec:rs-proof#Rust certificates#Certificate of sum_slice has one invariant]]`, `-- @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#No intermediate assertion in any certificate]]`
 - [ ] 6.7 `-- @tg: verifies:: [[openspec:rs-proof#Certificate search#Second candidate invariant succeeds]]`, `-- @tg: verifies:: [[openspec:rs-proof#Certificate search#No candidate works]]`
