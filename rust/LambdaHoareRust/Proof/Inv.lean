@@ -11,6 +11,7 @@ arguments (`EqFacts.lean`). Untrusted: it only builds terms the kernel checks.
 namespace LambdaHoare.Rust.Proof
 open LambdaHoare.Rust.Llbc
 
+-- @tg: implements:: [[openspec:rs-proof#Relational premises inverted symbolically]]
 /-- The bit-arithmetic judgments `rs_inv` and the splits of `lh_rs_wp` never invert: on symbolic
 arguments their inversion unfolds bit by bit; their facts come from `Proof/Arith.lean`. -/
 def keptJudgments : List Lean.Name :=

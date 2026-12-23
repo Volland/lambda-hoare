@@ -7,9 +7,8 @@
 % `K0`/`K1` number the loops in pre-order (the certificate's invariant indices). A sequence's
 % assertion `M` is not part of the plan: it is `fun τ => Wp F Γ B Q τ`, found by Lean's
 % higher-order pattern unification when `Wp.seq` is applied.
-%
-% `% @tg: implements:: [[openspec:rs-proof#Proof plans built in ELPI]]`
 
+/* @tg: implements:: [[openspec:rs-proof#Proof plans built in ELPI]] */
 rname : type.
 r_nop : rname.
 r_assign : rname.

@@ -10,7 +10,7 @@
 - [x] 2.2 `rust/LambdaHoareRust/Proof/Wp.lean`: `Good`, `onOk`, `onLoop`, `CallSpec`, `Contracts`, `Valid`, `Wp`, `WpCases`, premises over the exported relations; `-- @tg: implements:: [[openspec:rs-proof#WP rules over LLBC]]`
 - [x] 2.3 `Proof/WpSound.lean`: `Wp.sound` for every rule (loop by induction on `Exec`, call with `Valid`, `call_rel` with `TraceOk`), `FnProvable`, `fnProvable_holds`; `-- @tg: implements:: [[openspec:rs-proof#Soundness against the export]]`
 - [x] 2.4 `Proof/Inv.lean` (`rs_inv`), `Proof/Arith.lean`, `Proof/Div.lean`, `Proof/ArithTac.lean` (`rs_arith`), `Proof/Index.lean`: symbolic inversion with the bit-arithmetic judgments kept and their forward facts; `-- @tg: implements:: [[openspec:rs-proof#Relational premises inverted symbolically]]`
-- [ ] 2.5 `rust/LambdaHoareRust/Proof/Cert.lean`: `RsInv`, `FnAnn`, `RsAnnots`, `RsCandidates`, view helpers, pre-order numbering; `-- @tg: implements:: [[openspec:rs-proof#Rust certificates]]`
+- [x] 2.5 `rust/LambdaHoareRust/Proof/Cert.lean`: `RsInv`, `FnAnn`, `RsAnnots`, `RsCandidates`, view helpers, pre-order numbering; `-- @tg: implements:: [[openspec:rs-proof#Rust certificates]]`
 
 ## 3. ELPI planner
 
@@ -35,10 +35,10 @@
 - [x] 6.2 `get` (done 2026-12-21, after the owner's slice-length bound in `Val.HasTy`), `sum_slice` and `max_index` (done 2026-12-22, `rust/tests/Proof/Loops.lean`) proved; `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Six example functions are proved]]`
 - [ ] 6.3 `-- @tg: verifies:: [[openspec:rs-proof#lh_rs_wp tactic#Overflow is not provable away]]` (`#guard_msgs` on the error)
 - [ ] 6.4 `# @tg: verifies:: [[openspec:rs-proof#WP rules over LLBC#One rule per statement form]]` (mirror script test); `# @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#Clause coverage]]`
-- [ ] 6.5 `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#A symbolic addition is inverted]]`, `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#Arithmetic facts are axiom-clean]]`
+- [x] 6.5 `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#A symbolic addition is inverted]]`, `-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#Arithmetic facts are axiom-clean]]` (`rust/tests/Proof/Facts.lean`, `rust/tests/Axioms.lean`; done 2026-12-23)
 - [ ] 6.6 `-- @tg: verifies:: [[openspec:rs-proof#Rust certificates#Certificate of sum_slice has one invariant]]`, `-- @tg: verifies:: [[openspec:rs-proof#Proof plans built in ELPI#No intermediate assertion in any certificate]]`
 - [ ] 6.7 `-- @tg: verifies:: [[openspec:rs-proof#Certificate search#Second candidate invariant succeeds]]`, `-- @tg: verifies:: [[openspec:rs-proof#Certificate search#No candidate works]]`
-- [ ] 6.8 `rust/tests/Axioms.lean`: `#print axioms` under `#guard_msgs` for `Wp.sound`, `fnProvable_holds`, the arithmetic facts and the six `*_holds` theorems; `-- @tg: verifies:: [[openspec:rs-proof#Soundness against the export#Soundness is axiom-clean]]`
+- [x] 6.8 `rust/tests/Axioms.lean`: `#print axioms` under `#guard_msgs` for `Wp.sound`, `fnProvable_holds`, the arithmetic facts and the six `*_holds` theorems; `-- @tg: verifies:: [[openspec:rs-proof#Soundness against the export#Soundness is axiom-clean]]`
 
 ## 7. Docs and graph
 

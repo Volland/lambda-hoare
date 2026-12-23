@@ -19,7 +19,8 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
   - signed comparisons: `Flipmsb.spec` and `Cmpi.s_spec` (`Proof/Div.lean`) order `Cmpi .sg_s` by `Bits.toInt`, and `rs_arith` uses them (`[propext, Quot.sound]`);
   - `Val.eltI` and `Val.IsMaxTo` with their entry, keep and replace steps, and the post lemmas `Val.isMaxTo_forall_i32` and `Val.isMaxTo_zero_i32`;
   - `rs_post` proves a conjunction one conjunct at a time, and `rs_arith` rewrites `decide p = true` to `p` before its literal simprocs.
-- Open: certificate search, the proof mirror, docs.
+- **Audit**: `rust/tests/Axioms.lean` pins the axioms of the forward lemmas `rs_arith` adds and of the view helpers' lemmas (29 entries, none beyond `propext`, `Classical.choice`, `Quot.sound`); `rust/tests/Proof/Facts.lean` checks that an `Iadd` on a free payload is closed from `iadd_u_ok` with `Iadd` kept whole, a signed comparison's order, and the certificate types.
+- Open: certificate search, the opaque-call tests, the proof mirror, the overflow error test, docs.
 - Not refuted ≠ correct: each `*_holds` theorem is about the program under our semantics, which is conformance-tested against rustc and Miri, not about rustc's output.
 
 ## R1b — LLBC metatheory (`r1b-llbc-metatheory`), 2026-12-21

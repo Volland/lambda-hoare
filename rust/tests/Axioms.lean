@@ -4,6 +4,7 @@ import Semantics
 import Translate.Specs
 import Proof.Examples
 import Proof.Loops
+import Proof.Facts
 
 /-! Track B theorems and their axioms (only `propext`, `Classical.choice`, `Quot.sound`). -/
 
@@ -100,7 +101,69 @@ import Proof.Loops
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.sum_slice_holds
 /-- info: 'LambdaHoare.Rust.Out.s5_conformance.max_index_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.s5_conformance.max_index_holds
+-- @tg: verifies:: [[openspec:rs-proof#Soundness against the export#Soundness is axiom-clean]]
 /-- info: 'LambdaHoare.Rust.Proof.Wp.sound' depends on axioms: [propext] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Proof.Wp.sound
 /-- info: 'LambdaHoare.Rust.Proof.fnProvable_holds' depends on axioms: [propext] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Proof.fnProvable_holds
+
+-- R3: the forward lemmas rs_arith adds and the view helpers' lemmas lh_rs_wp closes goals with.
+-- @tg: verifies:: [[openspec:rs-proof#Relational premises inverted symbolically#Arithmetic facts are axiom-clean]]
+/-- info: 'LambdaHoare.Rust.Llbc.Cmpu.spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Cmpu.spec
+/-- info: 'LambdaHoare.Rust.Llbc.Cmpi.u' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Cmpi.u
+/-- info: 'LambdaHoare.Rust.Llbc.Cmpi.s_spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Cmpi.s_spec
+/-- info: 'LambdaHoare.Rust.Llbc.Flipmsb.spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Flipmsb.spec
+/-- info: 'LambdaHoare.Rust.Llbc.iadd_u_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.iadd_u_ok
+/-- info: 'LambdaHoare.Rust.Llbc.iadd_u_ovf' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.iadd_u_ovf
+/-- info: 'LambdaHoare.Rust.Llbc.isub_u_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.isub_u_ok
+/-- info: 'LambdaHoare.Rust.Llbc.isub_u_ovf' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.isub_u_ovf
+/-- info: 'LambdaHoare.Rust.Llbc.Idiv.u_flag' does not depend on any axioms -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Idiv.u_flag
+/-- info: 'LambdaHoare.Rust.Llbc.Udiv.spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Udiv.spec
+/-- info: 'LambdaHoare.Rust.Llbc.N2b.spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.N2b.spec
+/-- info: 'LambdaHoare.Rust.Llbc.Nplus.spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Nplus.spec
+/-- info: 'LambdaHoare.Rust.Llbc.Vlen.spec' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Vlen.spec
+/-- info: 'LambdaHoare.Rust.Llbc.Iszero.spec' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Iszero.spec
+/-- info: 'LambdaHoare.Rust.Llbc.Nonzero.spec' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Nonzero.spec
+/-- info: 'LambdaHoare.Rust.Llbc.Ity_w.spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Ity_w.spec
+/-- info: 'LambdaHoare.Rust.Llbc.W64.spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.W64.spec
+/-- info: 'LambdaHoare.Rust.Llbc.Bits.toNat_lt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Bits.toNat_lt
+/-- info: 'LambdaHoare.Rust.Llbc.Strip.plain' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Strip.plain
+/-- info: 'LambdaHoare.Rust.Llbc.Val.AllTy.nth' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.AllTy.nth
+/-- info: 'LambdaHoare.Rust.Llbc.Vatb.typed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Vatb.typed
+/-- info: 'LambdaHoare.Rust.Llbc.Val.sumTo_step' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.sumTo_step
+/-- info: 'LambdaHoare.Rust.Llbc.Val.sumTo_step0' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.sumTo_step0
+/-- info: 'LambdaHoare.Rust.Llbc.Val.sumNat_of_sumTo' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.sumNat_of_sumTo
+/-- info: 'LambdaHoare.Rust.Llbc.Val.isMaxTo_one' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.isMaxTo_one
+/-- info: 'LambdaHoare.Rust.Llbc.Val.isMaxTo_keep' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.isMaxTo_keep
+/-- info: 'LambdaHoare.Rust.Llbc.Val.isMaxTo_new' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.isMaxTo_new
+/-- info: 'LambdaHoare.Rust.Llbc.Val.isMaxTo_forall_i32' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.isMaxTo_forall_i32
+/-- info: 'LambdaHoare.Rust.Llbc.Val.isMaxTo_zero_i32' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Llbc.Val.isMaxTo_zero_i32
