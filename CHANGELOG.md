@@ -20,7 +20,7 @@ All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 - **Conformance against the real `std`**: 20,203 events, 19,876 of them inside `pre`, natively and under Miri, no failure (seed 0). Tested, not proved complete.
 - **Case studies**, vendored unchanged: `adler32` 1.2.0, 5 of 8 public functions proved; `adler2` 2.0.1, 3 of 6. **Neither crate's main checksum loop is verified**; each `REPORT.md` gives the reason for every function not done. The images agree with the crates on 921 seeded inputs, natively and under Miri.
 - **Assumed by the case studies**: `LambdaHoare.Rust.Std.u32_from_u8` (`update`, `remove`, `do1`) and `LambdaHoare.Rust.Std.u32_from_u16` (`checksum`); the other theorems assume nothing.
-- **A bug in the published `adler32`**: `remove` gives a wrong hash for a `size` well above 65521, confirmed by running the crate. Not reported upstream.
+- **A bug in the published `adler32`**: `remove` gives a wrong hash for a `size` well above 65521, confirmed by running the crate. Reported upstream on 2026-12-23: https://github.com/remram44/adler32-rs/issues/24.
 - **Translator**: a `const` whose initializer is one integer literal becomes that literal (owner's decision); images list their opaque calls.
 - **Tactic**: evaluates contracts at symbolic arguments; `push2` is proved for a vector of symbolic contents and length. `sum_slice` now takes 30 s (587 s in R3) and `max_index` 114 s (2802 s).
 - **Audit**: 101 new entries in `rust/tests/Axioms.lean`, none beyond `propext`, `Classical.choice`, `Quot.sound`; `rust/tests/NoAxioms.lean` walks the environment and finds no `axiom` in the sub-package.

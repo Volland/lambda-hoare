@@ -65,7 +65,7 @@ compared with the hash of the same window without its first byte.
 
 The crate's own test uses a window of 65,536 bytes, too close to the limit to show it. For
 `65521 < size` below that condition the result is right in every size tried, but the theorem does not
-cover it. Not reported upstream.
+cover it. Reported upstream on 2026-12-23: https://github.com/remram44/adler32-rs/issues/24.
 
 ## Conformance
 
