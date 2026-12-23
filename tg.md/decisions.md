@@ -1430,7 +1430,17 @@ Mutual structural recursion through `cases` with recursive calls: the kernel rej
 
 Status: accepted, 2026-12-21, owner Volodymyr Pavlyshyn. R1b (`rust/LambdaHoareRust/ExecFn.lean`, `ExecFacts.lean`). Adopted for the `site` line from the first R1b run (`a90582f` on main) by the owner's decision of 2026-12-20.
 
-Fuel bounds the nesting of the `exec` block (statements, loop iterations, calls); helpers start with a constant fuel of 100000. The design had a hand-written `exec?` with a soundness proof by induction on fuel; generating it keeps it in step with the clauses.
+Fuel bounds the nesting of the `exec` block (statements, loop iterations, calls); since R1c the helpers share it, each premise with one unit less than its clause. They had a constant fuel of 100000, under which totality was false for a large enough state. The design had a hand-written `exec?` with a soundness proof by induction on fuel; generating it keeps it in step with the clauses.
+
+## Totality is over well-formed inputs
+
+The totality theorems of R1c assume well-formed programs and states: integers have their type's width, array bodies are lists, and no value is lent to nobody.
+
+- motivated_by:: [[decisions#Stuck states are faults]]
+
+Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R1c (`rust/LambdaHoareRust/Totality.lean`).
+
+Without the condition the statement about `exec?` ([[decisions#exec? is a generated proof-carrying interpreter]]) is false: `strayLender_none` gives a state from which `exec?` has no outcome at any fuel. Fault clauses for ill-formed values would make it true, but would change the trusted signature for states no run should reach. Loop-free runs keep the state well formed; this is not proved for loops and calls.
 
 ## push2's specification is over Vec<u32>
 

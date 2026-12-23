@@ -6,3 +6,4 @@ import LambdaHoareRust.Run
 import LambdaHoareRust.Translate
 import LambdaHoareRust.ExecFacts
 import LambdaHoareRust.EqFacts
+import LambdaHoareRust.Totality

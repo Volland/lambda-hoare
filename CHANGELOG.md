@@ -2,6 +2,16 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## R1c — LLBC totality (`r1c-llbc-totality`), 2026-12-23
+
+- **`exec?_loopfree_total`** (`rust/LambdaHoareRust/Totality.lean`): on a well-formed statement without loops and calls and a well-formed state, `exec?` returns an outcome for every fuel above `fuelBound` of the statement's depth and the state's size.
+- **Expression judgments**: `eval_operand_total`, `eval_rvalue_total`, `read_place_total`, `write_place_total`, over well-formed inputs. All proved by hand: lean-elpi's `#total` rejects the four families because it reads premises in the order written, and reordering them would change the trusted export.
+- **Shared fuel**: the helpers of `exec?` use its fuel instead of a constant 100000.
+- **Spec amended** (owner's decision): the first wording had no well-formedness condition and is false. `strayLender_none` proves it: with a value lent to nobody, a drop has no outcome at any fuel.
+- **Missing-rule test**: deleting `binop_div_zero` from copies of the signature and the export breaks the proof of `eval_rvalue_total` (`scripts/test-check-rs-mirror.py --export`, run in CI).
+- **Audit**: `rust/tests/Axioms.lean` pins the axioms of all 181 theorems of this change and of `drop_total` (none beyond `propext`, `Classical.choice`, `Quot.sound`).
+- Not covered: loops, calls, and that well-formedness holds at the start of a translated program or is kept by loops and calls.
+
 ## R3 — Rust proof rules (`r3-rust-proof-rules`), 2026-12-23
 
 - **Ported** from the first R3 run's work in progress (`06f98c8`..`7e49f77` on main), by the owner's decision of 2026-12-21, which also sets the route and the trust-base extension below.

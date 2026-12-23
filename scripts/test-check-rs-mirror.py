@@ -4,8 +4,10 @@
   python3 -I scripts/test-check-rs-mirror.py           (exit 0 when every scenario holds)
   python3 -I scripts/test-check-rs-mirror.py --export  also re-export the signature and diff (needs lake)
 """
+import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,49 @@ def run(script, *args):
 def check(cond, what):
     print(("ok   " if cond else "FAIL ") + what)
     return cond
+
+
+# The files `eval_rvalue_total` rests on, up to the layer that proves arithmetic total.
+TOTALITY = ["Llbc", "ExecFn", "Statement", "Total/Arith", "Total/Ops"]
+
+
+def totality_without(rule):
+    """Delete `rule` from copies of the signature and the export, regenerate the interpreter, and
+    recheck the totality proofs on the copies. Returns the first file that fails and the theorem that breaks, or (None, "")."""
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        src, out = root / "rust" / "LambdaHoareRust", root / "out"
+        shutil.copytree(ROOT / "rust" / "LambdaHoareRust", src)
+        (root / "rust" / "elpi").mkdir()
+        (root / "scripts").mkdir()
+        shutil.copy(ROOT / "scripts" / "gen-exec-facts.py", root / "scripts")
+        if rule:
+            sig, n = re.subn(rf"^{rule} : .*\n", "", SIG.read_text(), flags=re.M)
+            exp, m = re.subn(rf"^  \| {rule} .*\n", "", (src / "Llbc.lean").read_text(), flags=re.M)
+            if (n, m) != (1, 1):
+                return "Llbc", f"{rule}: {n} clauses and {m} constructors deleted, expected one of each"
+            (src / "Llbc.lean").write_text(exp)
+        else:
+            sig = SIG.read_text()
+        (root / "rust" / "elpi" / SIG.name).write_text(sig)
+        subprocess.run([sys.executable, "-I", str(root / "scripts" / "gen-exec-facts.py")], check=True,
+                       capture_output=True)
+        path = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=ROOT / "rust", check=True,
+                              capture_output=True, text=True).stdout.strip()
+        for f in TOTALITY:
+            olean = out / "LambdaHoareRust" / f"{f}.olean"
+            olean.parent.mkdir(parents=True, exist_ok=True)
+            # `lean` itself, not `lake env lean`: the copies' .olean files must come first on the path
+            r = subprocess.run(["lean", "-R", str(root / "rust"), "-o", str(olean), str(src / f"{f}.lean")],
+                               cwd=ROOT / "rust", capture_output=True, text=True,
+                               env={**os.environ, "LEAN_PATH": f"{out}:{path}"})
+            if r.returncode != 0:
+                # name the theorem of the first error
+                m = re.search(rf"{re.escape(f)}\.lean:(\d+):", r.stdout)
+                above = (src / f"{f}.lean").read_text().split("\n")[:int(m[1])] if m else []
+                broken = [ln.split()[1] for ln in above if ln.startswith("theorem ")]
+                return f, broken[-1] if broken else r.stdout + r.stderr
+    return None, ""
 
 
 def main() -> int:
@@ -76,6 +121,12 @@ def main() -> int:
         # @tg: verifies:: [[openspec:rs-semantics#Exported Lean semantics#Committed export is up to date]]
         code, out = run("export-llbc.py", "--check")
         ok &= check(code == 0, "the committed export equals a fresh export")
+        # @tg: verifies:: [[openspec:rs-semantics#Totality of expression judgments#Missing fault rule breaks totality]]
+        f, err = totality_without(None)
+        ok &= check(f is None, "the totality proofs behind eval_rvalue_total check on unchanged copies")
+        f, err = totality_without("binop_div_zero")
+        ok &= check((f, err) == ("Total/Ops", "Arith?_sat"),
+                    f"without binop_div_zero, eval_rvalue_total has no proof (first failure: {err} in {f})")
         code, out = run("gen-rs-images.py", "--check")
         ok &= check(code == 0, "the generated test images are up to date")
     return 0 if ok else 1

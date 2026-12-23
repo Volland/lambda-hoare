@@ -191,4 +191,13 @@ theorem break3_call_exec :
     Exec break3.table (.s_call .z .ops_nil (.pl_local .z)) break3.caller (.o_fault .f_stuck) :=
   exec?_sound break3_call
 
+/-! `exec?_loopfree_total` at work: the body `return`s after dropping its local, from a state whose
+local holds a `bool`. -/
+
+/-- The well-formedness side conditions of `exec?_loopfree_total` compute. -/
+theorem drop_total (F : Fntable) : ∃ n o, exec? n F (.s_seq (.s_drop (.pl_local .z)) .s_return)
+    (.st_mk (.fr_cons (.v_cons (.v_bool .k1) .v_nil) .fr_nil) .z .tr_nil) = some o :=
+  ⟨_, exec?_loopfree_total ⟨trivial, trivial⟩ ⟨trivial, trivial⟩ ⟨⟨trivial, trivial⟩, trivial⟩
+    (Nat.le_refl _)⟩
+
 end LambdaHoare.Rust

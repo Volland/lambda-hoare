@@ -152,9 +152,11 @@ OpenSpec change `openspec/changes/archive/2026-12-21-r1b-llbc-metatheory/`, Trac
 
 Totality of `exec?` on loop-free code and of the expression judgments, and the missing-fault-rule mutation test, moved out of R1b.
 
+- cites:: [[decisions#Totality is over well-formed inputs]] {intent: usesConclusionsFrom}
+- cites:: [[decisions#exec? is a generated proof-carrying interpreter]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Stuck states are faults]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/r1c-llbc-totality/`, Track B. Status: proposed, 2026-12-18.
+OpenSpec change `openspec/changes/archive/2026-12-23-r1c-llbc-totality/`, Track B. Status: archived, 2026-12-23. `exec?_loopfree_total` and the four expression theorems are proved by hand over well-formed inputs; lean-elpi's `#total` rejects the four families because of their premise order. Deleting `binop_div_zero` breaks the proof.
 
 ## R2 — Translator and contracts
 
