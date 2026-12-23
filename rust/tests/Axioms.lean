@@ -7,6 +7,7 @@ import Proof.Loops
 import Proof.Facts
 import Proof.Errors
 import StdLib.Contracts
+import StdLib.Shared
 import Adler32
 import Adler2
 import NoAxioms
@@ -723,6 +724,38 @@ import NoAxioms
 #guard_msgs in #print axioms LambdaHoare.Rust.Std.Cmp.max_sat
 /-- info: 'LambdaHoare.Rust.Std.Cmp.max.check_iff' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Std.Cmp.max.check_iff
+/-- info: 'LambdaHoare.Rust.Std.Vec.len_sat' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Vec.len_sat
+/-- info: 'LambdaHoare.Rust.Std.Vec.len.check_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Vec.len.check_iff
+/-- info: 'LambdaHoare.Rust.Std.Vec.is_empty_sat' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Vec.is_empty_sat
+/-- info: 'LambdaHoare.Rust.Std.Vec.is_empty.check_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Vec.is_empty.check_iff
+/-- info: 'LambdaHoare.Rust.Std.Option.is_some_sat' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Option.is_some_sat
+/-- info: 'LambdaHoare.Rust.Std.Option.is_some.check_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Option.is_some.check_iff
+/-- info: 'LambdaHoare.Rust.Std.Option.is_none_sat' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Option.is_none_sat
+/-- info: 'LambdaHoare.Rust.Std.Option.is_none.check_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Option.is_none.check_iff
+/-- info: 'LambdaHoare.Rust.Std.Result.is_ok_sat' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Result.is_ok_sat
+/-- info: 'LambdaHoare.Rust.Std.Result.is_ok.check_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Result.is_ok.check_iff
+/-- info: 'LambdaHoare.Rust.Std.Result.is_err_sat' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Result.is_err_sat
+/-- info: 'LambdaHoare.Rust.Std.Result.is_err.check_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Std.Result.is_err.check_iff
+/-- info: 'LambdaHoare.Rust.Out.r4_fixtures.has_holds' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.r4_fixtures.has_holds
+/-- info: 'LambdaHoare.Rust.Out.r4_fixtures.n_holds' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.r4_fixtures.n_holds
+/-- info: 'LambdaHoare.Rust.Out.r4_fixtures.e_holds' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.r4_fixtures.e_holds
+/-- info: 'LambdaHoare.Rust.Out.r4_fixtures.views_holds' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms LambdaHoare.Rust.Out.r4_fixtures.views_holds
 /-- info: 'LambdaHoare.Rust.Out.r4_fixtures.push2_holds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms LambdaHoare.Rust.Out.r4_fixtures.push2_holds
 /-- info: 'LambdaHoare.Rust.Out.r4_fixtures.unwrap_it_holds' depends on axioms: [propext, Quot.sound] -/

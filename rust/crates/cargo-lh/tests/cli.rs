@@ -397,7 +397,17 @@ fn opaque_calls_are_recorded_with_path_caller_and_span() {
         &out,
     );
     assert!(o.status.success(), "{}", text(&o));
-    for f in ["push2", "unwrap_it", "add_or", "expect_it", "all"] {
+    for f in [
+        "push2",
+        "unwrap_it",
+        "add_or",
+        "expect_it",
+        "all",
+        "has",
+        "e",
+        "n",
+        "views",
+    ] {
         let rel = format!("r4_fixtures/Image/{f}.lean");
         let new = std::fs::read_to_string(out.join(&rel)).expect("an image");
         let committed = std::fs::read_to_string(root().join("rust/out").join(&rel)).expect("image");
@@ -406,7 +416,7 @@ fn opaque_calls_are_recorded_with_path_caller_and_span() {
     let push2 = std::fs::read_to_string(out.join("r4_fixtures/Image/push2.lean")).expect("image");
     assert!(
         push2.contains(
-            "{ id := 5, path := \"alloc::vec::Vec::<T>::push\", types := [\"u32\"],\n    \
+            "{ id := 9, path := \"alloc::vec::Vec::<T>::push\", types := [\"u32\"],\n    \
              caller := \"r4_fixtures::push2\", span := \"src/lib.rs:5:4\" }"
         ),
         "{push2}"

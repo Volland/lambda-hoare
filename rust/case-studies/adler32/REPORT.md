@@ -27,8 +27,8 @@ part of `FnHolds`.
 Private functions: `do1` is proved (`do1_holds`, one byte added to both sums). `do2`, `do4`, `do8`
 and `do16` are not done; they index a slice by a range. `Default::default` is not extracted.
 
-The missing contracts cannot be written today: an opaque call sees a `&` argument as a loan, not as
-the value behind it (`rust/docs/std.md#limits`). So **the crate's main loop is not verified**.
+The missing contracts cannot be written today: these functions return a borrow or an iterator that
+holds one, which a trace event has no form for (`rust/docs/std.md#limits`). So **the crate's main loop is not verified**.
 
 ## Assumed contracts
 

@@ -114,7 +114,8 @@ The program executed `UndefinedBehavior` (for example `unreachable_unchecked`). 
 ## Opaque calls and the trace
 
 A trace is a list of events `ev G Args Ret Outs`. Each one answers one call to function `G`:
-- `Args` are the arguments it expects;
+- `Args` are the arguments it expects. For a top-level `&` argument this is the value behind it, with
+  loan markers removed (`argview`); any other argument is itself. A `&` that cannot be read is a fault;
 - `Ret` is `r_val V` or `r_panic`;
 - `Outs` are the new values behind the call's top-level `&mut` arguments, in order.
 

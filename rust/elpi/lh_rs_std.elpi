@@ -21,6 +21,11 @@ lh.rs.std.contract "alloc::vec::Vec::<T>::with_capacity" [T] "Vec.with_capacity"
 lh.rs.std.contract "alloc::vec::Vec::<T>::push" [T] "Vec.push" [T] :- lh.rs.std.int T.
 % Std.Vec.pop — Std/Vec.lean
 lh.rs.std.contract "alloc::vec::Vec::<T>::pop" [_] "Vec.pop" [].
+/* @tg: implements:: [[openspec:rs-std-contracts#Contracts on shared references]] */
+% Std.Vec.len — Std/Vec.lean
+lh.rs.std.contract "alloc::vec::Vec::<T>::len" [_] "Vec.len" [].
+% Std.Vec.is_empty — Std/Vec.lean
+lh.rs.std.contract "alloc::vec::Vec::<T>::is_empty" [_] "Vec.is_empty" [].
 
 % Std.Option.unwrap — Std/Option.lean
 lh.rs.std.contract "core::option::Option::<T>::unwrap" [_] "Option.unwrap" [].
@@ -28,11 +33,19 @@ lh.rs.std.contract "core::option::Option::<T>::unwrap" [_] "Option.unwrap" [].
 lh.rs.std.contract "core::option::Option::<T>::unwrap_or" [_] "Option.unwrap_or" [].
 % Std.Option.ok_or — Std/Option.lean
 lh.rs.std.contract "core::option::Option::<T>::ok_or" [_] "Option.ok_or" [].
+% Std.Option.is_some — Std/Option.lean
+lh.rs.std.contract "core::option::Option::<T>::is_some" [_] "Option.is_some" [].
+% Std.Option.is_none — Std/Option.lean
+lh.rs.std.contract "core::option::Option::<T>::is_none" [_] "Option.is_none" [].
 
 % Std.Result.unwrap — Std/Result.lean
 lh.rs.std.contract "core::result::Result::<T, E>::unwrap" [_, _] "Result.unwrap" [].
 % Std.Result.unwrap_or — Std/Result.lean
 lh.rs.std.contract "core::result::Result::<T, E>::unwrap_or" [_, _] "Result.unwrap_or" [].
+% Std.Result.is_ok — Std/Result.lean
+lh.rs.std.contract "core::result::Result::<T, E>::is_ok" [_, _] "Result.is_ok" [].
+% Std.Result.is_err — Std/Result.lean
+lh.rs.std.contract "core::result::Result::<T, E>::is_err" [_, _] "Result.is_err" [].
 
 % Std.u32_from_u8 — Std/Int.lean
 lh.rs.std.contract "<u32 as core::convert::From<u8>>::from" [] "u32_from_u8" [].

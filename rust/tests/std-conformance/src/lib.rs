@@ -35,6 +35,8 @@ impl Rng {
 /// A value of an event, in the shape of the semantics' values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum V {
+    /// A Boolean.
+    Bool(bool),
     /// An integer, with its type's name.
     Int(&'static str, String),
     /// A variant by declaration order, with its fields.
@@ -53,6 +55,7 @@ impl V {
     fn json(&self, out: &mut String) {
         // writing to a `String` does not fail
         let _ = match self {
+            V::Bool(b) => write!(out, "{b}"),
             V::Int(t, n) => write!(out, "{{\"{t}\":\"{n}\"}}"),
             V::Adt(n, fs) => {
                 let _ = write!(out, "{{\"adt\":[{n},");
@@ -118,6 +121,12 @@ macro_rules! ints {
     )*};
 }
 ints!(u8 u16 u32 u64 u128 usize i8 i16 i32 i64 i128 isize);
+
+impl ToV for bool {
+    fn v(&self) -> V {
+        V::Bool(*self)
+    }
+}
 
 impl ToV for () {
     fn v(&self) -> V {

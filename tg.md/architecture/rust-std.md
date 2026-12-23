@@ -8,7 +8,7 @@ How a proof about a crate's code uses `std`: a library of assumed contracts, a m
 
 ## Contract library
 
-`rust/LambdaHoareRust/Std/` holds 19 contracts for `Vec`, `Option`, `Result`, integers and `cmp`. Each is a function from arguments to answer, with `_sat`, `check` and `check_iff`.
+`rust/LambdaHoareRust/Std/` holds 25 contracts for `Vec`, `Option`, `Result`, integers and `cmp`. Each is a function from arguments to answer, with `_sat`, `check` and `check_iff`.
 
 - defines:: [[openspec:rs-std-contracts#Assumed contract library]]
 - defines:: [[openspec:rs-std-contracts#Contracts are satisfiable]]
@@ -27,9 +27,18 @@ The map is untrusted: a wrong clause changes the `ext` in the theorem's statemen
 
 ## Functions without a contract
 
-An opaque call sees a `&` argument as a loan, never the value behind it. So `len`, `is_some`, slice iterators and range indexing have no contract.
+A `std` function that returns a borrow has no contract: slice iterators, range indexing, `Deref::deref`. A trace event has no form for a borrow into an argument.
 
-Changing this means changing the trusted signature: [[decisions#Contracts for functions on shared references wait]]. Until then the main loops of both case studies stay out of reach.
+Giving it one means changing the trusted signature again: [[decisions#Contracts for functions on shared references wait]]. Until then the main loop of `adler32` stays out of reach. The loop of `adler2` is refused earlier, by the translator.
+
+## Contracts on shared arguments
+
+`Vec::len`, `Vec::is_empty`, `Option::is_some`, `is_none`, `Result::is_ok` and `is_err` state their answer from the value behind `&self`.
+
+- defines:: [[openspec:rs-std-contracts#Contracts on shared references]]
+- defines:: [[openspec:rs-semantics#Argument views of opaque calls]]
+
+This rests on [[decisions#Event arguments show the value behind a shared borrow]]. `rust/tests/StdLib/Shared.lean` uses all six in proofs.
 
 ## Std conformance
 

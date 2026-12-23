@@ -12,7 +12,7 @@
 
 ## Decisions
 
-### D-R1d.1 Event arguments show the value behind a `&` (new)
+### D-R1d.1 Event arguments show the value behind a `&` ([[decisions#Event arguments show the value behind a shared borrow]])
 
 `cargs As S R` walks the arguments. A top-level `v_sborrow L P` becomes `strip V`, where `rdloc S (lc_shr L P)` reads `V`. Any other argument is kept. A failed read is the call's fault. Then `opq` matches the event against the views, and `outs` still gets the original `As`, because it needs the loans of the `&mut` arguments.
 

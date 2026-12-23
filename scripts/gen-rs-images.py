@@ -158,6 +158,16 @@ for nm, tr, exp in (("push2", push_trace(1, 2), "returned v_adt 0 []"),
     image(nm, "fn push2(v: &mut Vec<u32>) { v.push(2); }", PUSH_TABLE, [("push2", 0), ("vec_push", 1), ("vec_pop", 2)],
           [f"(v_mborrow z {VEC1})"], st([MLOAN_CALLER], 1, tr), exp)
 
+# e(v) = v.is_empty(): the event shows the vector behind the `&`; `gone` borrows a loan nobody holds
+EMPTY = seq(f"(s_call (s z) {ops([cp(pl(1))])} {pl(0)})", "s_return")
+for nm, es, loan, exp in (("is_empty", [1], "z", "returned v_bool false"),
+                          ("is_empty_other", [], "z", "environment did not answer (rule call_opaque_env)"),
+                          ("is_empty_gone", [1], "(s (s z))", "stuck (rule shk_none)")):
+    view = L([f"(v_array {L([I('u32', x) for x in es])})"])
+    image(nm, "fn e(v: &Vec<u32>) -> bool { v.is_empty() }", body(2, EMPTY, "(ft_opaque (s z) ft_nil)"), [("e", 0)],
+          [f"(v_sborrow {loan} rp_nil)"],
+          st([sloan_caller([1])], 1, f"(tr_cons (ev (s z) {view} (r_val (v_bool k0)) v_nil) tr_nil)"), exp)
+
 # sum_slice: while i < xs.len() { s += xs[i]; i += 1; } s
 LOOP = seq(asg(pl(4), use(cp(f"(pl_meta {pl(1)})"))), asg(pl(5), f"(rv_bin bo_lt {cp(pl(3))} {cp(pl(4))})"),
            f"(s_switch {mv(pl(5))} (s_case (v_bool k1) "
@@ -229,6 +239,7 @@ def run_lean():
         "get_oob": "rs-semantics#Panics and stuck states are faults#Out-of-bounds index is a bounds fault",
         "moved": "rs-semantics#Panics and stuck states are faults#Reading a moved value is stuck, not undefined",
         "push2": "rs-semantics#Opaque calls read a trace#Vec::push through the trace",
+        "is_empty": "rs-semantics#Argument views of opaque calls#A shared argument shows its value",
         "push2_pop": "rs-semantics#Opaque calls read a trace#Unanswered call is an environment outcome",
         "len3": "rs-semantics#Structural core builtins#Slice length is a builtin",
         "w_100": "rs-semantics#Structural core builtins#wrapping_add is a builtin",

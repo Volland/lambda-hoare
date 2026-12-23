@@ -1,6 +1,7 @@
 import LambdaHoareRust
 import LambdaHoareRust.Main
 import StdLib.Contracts
+import StdLib.Shared
 import S6.Llbc
 import Semantics
 import Translate.Specs

@@ -394,7 +394,7 @@ def splitOpq (g : MVarId) : MetaM (Option (List MVarId)) := g.withContext do
         let some pf ← (try some <$> mkAppM lem #[e.toExpr, d.toExpr] catch _ => pure none) | continue
         let (h, g) ← g.note `hwalk pf
         return some [← unpack (← g.clear d.fvarId) h]
-    unless ty.isAppOfArity ``Opq 4 do continue
+    unless ty.isAppOfArity ``Opq 5 do continue
     let (h, g) ← g.note `hopq (← mkAppM ``Opq.answer #[d.toExpr])
     let g ← g.clear d.fvarId
     let subs ← g.cases h
@@ -422,7 +422,8 @@ partial def rsSplit (depth : Nat := splitDepth) : TacticM (List MVarId) := do
   setGoals gsO
   let mut gsT := []
   for g in ← getGoals do
-    setGoals [g]
+    -- the value behind a `&` argument is known only up to `Strip` until here
+    setGoals [← timed "stripTyped" (try stripTyped g catch _ => pure g)]
     if ← (try useTrace catch _ => pure false) then
       timed "rs_inv" (try evalTactic (← `(tactic| rs_inv)) catch _ => pure ())
       for g' in ← getGoals do

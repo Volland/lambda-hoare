@@ -4750,6 +4750,81 @@ def Retc? : Nat → (x0 : LambdaHoare.Rust.Llbc.Outcome) → Option ((y1 : Lambd
      | .o_env => some ⟨.co_env, Retc.retc_env⟩
      | _ => none)
 
+/-- `argvk`'s clauses, in order. -/
+def Argvk? : Nat → (x0 : LambdaHoare.Rust.Llbc.Vres) → Option ((y1 : LambdaHoare.Rust.Llbc.Vres) ×' Argvk x0 y1)
+  | 0, _ => none
+  | n + 1, x0 =>
+    (match x0 with
+     | (.vr_ok «V») => (match Strip? n «V» with
+     | some ⟨«W», h0⟩ => some ⟨(.vr_ok «W»), (Argvk.argvk_ok h0)⟩
+     | _ => none)
+     | _ => none)
+      <|> (match x0 with
+     | (.vr_flt «K») => some ⟨(.vr_flt «K»), Argvk.argvk_flt⟩
+     | _ => none)
+
+/-- `argview`'s clauses, in order. -/
+def Argview? : Nat → (x0 : LambdaHoare.Rust.Llbc.St) → (x1 : LambdaHoare.Rust.Llbc.Val) → Option ((y2 : LambdaHoare.Rust.Llbc.Vres) ×' Argview x0 x1 y2)
+  | 0, _, _ => none
+  | n + 1, x0, x1 =>
+    (match x0, x1 with
+     | «S», (.v_sborrow «L» «P») => (match Rdloc? n «S» (.lc_shr «L» «P») with
+     | some ⟨«R1», h0⟩ => (match Argvk? n «R1» with
+     | some ⟨«VR», h1⟩ => some ⟨«VR», (Argview.argview_sborrow h1 h0)⟩
+     | _ => none)
+     | _ => none)
+     | _, _ => none)
+      <|> (match x0, x1 with
+     | «S», «A» => (match Kind? n «A» with
+     | some ⟨«K», h0⟩ => (match Kne? n «K» .kd_sborrow with
+     | some ⟨h1⟩ => some ⟨(.vr_ok «A»), (Argview.argview_other h1 h0)⟩
+     | _ => none)
+     | _ => none))
+
+/-- `cargst`'s clauses, in order. -/
+def Cargst? : Nat → (x0 : LambdaHoare.Rust.Llbc.Val) → (x1 : LambdaHoare.Rust.Llbc.Vres) → Option ((y2 : LambdaHoare.Rust.Llbc.Vres) ×' Cargst x0 x1 y2)
+  | 0, _, _ => none
+  | n + 1, x0, x1 =>
+    (match x0, x1 with
+     | «B», (.vr_ok «Bs») => some ⟨(.vr_ok (.v_cons «B» «Bs»)), Cargst.cargst_ok⟩
+     | _, _ => none)
+      <|> (match x0, x1 with
+     | «B», (.vr_flt «K») => some ⟨(.vr_flt «K»), Cargst.cargst_flt⟩
+     | _, _ => none)
+
+mutual
+/-- `cargs`'s clauses, in order. -/
+def Cargs? : Nat → (x0 : LambdaHoare.Rust.Llbc.St) → (x1 : LambdaHoare.Rust.Llbc.Val) → Option ((y2 : LambdaHoare.Rust.Llbc.Vres) ×' Cargs x0 x1 y2)
+  | 0, _, _ => none
+  | n + 1, x0, x1 =>
+    (match x0, x1 with
+     | «S», .v_nil => some ⟨(.vr_ok .v_nil), Cargs.cargs_nil⟩
+     | _, _ => none)
+      <|> (match x0, x1 with
+     | «S», (.v_cons «A» «As») => (match Argview? n «S» «A» with
+     | some ⟨«R1», h0⟩ => (match Cargsh? n «S» «R1» «As» with
+     | some ⟨«VR», h1⟩ => some ⟨«VR», (Cargs.cargs_cons h1 h0)⟩
+     | _ => none)
+     | _ => none)
+     | _, _ => none)
+
+/-- `cargsh`'s clauses, in order. -/
+def Cargsh? : Nat → (x0 : LambdaHoare.Rust.Llbc.St) → (x1 : LambdaHoare.Rust.Llbc.Vres) → (x2 : LambdaHoare.Rust.Llbc.Val) → Option ((y3 : LambdaHoare.Rust.Llbc.Vres) ×' Cargsh x0 x1 x2 y3)
+  | 0, _, _, _ => none
+  | n + 1, x0, x1, x2 =>
+    (match x0, x1, x2 with
+     | «S», (.vr_ok «B»), «As» => (match Cargs? n «S» «As» with
+     | some ⟨«R2», h0⟩ => (match Cargst? n «B» «R2» with
+     | some ⟨«VR», h1⟩ => some ⟨«VR», (Cargsh.cargsh_ok h1 h0)⟩
+     | _ => none)
+     | _ => none)
+     | _, _, _ => none)
+      <|> (match x0, x1, x2 with
+     | «S», (.vr_flt «K»), «As» => some ⟨(.vr_flt «K»), Cargsh.cargsh_flt⟩
+     | _, _, _ => none)
+
+end
+
 /-- `thead`'s clauses, in order. -/
 def Thead? : Nat → (x0 : LambdaHoare.Rust.Llbc.Trace) → Option ((y1 : LambdaHoare.Rust.Llbc.Thd) ×' Thead x0 y1)
   | 0, _ => none
@@ -4808,17 +4883,30 @@ def Opqk? : Nat → (x0 : LambdaHoare.Rust.Llbc.Bit) → (x1 : LambdaHoare.Rust.
      | _, _, _, _ => none)
 
 /-- `opq`'s clauses, in order. -/
-def Opq? : Nat → (x0 : LambdaHoare.Rust.Llbc.Num) → (x1 : LambdaHoare.Rust.Llbc.Val) → (x2 : LambdaHoare.Rust.Llbc.St) → Option ((y3 : LambdaHoare.Rust.Llbc.Cres) ×' Opq x0 x1 x2 y3)
-  | 0, _, _, _ => none
-  | n + 1, x0, x1, x2 =>
-    (match x0, x1, x2 with
-     | «G», «As», (.st_mk «Fs» «N» «Tr») => (match Thead? n «Tr» with
-     | some ⟨«H», h0⟩ => (match Evmatch? n «G» «As» «H» with
+def Opq? : Nat → (x0 : LambdaHoare.Rust.Llbc.Num) → (x1 : LambdaHoare.Rust.Llbc.Val) → (x2 : LambdaHoare.Rust.Llbc.Val) → (x3 : LambdaHoare.Rust.Llbc.St) → Option ((y4 : LambdaHoare.Rust.Llbc.Cres) ×' Opq x0 x1 x2 x3 y4)
+  | 0, _, _, _, _ => none
+  | n + 1, x0, x1, x2, x3 =>
+    (match x0, x1, x2, x3 with
+     | «G», «As», «Bs», (.st_mk «Fs» «N» «Tr») => (match Thead? n «Tr» with
+     | some ⟨«H», h0⟩ => (match Evmatch? n «G» «Bs» «H» with
      | some ⟨«K», h1⟩ => (match Opqk? n «K» «As» «H» (.st_mk «Fs» «N» «Tr») with
      | some ⟨«C», h2⟩ => some ⟨«C», (Opq.opq_head h2 h1 h0)⟩
      | _ => none)
      | _ => none)
      | _ => none))
+
+/-- `opqv`'s clauses, in order. -/
+def Opqv? : Nat → (x0 : LambdaHoare.Rust.Llbc.Num) → (x1 : LambdaHoare.Rust.Llbc.Val) → (x2 : LambdaHoare.Rust.Llbc.Vres) → (x3 : LambdaHoare.Rust.Llbc.St) → Option ((y4 : LambdaHoare.Rust.Llbc.Cres) ×' Opqv x0 x1 x2 x3 y4)
+  | 0, _, _, _, _ => none
+  | n + 1, x0, x1, x2, x3 =>
+    (match x0, x1, x2, x3 with
+     | «G», «As», (.vr_ok «Bs»), «S» => (match Opq? n «G» «As» «Bs» «S» with
+     | some ⟨«C», h0⟩ => some ⟨«C», (Opqv.opqv_ok h0)⟩
+     | _ => none)
+     | _, _, _, _ => none)
+      <|> (match x0, x1, x2, x3 with
+     | «G», «As», (.vr_flt «K»), «S» => some ⟨(.co_fault «K»), Opqv.opqv_flt⟩
+     | _, _, _, _ => none)
 
 /-- `bik`'s clauses, in order. -/
 def Bik? : Nat → (x0 : LambdaHoare.Rust.Llbc.Res) → Option ((y1 : LambdaHoare.Rust.Llbc.Cres) ×' Bik x0 y1)
@@ -5079,8 +5167,10 @@ def Fcall? : Nat → (x0 : LambdaHoare.Rust.Llbc.Fntable) → (x1 : LambdaHoare.
      | _ => none)
      | _, _, _, _, _ => none)
       <|> (match x0, x1, x2, x3, x4 with
-     | «F», «G», .fd_opaque, «As», «S» => (match Opq? n «G» «As» «S» with
-     | some ⟨«C», h0⟩ => some ⟨«C», (Fcall.fcall_opaque h0)⟩
+     | «F», «G», .fd_opaque, «As», «S» => (match Cargs? n «S» «As» with
+     | some ⟨«VR», h0⟩ => (match Opqv? n «G» «As» «VR» «S» with
+     | some ⟨«C», h1⟩ => some ⟨«C», (Fcall.fcall_opaque h1 h0)⟩
+     | _ => none)
      | _ => none)
      | _, _, _, _, _ => none)
       <|> (match x0, x1, x2, x3, x4 with

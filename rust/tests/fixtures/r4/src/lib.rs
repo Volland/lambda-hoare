@@ -39,3 +39,23 @@ pub fn all(v: &mut Vec<u32>, r: Result<u32, u8>, q: Result<u32, u8>, x: i32, y: 
     let g = u32::from(7u16);
     e.unwrap_or(f) == g && c == d.abs()
 }
+
+/// A call that takes `&`: its contract sees the option, not the loan.
+pub fn has(o: &Option<u32>) -> bool {
+    o.is_some()
+}
+
+/// Whether the vector has no element.
+pub fn e(v: &Vec<u32>) -> bool {
+    v.is_empty()
+}
+
+/// The number of elements; the vector is only read.
+pub fn n(v: &Vec<u32>) -> usize {
+    v.len()
+}
+
+/// The other functions on `&` the library has a contract for.
+pub fn views(o: &Option<u32>, r: &Result<u32, u8>) -> bool {
+    o.is_none() && r.is_ok() || r.is_err()
+}

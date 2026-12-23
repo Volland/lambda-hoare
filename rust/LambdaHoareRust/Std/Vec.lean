@@ -2,8 +2,8 @@ import LambdaHoareRust.Std.Model
 
 /-!
 Assumed contracts of `alloc::vec::Vec` (R4). A vector is `v_array` of its elements; capacity and
-allocation failure are not modelled, except for the panic above `isize::MAX` bytes. Only functions that take the vector by value or by `&mut`:
-an opaque call sees a `&` argument as a loan, not as the value behind it.
+allocation failure are not modelled, except for the panic above `isize::MAX` bytes. A `&self` argument is
+the vector itself: an opaque call shows its contract the value behind a `&`.
 Hypotheses of the theorems that use them, never axioms: reviewed (`rust/docs/std.md`), shown
 satisfiable, and checked against events recorded from the real `std`.
 -/
@@ -80,6 +80,37 @@ def pop_checked : Checked pop := computes_checked _
 def pop.check : Val → Ret → Val → Bool := (pop_checked).check
 theorem pop.check_iff (a : Val) (r : Ret) (o : Val) : pop.check a r o = true ↔
     (pop.pre a → pop.post a r o) := (pop_checked).check_iff a r o
+
+-- @tg: implements:: [[openspec:rs-std-contracts#Contracts on shared references]]
+/-- `alloc::vec::Vec::<T>::len`: the number of elements, of the vector behind `&self`. No vector has 2^64 elements or more. -/
+def lenF : Val → Option (Val × Val)
+  | .v_cons (.v_array es) .v_nil =>
+      if isList es ∧ es.len < 2 ^ 64 then some (.v_int .usize (ofNat 64 es.len), .v_nil) else none
+  | _ => none
+/-- The contract of `alloc::vec::Vec::<T>::len` (toolchain: `rust-toolchain.toml`; conformance:
+`rust/tests/std-conformance/events/vec_len.json`). -/
+def len : Contract := computes lenF
+theorem len_sat : ∀ a, len.pre a → ∃ r o, len.post a r o := computes_sat _
+def len_checked : Checked len := computes_checked _
+/-- The event checker of `len`, and what it decides. -/
+def len.check : Val → Ret → Val → Bool := (len_checked).check
+theorem len.check_iff (a : Val) (r : Ret) (o : Val) : len.check a r o = true ↔
+    (len.pre a → len.post a r o) := (len_checked).check_iff a r o
+
+/-- `alloc::vec::Vec::<T>::is_empty`: whether the vector behind `&self` has no element. -/
+def is_emptyF : Val → Option (Val × Val)
+  | .v_cons (.v_array .v_nil) .v_nil => some (.v_bool .k1, .v_nil)
+  | .v_cons (.v_array (.v_cons _ _)) .v_nil => some (.v_bool .k0, .v_nil)
+  | _ => none
+/-- The contract of `alloc::vec::Vec::<T>::is_empty` (toolchain: `rust-toolchain.toml`; conformance:
+`rust/tests/std-conformance/events/vec_is_empty.json`). -/
+def is_empty : Contract := computes is_emptyF
+theorem is_empty_sat : ∀ a, is_empty.pre a → ∃ r o, is_empty.post a r o := computes_sat _
+def is_empty_checked : Checked is_empty := computes_checked _
+/-- The event checker of `is_empty`, and what it decides. -/
+def is_empty.check : Val → Ret → Val → Bool := (is_empty_checked).check
+theorem is_empty.check_iff (a : Val) (r : Ret) (o : Val) : is_empty.check a r o = true ↔
+    (is_empty.pre a → is_empty.post a r o) := (is_empty_checked).check_iff a r o
 
 /-- What `push` says about the vector: the old elements, then the new one, and the unit result. -/
 theorem push_post {t : Ity} {l : Num} {es x : Val} {r : Ret} {o : Val}

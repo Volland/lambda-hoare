@@ -8,7 +8,11 @@ def names : List (String × Nat) := [
   ("r4_fixtures::unwrap_it", 1),
   ("r4_fixtures::add_or", 2),
   ("r4_fixtures::expect_it", 3),
-  ("r4_fixtures::all", 4)
+  ("r4_fixtures::all", 4),
+  ("r4_fixtures::has", 5),
+  ("r4_fixtures::e", 6),
+  ("r4_fixtures::n", 7),
+  ("r4_fixtures::views", 8)
 ]
 
 end LambdaHoare.Rust.Out.r4_fixtures

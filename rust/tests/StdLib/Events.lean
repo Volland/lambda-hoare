@@ -20,6 +20,14 @@ def Vec.pop_draft.check : Val → Ret → Val → Bool := (computes_checked popD
 /-- error: std conformance: Std.Vec.pop_draft fails on event #0 {"args":[{"mut":{"vec":[]}}],"outs":[{"vec":[]}],"ret":{"adt":[0,[]]}} (1 of 1 fail) — the real std wins; fix the contract -/
 #guard_msgs in #lh_rs_check_events Vec.pop_draft "tests/std-conformance/events/regressions/vec_pop_empty.json"
 
+/-- info: std conformance: Std.Vec.len: 1 events pass, 1 of them inside pre (tested, not proved complete) -/
+#guard_msgs in #lh_rs_check_events Vec.len "tests/std-conformance/events/regressions/vec_len_two.json"
+/-- The same call with the length changed by one, either way, does not pass. -/
+example : Vec.len.check (vlist [.v_array (vlist [int .u32 7, int .u32 9])]) (.r_val (int .usize 2)) .v_nil = true ∧
+    Vec.len.check (vlist [.v_array (vlist [int .u32 7, int .u32 9])]) (.r_val (int .usize 3)) .v_nil = false ∧
+    Vec.len.check (vlist [.v_array (vlist [int .u32 7, int .u32 9])]) (.r_val (int .usize 1)) .v_nil = false := by
+  decide +kernel
+
 /-- info: std conformance: Std.Vec.with_capacity: 2 events pass, 1 of them inside pre (tested, not proved complete) -/
 #guard_msgs in #lh_rs_check_events (Vec.with_capacity .u32) "tests/std-conformance/events/regressions/vec_with_capacity_overflow.json"
 

@@ -1581,3 +1581,13 @@ Status: accepted, 2026-12-23, owner Volodymyr Pavlyshyn. R4 (`openspec/changes/a
 - motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
 
 Status: accepted, 2026-12-23, by the agent on the owner's delegation. R4 (`openspec/changes/archive/2026-12-23-r4-std-contracts/`). An opaque call sees a `&` argument as a loan, not the value behind it, so a contract could say nothing. The cost: `update_buffer`, the main loop of `adler32`, stays unverified.
+
+## Event arguments show the value behind a shared borrow
+
+An opaque call's event is matched against the value a top-level `&` argument points to, with loan markers removed. Every other argument is matched as it is.
+
+- supersedes:: [[decisions#Contracts for functions on shared references wait]] {reason: "for arguments; functions that return a borrow still wait"}
+- motivated_by:: [[decisions#Safe Rust with std as contract hypotheses]]
+- motivated_by:: [[constraints#Rust semantics is the exported signature]]
+
+Status: accepted, 2026-12-23, by the owner, who approved the edit of `rust/elpi/lh_rs_sig.elpi` before the proofs were repaired. R1d (`openspec/changes/archive/2026-12-23-r1d-shared-call-args/`). Safe Rust freezes the value behind a `&` during the call, so showing it once is enough. A `&` whose value cannot be read is a fault, not an unanswered call. Rejected: a new value `v_ref` (a clause in every judgment over values), giving contracts the state (changes `Statement.lean`), and more builtins (the assumption would leave `#lh_rs_assumptions`). A `&` inside a struct or an `Option` still shows as a loan.

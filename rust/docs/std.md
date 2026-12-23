@@ -26,6 +26,9 @@ What supports a contract:
 | `Option.unwrap`, `Result.unwrap` | `unwrap` | the value; `pre` excludes `None` and `Err` |
 | `Option.unwrap_or`, `Result.unwrap_or` | `unwrap_or` | the value or the default |
 | `Option.ok_or` | `Option::ok_or` | `Ok(value)` or `Err(argument)` |
+| `Vec.len`, `Vec.is_empty` | the same, on `&self` | the number of elements; whether there is none |
+| `Option.is_some`, `Option.is_none` | the same, on `&self` | which variant the option is |
+| `Result.is_ok`, `Result.is_err` | the same, on `&self` | which variant the result is |
 | `u32_from_u8`, `u32_from_u16` | `u32::from` | the same number |
 | `checked_add`, `checked_sub`, `checked_mul` | the same, on every integer type | `Some(exact result)` when it fits, else `None` |
 | `saturating_add`, `saturating_sub` | the same, on every integer type | the exact result, clamped to the type |
@@ -69,14 +72,17 @@ The error `no assumed contract for <path> (called in <function> at <span>)` name
 <a id="limits"></a>
 ## Limits
 
-An opaque call sees a `&` argument as a loan and a path, never as the value behind it. So these
-functions have **no contract**, and none can be written without changing the trusted semantics:
+A contract sees the value behind a `&` argument (R1d), so in a model `&T` and `T` look the same: the
+function's signature tells them apart. Only the argument's own `&` is opened. A `&` inside a struct or
+an `Option` is still a loan, and a contract can say nothing about the value behind it.
 
-- `Vec::len`, `Vec::is_empty`, `Index::index`, `IndexMut::index_mut`, `Deref::deref`;
-- `Option::is_some`, `Option::is_none`;
-- `slice::iter`, `Iter::next`, and slice indexing by a range.
+A trace event has no form for a borrow into an argument. So functions that **return a borrow** have no
+contract, and none can be written without changing the trusted semantics:
 
-`index_mut` and `Iter::next` also return a borrow, which a trace event has no form for. A function that calls one of these is reported as not done.
+- `Index::index`, `IndexMut::index_mut`, `Deref::deref`, and slice indexing by a range;
+- `slice::iter`, `Iter::next`.
+
+A function that calls one of these is reported as not done.
 
 ## Review checklist
 
@@ -98,6 +104,12 @@ It also assumes a 64-bit target (`usize` has 64 bits in the semantics).
 - [ ] `Option.ok_or`
 - [ ] `Result.unwrap` (`Std/Result.lean`)
 - [ ] `Result.unwrap_or`
+- [ ] `Vec.len`: `pre` excludes a length of 2^64 or more, which no vector has
+- [ ] `Vec.is_empty`
+- [ ] `Option.is_some`
+- [ ] `Option.is_none`
+- [ ] `Result.is_ok`
+- [ ] `Result.is_err`
 - [ ] `u32_from_u8` (`Std/Int.lean`)
 - [ ] `u32_from_u16`
 - [ ] `checked_add`, at every integer type

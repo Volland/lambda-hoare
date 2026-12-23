@@ -2,6 +2,15 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## R1d — Values behind shared call arguments (`r1d-shared-call-args`), 2026-12-23
+
+- **Trusted semantics changed, approved by the owner**: an opaque call's event now shows the value behind a top-level `&` argument (`argview`, `cargs`, `opqv` in `rust/elpi/lh_rs_sig.elpi`, exported to `Llbc.lean`). A `&` that cannot be read is a fault. `Statement.lean` did not change.
+- **Six contracts on `&`**: `Vec::len`, `Vec::is_empty`, `Option::is_some`, `is_none`, `Result::is_ok`, `is_err`; 25 in all. **No person has reviewed them yet** (`rust/docs/std.md`). All six are used in proofs (`rust/tests/StdLib/Shared.lean`).
+- **Conformance rerun**, natively and under Miri, seed 0: 21,404 events of the real `std`, 21,077 inside `pre`, no failure; 1712 of 1712 inputs agree on the translated images, and 921 case-study inputs without a disagreement. This is evidence on those inputs, not a proof.
+- **Still without a contract**: functions that return a borrow (slice iterators, range indexing, `Deref::deref`). **The main loop of `adler32` stays unverified.**
+- **Audit**: 16 new entries in `rust/tests/Axioms.lean`, none beyond `propext`, `Classical.choice`, `Quot.sound`.
+- The theorems are about the translated programs under our semantics, conformance-tested against rustc and Miri, not about rustc's output.
+
 ## R4 — std contracts and case studies (`r4-std-contracts`), 2026-12-23
 
 - **Contract library** (`rust/LambdaHoareRust/Std/`): 19 assumed contracts for `Vec`, `Option`, `Result`, integer operations and `cmp`, each with `_sat`, `check` and `check_iff`. They are hypotheses of the theorems that use them, never axioms. **Reviewed by the agent only; the human review is still open** (`rust/docs/std.md`). `Vec` contracts that allocate cover integer elements.

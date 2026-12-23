@@ -120,6 +120,56 @@ fn result_unwrap_or() {
     });
 }
 
+// A `&self` argument is recorded as the value behind it, which is what the contract sees.
+// @tg: verifies:: [[openspec:rs-std-contracts#Contracts on shared references#Events of Vec::len pass]]
+#[test]
+fn vec_len() {
+    record("vec_len", "Vec.len", |rng| {
+        let x = draw_vec(rng);
+        pure(vec![x.v()], call(|| x.len()))
+    });
+}
+
+#[test]
+fn vec_is_empty() {
+    record("vec_is_empty", "Vec.is_empty", |rng| {
+        let x = draw_vec(rng);
+        pure(vec![x.v()], call(|| x.is_empty()))
+    });
+}
+
+#[test]
+fn option_is_some() {
+    record("option_is_some", "Option.is_some", |rng| {
+        let x = draw_opt(rng);
+        pure(vec![x.v()], call(|| x.is_some()))
+    });
+}
+
+#[test]
+fn option_is_none() {
+    record("option_is_none", "Option.is_none", |rng| {
+        let x = draw_opt(rng);
+        pure(vec![x.v()], call(|| x.is_none()))
+    });
+}
+
+#[test]
+fn result_is_ok() {
+    record("result_is_ok", "Result.is_ok", |rng| {
+        let x = draw_res(rng);
+        pure(vec![x.v()], call(|| x.is_ok()))
+    });
+}
+
+#[test]
+fn result_is_err() {
+    record("result_is_err", "Result.is_err", |rng| {
+        let x = draw_res(rng);
+        pure(vec![x.v()], call(|| x.is_err()))
+    });
+}
+
 #[test]
 fn u32_from_u8() {
     record("u32_from_u8", "u32_from_u8", |rng| {

@@ -19,10 +19,11 @@ def keptJudgments : List Lean.Name :=
   [``Iadd, ``Isub, ``Imul, ``Idiv, ``Addc, ``Fa, ``Udiv, ``Cmpu, ``Cmpi, ``N2b, ``Zeros, ``Zlike, ``Vatb, ``Iszero, ``Nonzero, ``Bdec, ``Vlen, ``Opq]
 
 /-- An opaque call, in two cases: the trace does not answer it, or its head event is this very call
-and gives the answer. The comparison of the event with the call is never unfolded. -/
-theorem _root_.LambdaHoare.Rust.Llbc.Opq.answer {g : Num} {as : Val} {fs : Frs} {n : Num} {tr : Trace} {c : Cres}
-    (h : Opq g as (.st_mk fs n tr) c) : c = .co_env ∨
-      ∃ r xs rest o, tr = .tr_cons (.ev g as r xs) rest ∧ Outs as xs (.st_mk fs n rest) o ∧ Opk r o c := by
+and gives the answer: the event names the arguments' views `bs`, the new values go behind the
+arguments `as` themselves. The comparison of the event with the call is never unfolded. -/
+theorem _root_.LambdaHoare.Rust.Llbc.Opq.answer {g : Num} {as bs : Val} {fs : Frs} {n : Num} {tr : Trace} {c : Cres}
+    (h : Opq g as bs (.st_mk fs n tr) c) : c = .co_env ∨
+      ∃ r xs rest o, tr = .tr_cons (.ev g bs r xs) rest ∧ Outs as xs (.st_mk fs n rest) o ∧ Opk r o c := by
   cases h with | opq_head hk he hh =>
   cases hk with
   | call_opaque_env => exact Or.inl rfl
