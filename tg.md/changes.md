@@ -213,12 +213,14 @@ OpenSpec change `openspec/changes/archive/2026-12-23-r1d-shared-call-args/`, Tra
 
 ## P1 — Paper
 
-Paper P1 drafted ahead of its results: a LaTeX source whose every measured number is read from `bench/results/*.json`, so a draft prints pending markers and a final build refuses them.
+Paper P1, finished against its published plan: a LaTeX source whose every measured number is read from `bench/results/*.json`, so a draft prints pending markers and a final build refuses them.
 
 - cites:: [[decisions#Two tracks and two papers]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#P1 evaluates both without and with an LLM]] {intent: usesConclusionsFrom}
 
 OpenSpec change `openspec/changes/p1-paper/`, Track A. Status: proposed; results-pending draft published 2026-12-16 as a Zenodo preprint (version `draft-2026-12-16`, CC BY 4.0, DOI 10.5281/zenodo.25303799; all versions 10.5281/zenodo.25303798). Versions with results are uploaded to the same record after M5. Revised 2026-12-16 after an editor review: premise corrected against LHL's Fig. 9 (assertions are already metavariables in LHL's Hoare proofs), the "only invariants and contracts" claim restated as an aim with failures counted by cause, vcgen as the main baseline, falsifiable hypotheses ([[decisions-proposed#P1 plan revised after the editor review]]).
+
+Results filled on 2026-12-24 by `bench/p1_measure.py` (`bench/results/P1.json`): 19 of 61 tasks proved; H1 (0.28, not ≤ 0.25) and H3 (exponential on `chain n`) contradicted, H2 partly supported, H4 not run. The plan claimed that no proof-layer result existed when it was fixed; M2 and M3 results did, and the paper now says so. Zenodo still has the pending draft.
 
 ## Spec rigor review
 
@@ -236,4 +238,4 @@ Draft of paper P2, on safe Rust as an LF signature: one semantics that ELPI runs
 - cites:: [[decisions#Two tracks and two papers]] {intent: usesConclusionsFrom}
 - cites:: [[decisions#Rust semantics as an LF signature on LLBC]] {intent: usesConclusionsFrom}
 
-OpenSpec change `openspec/changes/p2-paper/`, Track B. Status: first draft, 2026-12-23, not reviewed by the owner and not published. Numbers come from `bench/results/` or are counted from the sources (`paper/p2/scripts/results.py`). The draft says that the main loops of `adler32` and `adler2` are not verified and that no person has reviewed the `std` contracts.
+OpenSpec change `openspec/changes/p2-paper/`, Track B. Status: draft of 2026-12-24, not reviewed by the owner and not published. Numbers come from `bench/results/` or are counted from the sources (`paper/p2/scripts/results.py`). The draft says that the main loops of `adler32` and `adler2` are not verified and that no person has reviewed the `std` contracts.

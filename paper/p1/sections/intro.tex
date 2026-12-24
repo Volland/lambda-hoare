@@ -57,9 +57,9 @@ of the ELPI interpreter~\citep{dunchev2015elpi}. The clauses are used three ways
   definitional equality in Lean, condition by condition (§\ref{sec:approach-vcgen}).
 \item Counterexample search whose every result is a kernel-checked refutation through \LHL's
   verified interpreter (§\ref{sec:approach-refute}).
-\item An evaluation plan on \LHL's Textbook benchmark, judged by \LHL's grader
-  (§\ref{sec:evaluation}). It covers certificates extracted from \LHL's references or written by
-  hand, and optionally an LLM agent that writes only certificates.
+\item An evaluation on \LHL's Textbook benchmark, judged by \LHL's grader, against a plan published
+  before its results were in (§\ref{sec:evaluation}). It reports the failures by cause and the hypotheses that turned
+  out wrong (§\ref{sec:results}).
 \end{enumerate}
 
 \paragraph{What this paper does not claim.}
@@ -69,6 +69,6 @@ of the ELPI interpreter~\citep{dunchev2015elpi}. The clauses are used three ways
 \item A proof is about \LHL's semantics, not about any compiled program.
 \item Invariants and contracts are not always the whole of the creative input. Some side goals need
   a lemma, such as the one-step lemma on factorial that \LHL's reference proof
-  states~\citep[§4.4]{pichardie2026lhl}. A certificate cannot carry one, so such tasks fail in \lh,
-  and we count them.
+  states~\citep[§4.4]{pichardie2026lhl}. A certificate cannot carry one, so such tasks fail in \lh.
+  Most failures in §\ref{sec:results} are side goals that the fixed closer could not prove.
 \end{itemize}

@@ -34,4 +34,4 @@ The section that reports agent effort (RQ5) SHALL appear only with a value for k
 
 #### Scenario: No licence decision
 - **WHEN** `bench/results/M5-llm.json` is absent
-- **THEN** RQ5 prints as pending, and the hypotheses list H4 as conditional
+- **THEN** the results say that RQ5 was not run and why, and report H4 as not tested

@@ -25,6 +25,17 @@ behaviour, and we use it as an oracle. Stacked Borrows~\citep{jung2020stacked} a
 Borrows~\citep{villani2025tree} define the aliasing rules for \code{unsafe} code.
 Oxide~\citep{weiss2019oxide} formalises a source-level safe fragment with its borrow checker.
 
+\paragraph{Executable and mechanised semantics.} KRust~\citep{wang2018krust} and
+RustSEM~\citep{kan2018rustsem} give executable semantics of Rust in the K framework and test them
+against the compiler, as we test ours. Drodt~\citep{drodt2026rust} gives a trace semantics close to
+source code, with asynchronous programs and a program logic, and reports that its sequential core is largely
+mechanised in Lean. That semantics covers more of Rust than ours. We work one level lower, on
+LLBC, and ask for something else: that the semantics we test and the one we prove against come from
+one text.
+
+\paragraph{The standard library.} An open campaign verifies parts of Rust's own library with several
+tools~\citep{cook2026std}. Its proofs could replace some of the contracts that we assume and test.
+
 \paragraph{Semantics in logical frameworks.} Representing judgments as types goes back to
 LF~\citep{harper1993lf}, with Twelf~\citep{pfenning1999twelf} as its main implementation. Harper and
 Licata~\citep{harper2007mechanizing} describe the method, and Lee, Crary and

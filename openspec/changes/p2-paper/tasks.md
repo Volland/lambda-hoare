@@ -8,7 +8,7 @@
 ## 2. Review
 
 - [ ] 2.1 Owner reads the draft: title, claims, "Use of AI" note, author line
-- [ ] 2.2 Related-work search for other operational semantics of Rust or LLBC in proof assistants (one short search so far; the draft makes no novelty claim)
+- [x] 2.2 Related-work search (2026-12-24): KRust, RustSEM, Drodt 2026 (partly mechanised in Lean) and the `std` verification campaign added; the paper makes no novelty claim
 - [ ] 2.3 Human review of the 25 `std` contracts, then update §5 and §7
 - [ ] 2.4 Every claim cites a theorem, test or result key (review pass)
 

@@ -1,60 +1,57 @@
 \section{A Certificate and a Theorem}
 \label{app:certificate}
 
-A certificate for \LHL's \code{arrayMax}, as \lh is designed to read it. It is an ordinary Lean
-value of \LHL's type. A person can write it, it can be extracted from \LHL's VCGen reference, or an
-agent can produce it.
+The certificate \lh uses for \LHL's \code{arrayMax} is an ordinary Lean value of \LHL's type. Its one
+entry is the invariant \code{maxInv} of \LHL's own VCGen proof. The \code{spec} field of \code{main} is
+not read, because the goal states the specification.
 
 \begin{lstlisting}[language=lean]
--- certs/arrayMax.lean
-import LHL
-open LHL LHL.Vcgen
 def arrayMax.cert : Annots :=
-  [(⟨"main"⟩, { spec := mainContract,
-                invs := [fun σ₀ σ => 0 ≤ σ.loc ⟨"i"⟩ ∧
-                           σ.loc ⟨"i"⟩ ≤ (σ.glob.arrs ⟨"a"⟩).length ∧ …] })]
+  [(⟨"main"⟩, { spec := ⟨fun _ => True, fun _ _ => True⟩,
+                invs := [LHL.Vcgen.Examples.maxInv] })]
 \end{lstlisting}
 
-The theorems \lh produces from it have the statements \LHL's methods define. ELPI builds their proofs
-and the kernel checks them:
+The invariant alone does not finish this proof. The fixed closer leaves goals about array elements, and the
+example passes a tactic for them after \code{using}:
 
 \begin{lstlisting}[language=lean]
-theorem arrayMax_hoare_ok : LHL.Hoare.ProgramProvable arrayMaxSpec arrayMax := by
-  lh_hoare cert := arrayMax.cert
-theorem arrayMax_wp_ok : LHL.WP.ProgramProvable arrayMaxSpec arrayMax := by
-  lh_wp cert := arrayMax.cert
-theorem arrayMaxBuggy_not_ok : ¬ LHL.Holds arrayMaxSpec arrayMaxBuggy := by
-  lh_refute          -- expected witness: n = 1, a = [-1]
+theorem arrayMax_hoare_ok :
+    LHL.Hoare.ProgramProvable arrayMaxSpec arrayMax := by
+  lh_hoare cert:=LambdaHoare.Certs.arrayMax.cert using
+    first
+    | (simp_all <;> omega)
+    | grind
+    | (refine ⟨fun v hv => ?_, by assumption⟩
+       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
+       grind [List.getElem?_eq_getElem])
+
+theorem arrayMaxBuggy_not_ok :
+    ¬ LHL.Holds arrayMaxSpec arrayMaxBuggy := by
+  lh_refute          -- finds n = 1, a = [-1]
 \end{lstlisting}
 
-These \code{by lh\_…} forms are what a user writes. They cannot appear in a graded file, whose
-imports are fixed. What \code{lhl-check} receives instead is the exported script
-(§\ref{sec:trust}). It has one \code{refine} per derivation node, with every inferred assertion
-written out, and LHL tactics only. Each theorem is audited with \code{\#print axioms}.
+The benchmark never uses \code{using}, so \code{arrayMaxB} and \code{arrayMin}, which need the same facts,
+count as failures there. Each theorem is audited with \code{\#print axioms}.
 
 \section{Cost on Chains of Conditionals}
 \label{app:chain}
 
-Table~\ref{tab:chain} gives the raw series behind RQ\ref{rq:cost}. Sizes are counted in Lean
+Table~\ref{tab:chain} gives the series behind RQ\ref{rq:cost}. Sizes are counted in Lean
 expression nodes: the tree counts every repeated subterm again, the DAG counts each one once.
 
 \begin{table}[h]
   \centering\small
-  \caption{Proofs of \LHL's \code{chain n} built by \lh.}
+  \caption{Hoare proofs of \LHL's \code{chain n} built by \lh, without cuts.}
   \label{tab:chain}
-  \begin{tabular}{@{}rccc@{}}
+  \begin{tabular}{@{}rrrrrr@{}}
     \toprule
-    \(n\) & kernel term, tree & kernel term, DAG & exported script, lines \\
+    \(n\) & term, tree & term, DAG & derivation, characters & side goals & inferred assertions \\
     \midrule
-    2  & \res{m3.chain.2.tree}  & \res{m3.chain.2.dag}  & \res{m3.chain.2.export_lines} \\
-    3  & \res{m3.chain.3.tree}  & \res{m3.chain.3.dag}  & \res{m3.chain.3.export_lines} \\
-    4  & \res{m3.chain.4.tree}  & \res{m3.chain.4.dag}  & \res{m3.chain.4.export_lines} \\
-    5  & \res{m3.chain.5.tree}  & \res{m3.chain.5.dag}  & \res{m3.chain.5.export_lines} \\
-    6  & \res{m3.chain.6.tree}  & \res{m3.chain.6.dag}  & \res{m3.chain.6.export_lines} \\
-    7  & \res{m3.chain.7.tree}  & \res{m3.chain.7.dag}  & \res{m3.chain.7.export_lines} \\
-    8  & \res{m3.chain.8.tree}  & \res{m3.chain.8.dag}  & \res{m3.chain.8.export_lines} \\
-    9  & \res{m3.chain.9.tree}  & \res{m3.chain.9.dag}  & \res{m3.chain.9.export_lines} \\
-    10 & \res{m3.chain.10.tree} & \res{m3.chain.10.dag} & \res{m3.chain.10.export_lines} \\
+    2 & \res{chain.2.tree} & \res{chain.2.dag} & \res{chain.2.chars} & \res{chain.2.goals} & \res{chain.2.inferred} \\
+    3 & \res{chain.3.tree} & \res{chain.3.dag} & \res{chain.3.chars} & \res{chain.3.goals} & \res{chain.3.inferred} \\
+    4 & \res{chain.4.tree} & \res{chain.4.dag} & \res{chain.4.chars} & \res{chain.4.goals} & \res{chain.4.inferred} \\
+    5 & \res{chain.5.tree} & \res{chain.5.dag} & \res{chain.5.chars} & \res{chain.5.goals} & \res{chain.5.inferred} \\
+    6 & \res{chain.6.tree} & \res{chain.6.dag} & \res{chain.6.chars} & \res{chain.6.goals} & \res{chain.6.inferred} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -72,5 +69,5 @@ The repository holds everything this paper describes:
 \end{itemize}
 The result files are \code{bench/results/*.json}. \code{paper/p1/scripts/results.py} turns them into
 every number in §\ref{sec:results}, and \code{paper/p1/build.sh --final} refuses to build while any
-value is missing. The digest printed in the status box is the SHA-256 prefix of the evaluation plan's
+value is missing. The digest printed in §\ref{sec:results} is the SHA-256 prefix of the evaluation plan's
 source, \code{sections/evaluation.tex}.

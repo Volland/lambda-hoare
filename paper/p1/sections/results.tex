@@ -1,56 +1,140 @@
 \section{Results}
 \label{sec:results}
 
-\noindent\emph{Every value in this section is generated from the benchmark's result files. A
-\pending{key} marks a value whose result file does not exist yet.}
+Every number in this section is generated from the benchmark's result files. The plan in
+§\ref{sec:evaluation} is printed as it was fixed on 2026-12-16; the SHA-256 prefix of its source is
+\code{\res{plan.digest}}. Table~\ref{tab:hypotheses} gives the outcome, and
+§\ref{sec:deviations} lists where we departed from the plan.
 
-\paragraph{Coverage without an LLM (RQ\ref{rq:coverage}).}
-Table~\ref{tab:coverage} gives the positive tasks that pass \code{lhl-check} in each arm. The
-\arm{lh} failures break down by cause as follows: unification \res{nollm.lh.fail.unif}, closer
-\res{nollm.lh.fail.closer}, rejected certificate \res{nollm.lh.fail.cert}, and mirror or generator
-mismatch \res{nollm.lh.fail.mismatch}.
-Hand-written certificates were needed for \res{nollm.hand.tasks} tasks, with a median of
-\res{nollm.hand.revisions} revisions each.
+\paragraph{What was known when the plan was published.} H1, H2 and the coverage question came
+first, but only just: the benchmark results were committed 45 minutes after the plan, and the history does
+not show when the runs began. H3 was not a blind prediction. WP proofs of \code{chain n} for
+\(n = 3\) to \(7\) had been measured two hours before, and their size already doubled at each step. H3 describes
+what we expected from naming join assertions, which was still to be built. The refutation result was
+also known. RQ\ref{rq:refute} should be read as a report, not as a test.
 
 \begin{table}[tbp]
   \centering\small
-  \caption{Positive Textbook tasks passing \code{lhl-check}, without an LLM.}
+  \caption{The hypotheses of §\ref{sec:evaluation} and their outcomes.}
+  \label{tab:hypotheses}
+  \begin{tabularx}{\linewidth}{@{}lXl@{}}
+    \toprule
+    & prediction and measurement & outcome \\
+    \midrule
+    H1 & Median certificate at most 0.25 of the reference proof. Measured: \res{size.median_ratio}. & contradicted \\
+    H2 & Failures on extracted certificates come from the closer or a rejected certificate, never from
+         unification. Measured: \res{fail.ex.closer} closer, \res{fail.ex.heartbeats} out of
+         heartbeats with no cause found. & partly supported \\
+    H3 & Proof size is linear on \code{chain n}. Measured: the DAG doubles with each conditional. & contradicted \\
+    H4 & An agent writing certificates beats a VCGen agent at 5 checks. & not tested \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Coverage (RQ\ref{rq:coverage}).}
+\lh proves \res{lh.solved} of the \res{positive} positive tasks in the hoare arm
+(Table~\ref{tab:coverage}). Its VCGen tactic proves the same \res{vcgen.solved} tasks, and its WP
+tactic \res{wp.solved} of them. Of the \res{lh.solved}, \res{lh.solved_extracted} use a
+certificate extracted from \LHL's VCGen reference and \res{lh.solved_hand} uses one written for this work. The solved tasks are
+straight-line programs and simple counting loops.
+
+This is far below what agents reach. \LHL reports 95.2\,\% for its hoare arm at 25
+checks~\citep[§6.2]{pichardie2026lhl}, on nearly the same tasks. The two are not a controlled
+comparison: the agent can write any lemma, and \lh gets the invariants for free but tries one fixed
+closer once.
+
+\begin{table}[tbp]
+  \centering\small
+  \caption{Positive Textbook tasks that pass \code{lhl-check}, without an LLM. In this mode an
+    \arm{lh} proof is \lh's hoare proof, so the two arms are one row.}
   \label{tab:coverage}
   \begin{tabular}{@{}lcc@{}}
     \toprule
-    arm & solved (of \res{nollm.positive}) & from extracted certificates \\
+    arm & solved (of \res{positive}) & from extracted certificates \\
     \midrule
-    \arm{lh}          & \res{nollm.lh.solved}          & \res{nollm.lh.solved_extracted} \\
-    \arm{vcgen+cuts}  & \res{nollm.vcgen_cuts.solved}  & \res{nollm.vcgen_cuts.solved_extracted} \\
-    \arm{vcgen−cuts}  & \res{nollm.vcgen_nocuts.solved} & \res{nollm.vcgen_nocuts.solved_extracted} \\
-    \arm{hoare}       & \res{nollm.hoare.solved}       & \res{nollm.hoare.solved_extracted} \\
-    \arm{wp}          & \res{nollm.wp.solved}          & \res{nollm.wp.solved_extracted} \\
+    \arm{lh}, \arm{hoare} & \res{lh.solved} & \res{lh.solved_extracted} \\
+    \arm{vcgen−cuts}      & \res{vcgen.solved} & \res{vcgen.solved_extracted} \\
+    \arm{wp}              & \res{wp.solved} & \res{wp.solved_extracted} \\
+    \arm{vcgen+cuts}      & not run & not run \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\paragraph{Size of the creative input (RQ\ref{rq:size}).}
-Over \res{size.paired_tasks} positive tasks with a VCGen reference, the median ratio of certificate
-lines to reference lines is \res{size.median_ratio} (H1 predicts at most 0.25). The median exported
-script has \res{size.export_lines_median} lines.
+\paragraph{Why tasks fail.}
+The \res{fail.total} failures of the \arm{lh} arm split as follows:
+\begin{itemize}
+\item \textbf{The closer, \res{fail.closer}.} The derivation was built, and a side goal stayed open. The first one reported
+  is in a loop body \res{open.body} times, at a loop exit \res{open.exit} times, and outside a loop
+  \res{open.outside} times.
+\item \textbf{Heartbeats, \res{fail.heartbeats}.} Lean stopped at our limit of 4,000,000 heartbeats.
+  The message does not say which step was running, so we count these as unexplained.
+\item \textbf{No certificate, \res{fail.none}.} \code{mergeSortBU}, \code{quickSortIter} and
+  \code{quickSortRec} have no VCGen reference to extract from, and we wrote none.
+\end{itemize}
+We traced no failure to unification. For H2 this is weaker than it sounds, because of the
+heartbeat failures. A dropped cut may also matter: \res{fail.cuts} of the failing tasks have a reference
+that uses cuts, and no solved task has one.
 
-\paragraph{Where the derivation needs help (RQ\ref{rq:inference}).}
-The passing \arm{lh} proofs have these side goals, all closed by the fixed closer: definedness
-\res{side.defined}, guard \res{side.guard}, exit \res{side.exit}, and \code{strengthen}
-implications \res{side.strengthen}.
-The side goal left open on failing tasks is most often of kind \res{side.open_top_kind}.
+\paragraph{Size of the certificate (RQ\ref{rq:size}).}
+Over \res{size.paired} tasks with a VCGen reference and an extracted certificate, the median
+certificate has \res{size.median_ratio} times the lines of the reference proof. H1 predicted at most
+0.25, so it is contradicted, narrowly. The count excludes blank lines, comments and
+\code{open}, \code{import} and \code{namespace} lines on both sides, a rule the plan did not fix. With comments kept
+the ratio is \res{size.ratio_comments}, and in characters \res{size.ratio_chars}. Only a mixed count, our
+lines over the totals in \LHL's own table, gives \res{size.ratio_tsv}.
+
+The median hides a pattern. On the solved tasks the ratio is \res{size.ratio_solved}, because their
+reference proofs are short too. The smallest ratios, down to \res{size.min_ratio}, belong to sorting and
+searching programs that \lh does not prove. What those certificates leave out is the
+part that the closer could not supply.
+
+The exported proof of a solved task has a median of \res{size.script_lines} lines and
+\res{size.script_chars} characters, after the helper tactics that open every export.
+
+\paragraph{Side goals (RQ\ref{rq:inference}).}
+The \res{lh.solved} passing proofs left \res{side.total} side goals to the closer: \res{side.body} from
+loop bodies, \res{side.exit} from loop exits, \res{side.guard} on the definedness of a guard, and
+\res{side.outside} outside loops. The clauses discharge most definedness goals themselves. In
+the exported Hoare proofs of \res{unif.benches} tasks, one of them a probe that is not counted as solved, all \res{unif.seq} sequence assertions were found by
+unification.
 
 \paragraph{Refutations (RQ\ref{rq:refute}).}
-\code{lh\_refute} refuted \res{refute.textbook_not_ok} of the 23 negative tasks with no input. The
-median counterexample has a total absolute value of \res{refute.witness_size_median}, the median
-emitted fuel is \res{refute.fuel_median}, and the median kernel check takes
-\res{refute.kernel_ms_median}\,ms.
+\code{lh\_refute} refutes all \res{refute.refuted} of the \res{refute.tasks} negative tasks with no
+input. Each result is a kernel-checked theorem \code{¬ LHL.Holds S P}. The counterexamples are
+small: their total absolute value has median \res{refute.witness} and maximum \res{refute.witness_max}.
+The median fuel is \res{refute.fuel}. The median search takes \res{refute.search_ms}\,ms, and the rest
+of the tactic, which includes the kernel check, \res{refute.after_ms}\,ms.
 
-\paragraph{Agent effort (RQ\ref{rq:agent}, conditional).}
-\res{llm.status}
+\paragraph{Agent effort (RQ\ref{rq:agent}).}
+Not run. \LHL's licence says that it is not intended for evaluating machine-learning models, so H4 stays untested.
+The runner is built and refuses to start without an accepted licence decision.
 
 \paragraph{Cost (RQ\ref{rq:cost}).}
-On \code{chain n} for \(n = 2…10\), the best fit for the kernel term's DAG size is
-\res{m3.chain.dag_fit}, and for the exported script it is \res{m3.chain.export_fit}. The raw
-series are in the appendix. The median kernel check over all passing \arm{lh} proofs uses
-\res{m3.heartbeats_median} heartbeats.
+\lh proves \LHL's \code{chain n}, but the proof grows exponentially (Table~\ref{tab:chain}). From
+\(n = 2\) to \(6\) the kernel term's DAG grows by a factor of \res{chain.dag_growth} per conditional and
+the printed derivation by \res{chain.chars_growth}. An exponential fit beats a linear one on both
+(\(R^2\) \res{chain.dag_exp} against \res{chain.dag_lin} for the DAG). H3 is contradicted.
+
+The number of inferred assertions does grow linearly. The proof does not, because the closer gets one side goal
+per path: \res{chain.2.goals} at \(n = 2\) and \res{chain.6.goals} at \(n = 6\). \LHL's \code{vcj} with a cut at each join
+leaves 20 goals at \(n = 6\) and 36 at \(n = 10\). §\ref{sec:approach-proof} planned to bind each join assertion by name, and
+that was not built. Refusing cuts therefore has the cost that cuts exist to avoid.
+
+The median elaboration of a passing \arm{lh} proof takes \res{heartbeats} heartbeats in \LHL's grader.
+
+\subsection{Deviations from the plan}
+\label{sec:deviations}
+
+\begin{itemize}
+\item \textbf{Failure causes.} The plan had four. We added two, heartbeats and no certificate, because
+  \res{fail.unplanned} failures fit none of them.
+\item \textbf{\arm{vcgen+cuts}} was not run. \lh's VCGen tactic refuses cuts as well.
+\item \textbf{Chains} stop at \(n = 6\) for Hoare, not 10, since time grows about fourfold per step.
+  In place of the exported script we measure the printed derivation, the part of it that grows. The export
+  itself rejects \code{chain n}, because its script does not re-elaborate. This is a defect in our export.
+\item \textbf{Side-goal kinds.} The proofs mark guard, body and exit goals. Goals outside loops are not
+  split further.
+\item \textbf{Hand-written certificates.} There are \res{cert.hand}, adapted from \LHL's WP references. They were
+  committed together with the first benchmark results, not before them, and revisions were not recorded.
+\item \textbf{Kernel time} is not reported for benchmark tasks. We report heartbeats.
+\end{itemize}

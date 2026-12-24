@@ -9,13 +9,13 @@ Spec: `openspec/changes/p1-paper/`.
     ./build.sh --final   # refuses to build while any result is pending
 
 Output: `build/p1.pdf` (A4, vector figures, embedded fonts, CMYK colours).
-Needs XeLaTeX and BibTeX (TeX Live), the fonts STIX Two Text/Math and JetBrains Mono
+Needs XeLaTeX and BibTeX (TeX Live), the fonts STIXGeneral, STIX Two Math and JetBrains Mono
 (both under the OFL; Latin Modern is used if they are missing).
 
 ## Results
 
 No number is typed by hand. `scripts/results.py` reads `bench/results/*.json` and writes
-`build/results.tex`; the text uses `\res{key}`. The key map is at the top of the script.
+`build/results.tex` (`bench/p1_measure.py` writes the paper's own `P1.json`); the text uses `\res{key}`. The key map is at the top of the script.
 
 ## Layout
 

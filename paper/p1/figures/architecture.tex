@@ -24,7 +24,7 @@
   \begin{scope}[on background layer]
     \node[zone=untrust, fill=untrustbg!60, fit=(reflect)(exec)(proof)(resid), inner xsep=7mm, inner ysep=5mm] (U) {};
   \end{scope}
-  \node[rotate=90, font=\footnotesize\bfseries, text=untrust] at ([xshift=3.2mm]U.west) {untrusted: \lh};
+  \node[rotate=90, font=\footnotesize\bfseries, text=untrust] at ([xshift=3.2mm,yshift=-14mm]U.west) {untrusted: \lh};
 
   % ---- reference interpreter (outside both zones) ----
   \node[box, text width=19mm, font=\footnotesize] (interp) at (-1,-39)

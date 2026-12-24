@@ -1,18 +1,25 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-\LHL lets an agent prove programs without being trusted. \lh asks how much of what that agent does
-can be done by syntax-directed proof search, once someone supplies invariants and contracts. Its
-λProlog clauses are designed to build the Hoare or WP derivation with no agent in the loop, and to
-leave only side goals for a fixed closer. Lean's kernel and \LHL's grader judge the result exactly as
-they judge the agent's proofs.
+\LHL lets an agent prove programs without being trusted. \lh asks how much of that agent's work is
+syntax-directed. The derivation is: once invariants are given, λProlog clauses choose every rule and
+unification finds every intermediate assertion, on all the proofs we could complete. Refutation is
+mechanical too, at least on programs of this size.
 
-What the numbers will show is open. Four outcomes are possible:
-\begin{itemize}
-\item If H1 and H2 hold, invariants and contracts suffice on most Textbook tasks, and the rest fail
-  for a lemma the closer cannot find.
-\item If H3 fails, refusing cuts has a cost that automatic naming of joins does not remove.
-\item If H4 fails, an agent that writes only certificates gains nothing over \LHL's VCGen agent.
-\item If RQ5 cannot run, the result is about automation alone.
-\end{itemize}
-Each outcome will be reported as it comes.
+What remains is not. With a fixed closer, \lh proves \res{lh.solved} of \res{positive} tasks, and the
+usual failure is one open fact about a loop body. An invariant is therefore not the whole creative
+input for most of these programs. The facts that connect one iteration to the next are part of it, whether a stronger closer or a
+person supplies them.
+
+Two next steps follow from the contradicted hypotheses. Naming the assertion at each join would remove
+the exponential growth without putting cuts back into certificates. Letting a certificate carry
+lemmas could address many of the failures, at the price of a larger certificate, and H1 suggests that
+the size advantage is already modest. Whether an agent works better with such certificates than with full
+proofs is still open.
+
+\paragraph{Availability.} The code, certificates and result files are at
+\url{https://github.com/Volland/lambda-hoare}.
+
+\paragraph{Use of AI.} The implementation, the proofs, the certificates written for this work and this text were
+written with the help of an AI coding agent (Claude Code). The kernel checks the proofs whoever
+wrote them. It does not check this text.

@@ -4,8 +4,7 @@ Every number in the paper's results comes from here. A key whose file or field i
 left undefined, and the paper prints a visible pending marker for it. Run with `python3 -I`.
 
 The mapping below is the contract between the paper and the M2-M5 result files: each key names
-a file under bench/results/ and a dotted path inside it. When M5 fixes its JSON schema, update
-the paths here, not the paper.
+a file under bench/results/ and a dotted path inside it. `bench/p1_measure.py` writes P1.json.
 """
 
 import hashlib
@@ -18,57 +17,75 @@ RESULTS = ROOT / "bench" / "results"
 OUT = Path(__file__).resolve().parents[1] / "build" / "results.tex"
 PLAN = Path(__file__).resolve().parents[1] / "sections" / "evaluation.tex"
 
+P1 = "P1.json"
 KEYS = {
-    # RQ1 coverage without an LLM
-    "nollm.positive": ("M5-nollm.json", "summary.positive_tasks"),
-    "nollm.lh.solved": ("M5-nollm.json", "summary.arms.lh.solved"),
-    "nollm.lh.solved_extracted": ("M5-nollm.json", "summary.arms.lh.solved_extracted"),
-    "nollm.vcgen_cuts.solved": ("M5-nollm.json", "summary.arms.vcgen_cuts.solved"),
-    "nollm.vcgen_cuts.solved_extracted": ("M5-nollm.json", "summary.arms.vcgen_cuts.solved_extracted"),
-    "nollm.vcgen_nocuts.solved": ("M5-nollm.json", "summary.arms.vcgen_nocuts.solved"),
-    "nollm.vcgen_nocuts.solved_extracted": ("M5-nollm.json", "summary.arms.vcgen_nocuts.solved_extracted"),
-    "nollm.hoare.solved": ("M5-nollm.json", "summary.arms.hoare.solved"),
-    "nollm.hoare.solved_extracted": ("M5-nollm.json", "summary.arms.hoare.solved_extracted"),
-    "nollm.wp.solved": ("M5-nollm.json", "summary.arms.wp.solved"),
-    "nollm.wp.solved_extracted": ("M5-nollm.json", "summary.arms.wp.solved_extracted"),
-    "nollm.lh.fail.unif": ("M5-nollm.json", "summary.arms.lh.failures.unification"),
-    "nollm.lh.fail.closer": ("M5-nollm.json", "summary.arms.lh.failures.closer"),
-    "nollm.lh.fail.cert": ("M5-nollm.json", "summary.arms.lh.failures.certificate"),
-    "nollm.lh.fail.mismatch": ("M5-nollm.json", "summary.arms.lh.failures.mismatch"),
-    "nollm.hand.tasks": ("M5-nollm.json", "summary.hand_written.tasks"),
-    "nollm.hand.revisions": ("M5-nollm.json", "summary.hand_written.median_revisions"),
-    # RQ2 size, paired per task against LHL's VCGen references
-    "size.paired_tasks": ("M5-nollm.json", "summary.size.paired_tasks"),
-    "size.median_ratio": ("M5-nollm.json", "summary.size.median_cert_to_ref_ratio"),
-    "size.export_lines_median": ("M5-nollm.json", "summary.size.median_export_lines"),
-    # RQ3 side goals by kind
-    "side.defined": ("M5-unif.json", "summary.side_goals.defined"),
-    "side.guard": ("M5-unif.json", "summary.side_goals.guard"),
-    "side.exit": ("M5-unif.json", "summary.side_goals.exit"),
-    "side.strengthen": ("M5-unif.json", "summary.side_goals.strengthen"),
-    "side.open_top_kind": ("M5-unif.json", "summary.side_goals.open_top_kind"),
-    # RQ4 refutations
-    "refute.textbook_not_ok": ("M2.json", "totals.textbook_not_ok"),
-    "refute.witness_size_median": ("M2.json", "totals.witness_size_median"),
-    "refute.fuel_median": ("M2.json", "totals.fuel_median"),
-    "refute.kernel_ms_median": ("M2.json", "totals.kernel_ms_median"),
-    # RQ5 agent effort (conditional on the licence decision)
-    "llm.status": ("M5-llm.json", "summary.status_text"),
-    "llm.model": ("M5-llm.json", "summary.model_id"),
-    "llm.dates": ("M5-llm.json", "summary.run_dates"),
-    # RQ6 cost, chain n = 2..10
-    "m3.chain.dag_fit": ("M3.json", "chain.fit.dag"),
-    "m3.chain.export_fit": ("M3.json", "chain.fit.export"),
-    "m3.heartbeats_median": ("M3.json", "totals.heartbeats_median"),
+    "positive": (P1, "positive"),
+    "lh.solved": (P1, "arms.lh.solved"),
+    "lh.solved_extracted": (P1, "arms.lh.solved_extracted"),
+    "lh.solved_hand": (P1, "arms.lh.solved_hand"),
+    "vcgen.solved": (P1, "arms.vcgen.solved"),
+    "vcgen.solved_extracted": (P1, "arms.vcgen.solved_extracted"),
+    "wp.solved": (P1, "arms.wp.solved"),
+    "wp.solved_extracted": (P1, "arms.wp.solved_extracted"),
+    "fail.total": (P1, "failures.total"),
+    "fail.closer": (P1, "failures.causes.closer"),
+    "fail.heartbeats": (P1, "failures.causes.heartbeats"),
+    "fail.none": (P1, "failures.causes.no_certificate"),
+    "fail.unplanned": (P1, "failures.unplanned"),
+    "fail.ex.closer": (P1, "failures.extracted.closer"),
+    "fail.ex.heartbeats": (P1, "failures.extracted.heartbeats"),
+    "fail.cuts": (P1, "failures.with_dropped_cut"),
+    "open.body": (P1, "failures.open_premise.body"),
+    "open.exit": (P1, "failures.open_premise.exit"),
+    "open.outside": (P1, "failures.open_premise.outside"),
+    "cert.hand": (P1, "hand_certificates"),
+    "size.paired": (P1, "size.paired_tasks"),
+    "size.median_ratio": (P1, "size.median_ratio"),
+    "size.ratio_comments": (P1, "size.median_ratio_with_comments"),
+    "size.ratio_chars": (P1, "size.median_ratio_chars"),
+    "size.ratio_tsv": (P1, "size.median_ratio_to_tsv"),
+    "size.ratio_solved": (P1, "size.median_ratio_solved"),
+    "size.min_ratio": (P1, "size.min_ratio"),
+    "size.script_lines": (P1, "size.script_lines_median"),
+    "size.script_chars": (P1, "size.script_chars_median"),
+    "side.total": (P1, "side_goals.total"),
+    "side.body": (P1, "side_goals.kinds.body"),
+    "side.exit": (P1, "side_goals.kinds.exit"),
+    "side.guard": (P1, "side_goals.kinds.guard"),
+    "side.outside": (P1, "side_goals.kinds.outside"),
+    "unif.benches": (P1, "unification.benches"),
+    "unif.seq": ("M5-unif.json", "totals.unified"),
+    "refute.refuted": (P1, "refute.refuted"),
+    "refute.tasks": (P1, "refute.tasks"),
+    "refute.witness": (P1, "refute.witness_size_median"),
+    "refute.witness_max": (P1, "refute.witness_size_max"),
+    "refute.fuel": (P1, "refute.fuel_median"),
+    "refute.search_ms": (P1, "refute.search_ms_median"),
+    "refute.after_ms": (P1, "refute.after_search_ms_median"),
+    "chain.dag_growth": (P1, "chain.fit.term_dag.growth_per_step"),
+    "chain.dag_exp": (P1, "chain.fit.term_dag.exponential_r2"),
+    "chain.dag_lin": (P1, "chain.fit.term_dag.linear_r2"),
+    "chain.chars_growth": (P1, "chain.fit.term_chars.growth_per_step"),
+    "heartbeats": (P1, "heartbeats_median"),
 }
-# RQ6 raw series for the appendix table: chain n = 2..10, tree and DAG size, exported lines
-for _n in range(2, 11):
-    for _m in ("tree", "dag", "export_lines"):
-        KEYS[f"m3.chain.{_n}.{_m}"] = ("M3.json", f"chain.{_n}.{_m}")
+for _n in range(2, 7):
+    for _k, _f in (("tree", "term_tree"), ("dag", "term_dag"), ("chars", "term_chars"),
+                   ("goals", "residual_goals"), ("inferred", "inferred")):
+        KEYS[f"chain.{_n}.{_k}"] = (P1, f"chain.rows.{_n}.{_f}")
+
+# The plan names a model and run dates. No LLM run was made (decision "LHL's license limits P1 to
+# the no-LLM evaluation"), so the paper says so in their place.
+NOT_RUN = {"llm.model": "(not run)", "llm.dates": "(not run)"}
 
 TEX_SPECIAL = str.maketrans({"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$",
                              "#": r"\#", "_": r"\_", "{": r"\{", "}": r"\}",
                              "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"})
+
+
+def show(value) -> str:
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return f"{value:,}" if isinstance(value, int) else str(value)
 
 
 def lookup(doc, path):
@@ -92,7 +109,9 @@ def main() -> int:
         if value is None or isinstance(value, (dict, list)):
             missing.append(f"{key} ({fname}:{path})")
             continue
-        lines.append(f"\\defres{{{key}}}{{{str(value).translate(TEX_SPECIAL)}}}")
+        lines.append(f"\\defres{{{key}}}{{{show(value).translate(TEX_SPECIAL)}}}")
+    if not (RESULTS / "M5-llm.json").exists():
+        lines += [f"\\defres{{{k}}}{{{v}}}" for k, v in NOT_RUN.items()]
     digest = hashlib.sha256(PLAN.read_bytes()).hexdigest()[:12]
     lines.append(f"\\defres{{plan.digest}}{{{digest}}}")
     print(f"evaluation plan digest: {digest}")
