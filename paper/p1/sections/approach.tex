@@ -19,7 +19,7 @@ work on it: the first-order \emph{execution layer} runs programs, and the higher
 \subsection{Execution layer: running the semantics}
 \label{sec:approach-exec}
 
-This layer is built. It mirrors \code{BigStep} constructor by constructor. Each clause is headed by
+This layer mirrors \code{BigStep} constructor by constructor. Each clause is headed by
 the constructor and source line it restates, for example \code{\% BigStep.seq\_ok — Core.lean:L<n>},
 and a script checks that clauses and constructors are in bijection at the pinned commit. Following
 \LHL's interpreter \code{run}, the mirror takes a fuel argument and an \emph{oracle}, a list of the
@@ -27,7 +27,7 @@ values \code{havoc} returns. It returns an outcome and a first-order derivation 
 constructor used at each step.
 
 The mirror is untrusted, and \LHL's verified interpreter is the reference. A differential suite
-runs \LHL's 12 example programs and about 200 generated programs on both. On any disagreement the
+runs \LHL's 12 example programs and 200 generated programs on both, and all agree. On any disagreement the
 reference wins: the clause is fixed and the case becomes a regression test. Because \code{run} is a
 function, the mirror must also have exactly one solution in oracle mode, so that backtracking never
 invents a second outcome.
@@ -62,14 +62,13 @@ reports the domain and fuel it searched and states that this is not evidence of 
 \subsection{Proof layer: one clause per rule}
 \label{sec:approach-proof}
 
-This layer is designed but not yet built. In it, an assertion is an ELPI function from states to
-Lean propositions, of type \code{term -> term}. A goal for the Hoare method is
-\code{lh.hoare C Q P Pf}. It takes a command \code{C} and a postcondition \code{Q}, and returns a
-precondition \code{P} and a proof term \code{Pf} of \(\code{HoareP}\;F\;Γ\;P\;C\;Q\). Below we
-leave the procedure table \(F\) and the contracts \(Γ\) implicit.
+In this layer an assertion is an ELPI function from states to Lean propositions. Two predicates
+cover a command \code{C} with postcondition \code{Post}. \code{lh.ho.d} builds the derivation \code{D} of
+\(\code{HoareP}\;F\;Γ\;P\;C\;Q\), and \code{lh.ho.p} proves its precondition at a state, given a list of
+obligations. Below we leave the procedure table \(F\) and the contracts \(Γ\) implicit.
 
-There is one clause per constructor. The sequence rule and the local-assignment rule are shown in
-Listing~\ref{lst:clauses}. In \LHL's notation they read
+There is one clause per constructor. Listing~\ref{lst:clauses} shows the sequence rule and the
+local-assignment rule as they are in the source. In \LHL's notation they read
 \[
 \infer[seq]{\code{HoareP}\;P\;c_1\;(\code{SeqPost}\;R\;Q) \qquad \code{HoareP}\;R\;c_2\;Q}
             {\code{HoareP}\;P\;(c_1 \mathbin{;} c_2)\;Q}
@@ -81,31 +80,31 @@ Listing~\ref{lst:clauses}. In \LHL's notation they read
 Here \code{SeqPost R Q} passes normal completion of \(c_1\) to \(R\), and early exits straight
 to \(Q\).
 
-\begin{lstlisting}[language=elpi,caption={Two proposed clauses of the Hoare proof layer.
-  \texttt{R} and \texttt{P} are logic variables; no certificate supplies them.},
+\begin{lstlisting}[language=elpi,caption={Two clauses of the Hoare proof layer. \texttt{M} is the
+  intermediate assertion, a logic variable that no certificate supplies. \texttt{seq\_bw},
+  \texttt{strengthen} and \texttt{lassign\_bw} are lemmas \LHL proves about its rules.},
   label={lst:clauses},captionpos=b,float=tbp]
-% HoareP.seq — Hoare/Hoare.lean:L124
-lh.hoare (app {{LHL.Cmd.seq}} [C1, C2]) Q P Pf :-
-  lh.hoare C2 Q R Pf2,               % second premise first: solves R
-  lh.seq-post R Q Q1,                % Q1 e = SeqPost R Q e
-  lh.hoare C1 Q1 P Pf1,
-  lh.assn R RL,
-  Pf = {{ @LHL.Hoare.HoareP.seq _ _ _ _ _ lp:{{RL}} _
-           lp:{{Pf1}} lp:{{Pf2}} }}.
+% HoareP.seq — Hoare/Hoare.lean:L124 (through seq_bw)
+lh.ho.d (c.seq C1 C2) Post K
+    (lx.ap [lx.t "LHL.Hoare.seq_bw", lx.named "R" (lx.lam "τ" MF),
+            lx.ap [lx.t "LHL.Hoare.strengthen", D2,
+                   lx.lam "τ" (t\ lx.lam "hm" (P2 t))], D1]) :- !,
+  K2 is K + {lh.nloops C1},
+  lh.ho.d C2 Post K2 D2,             % second command first
+  (pi t\ pi hm\ lh.ho.p C2 Post t K2 (O2 t hm) (P2 t hm),
+                lh.fill (O2 t hm) hm,
+                lh.shape (O2 t hm) (M t)),     % solves M
+  (pi t\ lh.conj (M t) (MF t)),
+  lh.ho.d C1 (post.seq M Post) K D1.
 
-% HoareP.lassign — Hoare/Hoare.lean:L84
-lh.hoare (app {{LHL.Cmd.lassign}} [X, E]) Q P Pf :-
-  pi s\ P s = {{ ∃ v, LHL.evalExpr lp:{{E}} lp:{{s}} = .ok v ∧
-                      lp:{{Q}} (.ok (LHL.State.updLocal lp:{{s}} lp:{{X}} v)) }},
-  lh.assn P PL,
-  Pf = {{ @LHL.Hoare.HoareP.lassign _ _ lp:{{X}} lp:{{E}} lp:{{PL}} lp:{{Q}}
-           (fun _ h => h) }}.
+% HoareP.lassign — Hoare/Hoare.lean:L84 (through lassign_bw)
+lh.ho.d (c.lassign _ _) _ _ (lx.t "LHL.Hoare.lassign_bw") :- !.
 \end{lstlisting}
 
-\paragraph{Intermediate assertions.} In the \code{lassign} clause, the equation
+\paragraph{Intermediate assertions.} For an assignment, the equation
 \code{pi s\textbackslash\ P s = t} is a pattern: the unknown \code{P} is applied to the
 eigenvariable \code{s}. Its unique solution, \(\code{P := s\textbackslash\ t}\), is the textbook
-assignment axiom. In the \code{seq} clause, the middle assertion \code{R} starts as a logic variable.
+assignment axiom. In the \code{seq} clause, the middle assertion \code{M} (\LHL's \code{R}) starts as a logic variable.
 Solving the second premise first instantiates it to the precondition derived for \(c_2\). The first
 premise is then proved against \code{SeqPost R Q}. Figure~\ref{fig:unification} traces this on a
 fragment of \code{arrayMax}.
@@ -145,9 +144,9 @@ a DAG of linear size. This is exactly why \LHL's VCGen needs a cut at each join 
 
 The kernel term can share the repeated subterm. A printed proof cannot, unless the shared assertion
 is bound once by name. \lh refuses cuts written in a certificate (§\ref{sec:approach-cert}), so the
-naming has to be automatic: each join assertion is bound by a \code{let} or a \code{have}.
-Whether this keeps both the kernel term and the exported script linear is hypothesis H3
-(§\ref{sec:evaluation}). It is measured on \LHL's \code{chain n}.
+naming has to be automatic, with each join assertion bound by a \code{let} or a \code{have}. We planned
+this and did not build it. Hypothesis H3 predicted linear growth, and §\ref{sec:results} shows
+exponential growth on \LHL's \code{chain n}.
 
 \begin{figure}[tbp]
   \centering
@@ -178,8 +177,7 @@ A certificate is a value of \LHL's type \code{LHL.Vcgen.Annots}. Per procedure, 
 holds a contract (\code{spec}), loop invariants in pre-order (\code{invs}), cuts and an arity
 flag. We use this format unchanged, so an agent writing a \lh certificate writes the same object as
 \LHL's VCGen agent, minus the cuts. \lh refuses every \code{some} cut. A cut is an assertion at a
-join, which \lh infers, and binding the join assertion by name is \lh's job, not the certificate
-writer's (Figure~\ref{fig:annotations}). The cost of this choice on conditional chains is measured
+join, which \lh infers (Figure~\ref{fig:annotations}). The cost of this choice on conditional chains is measured
 (H3).
 
 Three further rules make one certificate usable by every method:
@@ -211,5 +209,5 @@ Three further rules make one certificate usable by every method:
 For the VCGen method, the clauses mirror \code{annot}, \code{vcj} and \code{rel} equation by
 equation and keep \LHL's goal markers. Before any proof is built, \code{lean.defeq} checks the
 computed conditions against \LHL's \code{ProcVC} and \code{MainVC}. A mismatch is reported by
-marker path. The ELPI generator is thus a checked refinement of \LHL's, never a replacement. An
-opsem prover is future work.
+marker path. The ELPI generator is thus a checked refinement of \LHL's, never a replacement. A
+tactic for the opsem method also exists. The evaluation does not cover it.

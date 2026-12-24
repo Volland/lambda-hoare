@@ -1,0 +1,22 @@
+\section{Threats and Limits}
+\label{sec:limits}
+
+\begin{itemize}
+\item \textbf{Adequacy is tested, not proved.} Nothing here connects the signature formally to
+  Rust, to MIR or to LLBC's published semantics. The tests cover \res{conf.functions} small functions
+  and two crates, with one seed.
+\item \textbf{Vacuity.} A missing rule makes a universally quantified theorem weaker without any visible sign. Totality
+  excludes this for loop-free, call-free code only (§\ref{sec:meta}).
+\item \textbf{The assumed contracts} have been reviewed by an agent and not yet by a person. They also
+  leave out allocation failure and the effects of dropping a value.
+\item \textbf{The translator} is untrusted for soundness, but a wrong translation yields a true theorem
+  about the wrong program. Conformance is the only guard.
+\item \textbf{Fragment.} Safe, sequential, monomorphic code on a 64-bit target. Trait objects, floats
+  and interior mutability are out.
+\item \textbf{Automation} needs states of known shape. Loops that carry reborrows are outside what the
+  tactic handles.
+\item \textbf{Selection.} About 30 crates were screened against criteria written beforehand: published,
+  free of \code{unsafe}, small, mostly integers and slices, at least five public functions. Both
+  survivors compute the same checksum, so \res{crate.proved} of \res{crate.pub} is not an estimate for crates
+  in general.
+\end{itemize}

@@ -1,0 +1,86 @@
+\section{The Semantics}
+\label{sec:semantics}
+
+\paragraph{Starting point.} Charon~\citep{ho2025charon} compiles a crate to LLBC, a structured
+language with places, borrows and loops, after the compiler has resolved types, traits and pattern
+matching. LLBC's published semantics~\citep{ho2022aeneas,ho2024symbolic} has no heap and no
+addresses. A value that is lent out leaves a \emph{loan} behind, and the borrow carries the value. We
+follow that model.
+
+\paragraph{Values and states.} An integer is a list of bits of exactly its type's width, so overflow
+and signed comparison are ordinary rules on bits. The other values are booleans, tagged structures,
+arrays, boxes, the empty value $\bot$ for a place that was moved out of, and four forms for loans and
+borrows. A state holds the frames of local variables, the next loan number, and a \emph{trace} of
+answers to calls outside the program (§\ref{sec:std}).
+
+Reading a place that is mutably lent first ends the loan: the value moves back from the borrow to its
+lender, and the borrow dies. This happens at the point of use, so the semantics needs no
+lifetimes.
+
+\paragraph{Rules as constants.} Each rule is one typed constant. Listing~\ref{lst:loop} shows the
+loop. \code{loopk} dispatches on how the body ended, and one constant covers each case.
+
+\begin{lstlisting}[language=elpi,float=t,label=lst:loop,caption={The loop rules in the signature
+(excerpt). \code{A <- B} reads ``\code{A} if \code{B}''. \code{exec F B S O} says that statement
+\code{B} takes state \code{S} to outcome \code{O} in function table \code{F}.}]
+exec_loop           : exec F (s_loop B) S O <- exec F B S O1 <- loopk F B O1 O.
+exec_loop_end       : loopk F B (o_ok S) O <- exec F (s_loop B) S O.
+exec_loop_continue  : loopk F B (o_continue z S) O <- exec F (s_loop B) S O.
+exec_loop_break     : loopk F B (o_break z S) (o_ok S).
+exec_loop_break_out : loopk F B (o_break (s N) S) (o_break N S).
+exec_loop_ret       : loopk F B (o_ret S) (o_ret S).
+exec_loop_fault     : loopk F B (o_fault K) (o_fault K).
+\end{lstlisting}
+
+\paragraph{Failure is always explicit.} A big-step semantics has a well-known trap. If no rule applies
+to some state, the program has no outcome there, and a statement of the form ``every outcome is good''
+holds for the wrong reason. We therefore give a rule to every failure we know of. A run that does not
+finish normally ends in one of these outcomes:
+\begin{itemize}
+\item a \emph{panic} with its kind: bounds, overflow, division by zero, or explicit;
+\item \emph{stuck}, for every state that safe Rust should never reach, such as reading a moved value;
+\item \emph{environment}, when a call outside the program was not answered.
+\end{itemize}
+The first two are faults, and no theorem of ours tolerates them. Totality (§\ref{sec:meta}) is how we
+check that no rule was forgotten.
+
+\paragraph{What is in, and what is not.} Charon's abstract syntax at the pinned version has
+\res{mirror.total} constructors that the semantics reads. Rules cover \res{mirror.covered} of them.
+The other \res{mirror.outside} are listed with a reason, and the translator refuses a function that
+uses one instead of approximating it. Raw pointers, inline assembly, floats, trait objects, computed
+globals and unsized coercions are outside. A script compares the signature with Charon's source, so a
+new constructor cannot be missed silently.
+
+\paragraph{Why LF, if there are no binders?} LF is best known for encoding binding. LLBC has almost
+none, since locals and loans are numbered, and our signature uses none at the object level. What we
+take from LF is narrower. Judgments are types and rules are constants, so the same text is a logic
+program, a set of inductive definitions, and a language of derivations. A run found by ELPI is itself
+a term, and Lean can check that term against the exported family.
+
+\paragraph{The export and the trusted base.} The signature has \res{sig.lines} lines. The exported file has
+\res{export.inductives} inductive definitions and \res{export.constructors} constructors in
+\res{export.lines} lines. The exporter first produced one mutual block of \res{export.mutual}
+judgments, which Lean had not elaborated after ten minutes. Split into strongly connected components, the
+file elaborated in \res{export.elab_s}~seconds.
+
+What a theorem rests on is the exported Lean file, together with a hand-written file of
+\res{statement.lines} lines that defines what the theorems say, and Lean's kernel. The signature and
+the exporter are \emph{not} in that list: a reviewer reads the Lean file. No axioms are used beyond Lean's
+\code{propext}, \code{Classical.choice} and \code{Quot.sound}, and the test suite enforces this.
+
+\paragraph{The statement.} Listing~\ref{lst:holds} gives the property that every program theorem
+proves. It ranges over all admissible arguments, all traces that respect the assumed contracts, and
+all outcomes.
+
+\begin{lstlisting}[language=lean,float=t,label=lst:holds,caption={What it means for function \code{g}
+of table \code{F} to meet its specification, given assumed contracts \code{ext}. Slightly shortened
+from the trusted file.}]
+def FnHolds (ext : ExtContract) (F : Fntable) (g : Num) (spec : Spec) : Prop :=
+  forall (as : List Arg) (tr : Trace), spec.pre as -> TraceOk ext tr ->
+    forall c, Fncall F g (argsOf as) (entryState as tr) c ->
+      c = .co_env \/
+      exists st v, c = .co_ret st v /\ spec.post as v (mutFinals as st)
+\end{lstlisting}
+
+A panic or a stuck state is neither \code{co\_env} nor \code{co\_ret}, so \code{FnHolds} includes
+the absence of both. It is a partial-correctness statement: it says nothing about a call that does not terminate.

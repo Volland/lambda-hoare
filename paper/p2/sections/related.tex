@@ -1,0 +1,50 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{LLBC and Aeneas.} Our value model comes from Aeneas~\citep{ho2022aeneas} and its
+symbolic semantics, which was proved sound as a borrow checker with respect to a lower-level pointer
+semantics~\citep{ho2024symbolic}. Aeneas translates a function to a pure one, and proofs are about the
+result. This makes proofs pleasant, since borrows disappear, and it puts the translation into the
+trusted base. We keep the operational semantics in the statement and pay with heavier proofs. Klaus et
+al.~\citep{klaus2026pipeline} report on using Charon and Aeneas with AI provers in Lean.
+
+\paragraph{Foundational Rust.} RustBelt~\citep{jung2018rustbelt} proves the soundness of Rust's type system,
+including libraries that use \code{unsafe}, in Iris. RustHornBelt~\citep{matsushita2022rusthornbelt} extends it to functional
+verification, and RefinedRust~\citep{gaeher2024refinedrust} builds a refinement type system
+with foundational proofs. All three cover \code{unsafe} code, which we exclude, and could in
+principle justify contracts that we only assume and test.
+
+\paragraph{Solver-based verifiers.} Prusti~\citep{astrauskas2019prusti},
+Creusot~\citep{denis2022creusot}, Verus~\citep{lattuada2023verus}, RustHorn~\citep{matsushita2021rusthorn}
+and Flux~\citep{lehmann2023flux} aim at larger programs than ours, with more automation. Their
+trusted bases include an encoding and a solver. Kani~\citep{vanhattum2022kani} model-checks Rust
+within bounds. Our attribute syntax for contracts follows Prusti's.
+
+\paragraph{What Rust means.} Miri~\citep{jung2026miri} is an interpreter that detects undefined
+behaviour, and we use it as an oracle. Stacked Borrows~\citep{jung2020stacked} and Tree
+Borrows~\citep{villani2025tree} define the aliasing rules for \code{unsafe} code.
+Oxide~\citep{weiss2019oxide} formalises a source-level safe fragment with its borrow checker.
+
+\paragraph{Executable and mechanised semantics.} KRust~\citep{wang2018krust} and
+RustSEM~\citep{kan2018rustsem} give executable semantics of Rust in the K framework and test them
+against the compiler, as we test ours. Drodt~\citep{drodt2026rust} gives a trace semantics close to
+source code, with asynchronous programs and a program logic, and reports that its sequential core is largely
+mechanised in Lean. That semantics covers more of Rust than ours. We work one level lower, on
+LLBC, and ask for something else: that the semantics we test and the one we prove against come from
+one text.
+
+\paragraph{The standard library.} An open campaign verifies parts of Rust's own library with several
+tools~\citep{cook2026std}. Its proofs could replace some of the contracts that we assume and test.
+
+\paragraph{Semantics in logical frameworks.} Representing judgments as types goes back to
+LF~\citep{harper1993lf}, with Twelf~\citep{pfenning1999twelf} as its main implementation. Harper and
+Licata~\citep{harper2007mechanizing} describe the method, and Lee, Crary and
+Harper~\citep{lee2007sml} apply it to a full-scale language, Standard ML. There the metatheory is proved inside
+the framework. We use the framework to write and run the semantics and leave the theorems to Lean,
+where the statement can quantify over outcomes and traces. Watt's mechanised
+WebAssembly~\citep{watt2018wasm} likewise pairs a formal semantics with an executable interpreter that
+is tested against real implementations.
+
+\paragraph{Leanified Hoare Logic.} The trust discipline, the shape of the weakest-precondition rules
+and the idea of invariants as separate certificates follow LHL~\citep{pichardie2026lhl}. A companion
+paper~\citep{pavlyshyn2026clauses} treats proof search for LHL itself in λProlog.

@@ -1,0 +1,21 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+A semantics of safe Rust can be written once and serve as a program to run, a definition to reason
+about, and a language of derivations. Running it gave us tests against \code{rustc} and Miri.
+Reasoning about it gave us determinism, a sound interpreter, and a totality theorem whose first
+version was false. On two published crates it was enough for the functions that handle the checksum state and
+not for the loops that do the real work.
+
+The next step follows from Table~\ref{tab:crates}. Letting a trace event describe an answer that borrows
+from an argument would admit slice iterators, and with them the main loop of \code{adler32}. That is a
+change to the trusted rules, so it should be made for its own sake and reviewed as such. After that come totality
+for loops and calls, which would close the vacuity gap, and a review of the assumed contracts by
+people who know the library.
+
+\paragraph{Availability.} The signature, the exported Lean files, all proofs, the vendored crates and the recorded events are at
+\url{https://github.com/Volland/lambda-hoare}, in the \code{rust/} folder.
+
+\paragraph{Use of AI.} The implementation, the proofs and this draft were written with the help of an
+AI coding agent (Claude Code). The kernel checks the proofs whoever wrote them. It does not check the
+trusted files, the assumed contracts or this text.

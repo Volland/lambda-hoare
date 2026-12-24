@@ -1,0 +1,21 @@
+\begin{abstract}
+\noindent
+A theorem about a Rust program is only as good as the semantics it is stated over. We write a
+semantics for the safe fragment of LLBC, the intermediate language that Charon extracts from Rust, as
+one signature in the LF logical framework. The signature is used three ways. ELPI, a λProlog
+interpreter, runs it on programs. An exporter turns it into inductive families in Lean~4, which
+become the semantics of record. Proofs are then built and checked against those families, so the thing
+we test and the thing we prove against have a single source.
+
+Over the export we prove that execution is deterministic, that a generated interpreter is sound, and
+that the interpreter is total on well-formed code without loops and calls. A weakest-precondition
+judgment, proved sound in Lean, carries functional proofs. The user writes one invariant per loop
+and unification finds every intermediate assertion. Calls into the standard library are answered by a trace, and what we
+assume of them is a hypothesis of each theorem, never an axiom.
+
+The semantics agrees with \code{rustc} and Miri on \res{conf.agreed} of \res{conf.inputs} seeded
+inputs, and \res{std.contracts} assumed contracts pass \res{std.events} calls recorded from the real
+library. This is testing, not a proof of adequacy. In two published crates, \code{adler32} and
+\code{adler2}, we prove \res{crate.proved} of \res{crate.pub} public functions. Their main checksum
+loops are \emph{not} among them. One proof needed a bound that led us to a bug in \code{adler32}.
+\end{abstract}

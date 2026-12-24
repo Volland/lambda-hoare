@@ -1,0 +1,32 @@
+% Figure 1 — one signature, three uses. Absolute layout in millimetres; fits a 150 mm text width.
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \node[ubox, text width=56mm] (sig) at (72,0) {\textbf{LF signature}\\[-1pt]
+    {\footnotesize \code{lh\_rs\_sig.elpi}: one constant per rule}};
+  \node[box, text width=32mm] (crate) at (17,0) {\textbf{Rust crate}\\[-1pt]
+    {\footnotesize source and contracts}};
+  \node[ubox, text width=32mm] (tr) at (17,-24) {\textbf{Charon, translator}\\[-1pt]
+    {\footnotesize function to image}};
+  \node[ubox, text width=32mm] (run) at (127,0) {\textbf{Run}\\[-1pt]{\footnotesize ELPI runs the rules}};
+  \node[box, text width=32mm] (ref) at (127,-24) {\textbf{\code{rustc}, Miri}\\[-1pt]
+    {\footnotesize the reference}};
+  \node[tbox, text width=56mm] (exp) at (72,-24) {\textbf{Exported semantics}\\[-1pt]
+    {\footnotesize \code{Llbc.lean} and \code{Statement.lean}}};
+  \node[ubox, text width=32mm] (cert) at (17,-50) {\textbf{Certificate}\\[-1pt]
+    {\footnotesize one invariant per loop}};
+  \node[ubox, text width=56mm] (wp) at (72,-50) {\textbf{Prove}\\[-1pt]
+    {\footnotesize ELPI plans, Lean tactics build the term}};
+  \node[box, text width=32mm] (std) at (127,-50) {\textbf{\code{std} contracts}\\[-1pt]
+    {\footnotesize hypotheses, tested}};
+  \node[tbox, text width=56mm] (ker) at (72,-73) {\textbf{Lean kernel}\\[-1pt]
+    {\footnotesize \code{theorem : FnHolds ext F g spec}}};
+  \draw[flow] (crate) -- (tr);
+  \draw[flow] (sig) -- node[right, lbl] {export} (exp);
+  \draw[flow] (sig) -- (run);
+  \draw[<->, dashed, line width=0.6pt, draw=ink] (run) -- node[right, lbl] {compare} (ref);
+  \draw[flow] (tr) -- (exp);
+  \draw[flow] (exp) -- (wp);
+  \draw[flow] (cert) -- (wp);
+  \draw[flow] (std) -- (wp);
+  \draw[<->, dashed, line width=0.6pt, draw=ink] (std) -- node[right, lbl] {events} (ref);
+  \draw[flow] (wp) -- node[right, lbl] {proof term} (ker);
+\end{tikzpicture}

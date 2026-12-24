@@ -2,6 +2,20 @@
 
 All notable changes to λHoare. Each entry names the OpenSpec change it applies.
 
+## P1 — Paper results (`p1-paper`), 2026-12-24
+
+- P1 has its results (`paper/p1/`, no pending value). λHoare proves 19 of the 61 correct Textbook programs from given invariants and refutes all 23 incorrect ones, about the programs under LHL's semantics.
+- H1 and H3 are contradicted, H2 is partly supported, H4 was not tested (licence). The paper lists every deviation from its plan.
+- Corrected: the plan said no proof-layer result existed when it was fixed. The repository shows M2 and M3 results from earlier that day.
+- New `bench/p1_measure.py` and `bench/results/P1.json`. Known defect: `lh_export` rejects `chain n`.
+
+## P2 — Paper draft (`p2-paper`), 2026-12-23
+
+- First draft of paper P2, *Safe Rust as an LF Signature* (`paper/p2/`, 12 pages). Every measured number is read from `bench/results/` or counted from the sources; the build fails on an undefined reference.
+- It reports 8 of 14 public functions of `adler32` and `adler2` proved, and that neither checksum loop is. Theorems are about the translated programs under our semantics, conformance-tested against rustc and Miri.
+- Not published. The owner's review and the human review of the `std` contracts are open.
+- Found on the way: P1's build prints no bold or italic text on macOS, because XeTeX cannot use the variable STIX Two Text. Both papers now use STIXGeneral.
+
 ## `main` and `site` joined, 2026-12-23
 
 - The two lines implemented M1 to R2 and R1b separately. The merge keeps the code, proofs, results, specs and `tg.md/` of `site`, which has the later milestones, and the website, its Pages workflow and the README of `main`.

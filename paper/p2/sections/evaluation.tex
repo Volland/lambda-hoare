@@ -1,0 +1,91 @@
+\section{Evaluation}
+\label{sec:evaluation}
+
+We ask three questions. Does the semantics agree with Rust where we can test it? What does a proof
+cost? How far does this get on code we did not write?
+
+\subsection{Agreement with \code{rustc} and Miri}
+
+Each test function is run natively with overflow checks, under Miri, and through its translated image
+in our semantics. Inputs are seeded and mix small values, type boundaries and constants from the
+program. Return values must agree, and panics must match faults. On a disagreement the reference is
+right by definition, and the signature is changed.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & subjects & checks & agree \\
+\midrule
+Translated test functions & \res{conf.functions} & \res{conf.inputs} & \res{conf.agreed} \\
+Quantifier-free contract clauses, Rust against Lean & — & \res{conf.spec_checks} & \res{conf.spec_agreed} \\
+Functions of the two crates & \res{cases.functions} & \res{cases.inputs} & all \\
+Assumed \code{std} contracts & \res{std.contracts} & \res{std.events} & all \\
+\bottomrule
+\end{tabular}
+\caption{Conformance, one seed. Of the \code{std} events, \res{std.inside} satisfy the contract's
+precondition; the others pass trivially. No row is evidence beyond the inputs it lists.}
+\label{tab:conf}
+\end{table}
+
+Agreement could also mean that the tests are weak. We therefore plant errors: a translator that maps
+checked subtraction to addition, and a contract translator that maps \code{<=} to \code{<}. The tests
+catch both.
+
+\subsection{Cost of a proof}
+
+The tactic proves \res{proof.functions} functions of our test crate against
+their contracts. Their certificates hold \res{proof.invariants} loop invariants in total. Unification
+finds the other \res{proof.inferred} assertions, and none is written by hand.
+
+Checking is slow. The file for \code{sum\_slice}, a five-line loop, takes about \res{time.sum_slice}~seconds.
+\code{max\_index} takes \res{time.max_index}~seconds over two runs, including a deliberately wrong candidate
+invariant that is tried first. The proofs for \code{adler32} take about \res{time.adler32}~seconds
+together. The times are from a laptop that was running other builds, so they are only indicative. Most of the work goes
+into inverting relations on symbolic states and into bit arithmetic.
+
+\subsection{Two published crates}
+
+We took \code{adler32}~1.2.0 and \code{adler2}~2.0.1 from crates.io, unmodified. Both compute the
+Adler-32 checksum. Table~\ref{tab:crates} accounts for every public function.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \code{adler32} & \code{adler2} \\
+\midrule
+Proved & \res{crate.adler32.proved} of \res{crate.adler32.pub}: \code{new}, \code{from\_value},
+  \code{hash}, \code{update}, \code{remove} & \res{crate.adler2.proved} of \res{crate.adler2.pub}:
+  \code{new}, \code{from\_checksum}, \code{checksum} \\
+\addlinespace
+Not proved: borrowed answers from \code{std} & \code{from\_buffer}, \code{update\_buffer} & — \\
+\addlinespace
+Not proved: construct outside the fragment & — & \code{write\_slice}, \code{adler32\_slice} \\
+\addlinespace
+Not proved: generic over a reader & \code{adler32} & \code{adler32} \\
+\bottomrule
+\end{tabularx}
+\caption{All public functions of the two crates. The proved ones neither panic nor get stuck under their
+preconditions. They assume at most one \code{std} contract each, for a widening integer conversion.}
+\label{tab:crates}
+\end{table}
+
+The result is partial in an important way. \textbf{The loop that computes the checksum over a buffer is
+not verified in either crate.} In \code{adler32} it goes through a slice iterator and range indexing.
+In \code{adler2} it uses computed constants and an unsized coercion. What is proved is the step on one
+byte, its inverse, and how the state is built and read. These proofs needed no loop invariant.
+
+\paragraph{A bug in \code{adler32}.} \code{remove(size, byte)} updates the checksum when a window of
+\code{size} bytes slides past its first byte. Writing $B = 65521$ for the modulus, the crate computes
+\[ b' = \bigl(b + B - 1 + (B - \mathit{size})\cdot \mathit{byte}\bigr) \bmod B \]
+in wrapping 32-bit arithmetic. We could prove the specification only for $\mathit{size} \le B$. Beyond that,
+$B - \mathit{size}$ wraps. The sum wraps back only while
+$(\mathit{size}-B)\cdot\mathit{byte} \le b + B - 1$. Past this point the result is off by $2^{32}$,
+which is not a multiple of $B$. We confirmed it by running the published crate: for a window of 70{,}000 bytes that
+starts with the byte 255, the hash after \code{remove} differs from the hash of the shorter window. The
+crate's own test uses 65{,}536 bytes, too close to the limit to show it. We reported the bug to the
+maintainers.\footnote{\url{https://github.com/remram44/adler32-rs/issues/24}, open at the time of writing.}
+
+The bug was found by the attempt to prove, not by the conformance tests. Those compare the crate with
+our model of the crate, and both compute the same wrong value.

@@ -1,0 +1,55 @@
+\section{Proving Programs}
+\label{sec:proofs}
+
+\paragraph{The judgment.} \code{Wp F Γ s Q st} says that from state \code{st} every outcome of
+\code{s} is acceptable to \code{Q}. It is an inductive predicate in Lean with \res{proof.rules} rules,
+and a script checks them against the \res{proof.forms} statement forms of the semantics. Two of them carry the
+information a proof needs:
+\begin{gather*}
+\infer[seq]{\mathsf{Wp}\;A\;(\mathsf{onOk}\;M\;Q)\;st \qquad \forall \tau.\; M\,\tau \to \mathsf{Wp}\;B\;Q\;\tau}
+  {\mathsf{Wp}\;(A;B)\;Q\;st}
+\\[1em]
+\infer[loop]{I\,st \qquad \forall \tau.\; I\,\tau \to \mathsf{Wp}\;B\;(\mathsf{onLoop}\;I\;Q)\;\tau}
+  {\mathsf{Wp}\;(\mathsf{loop}\;B)\;Q\;st}
+\end{gather*}
+Here $\mathsf{onOk}\;M\;Q$ asks for $M$ after normal completion and for $Q$ after any other outcome,
+and $\mathsf{onLoop}$ does the same for a loop body, sending completion and \code{continue} back to
+the invariant. The premises of the remaining rules are the exported relations themselves. There is no second,
+``evaluator'' definition of an assignment that would have to be proved equal to the first.
+
+\paragraph{Soundness.} \code{Wp.sound} proves that a derivation implies safety for every outcome, and
+\code{fnProvable\_holds} lifts it to \code{FnHolds}. Both are proved against the exported semantics,
+so the logic adds nothing to the trusted base.
+
+\paragraph{Automation.} The tactic \code{lh\_rs\_wp} works in two steps. ELPI walks the function's body
+and plans which rule applies to each statement. Lean runs the plan and closes the premises, by
+inverting the relations on a symbolic state and by arithmetic. A symbolic state has a concrete shape,
+meaning its frames, loan numbers and constructors are known, while integer payloads and slice contents
+are variables. The assertion $M$ of every sequence is a metavariable, solved by higher-order pattern
+unification~\citep{miller1991llambda}.
+
+\paragraph{Certificates.} The user supplies one invariant per loop, as a Lean value.
+Listing~\ref{lst:maxindex} shows the whole creative input for a function that returns the index of a
+largest element. A wrong invariant cannot produce a wrong theorem. It makes the proof fail, and the
+report names the rule: with the bound on \code{m} removed, the tactic stops at the bounds check of
+\code{xs[m]}. Several candidate invariants can be given, and the tactic tries them in order.
+
+\begin{lstlisting}[language=lean,float=t,label=lst:maxindex,caption={The Rust function
+\code{max\_index}, and its loop invariant (width conditions and the pattern match on the argument
+omitted). Local 2 is \code{m} and local 3 is \code{i}.}]
+pub fn max_index(xs: &[i32]) -> usize {
+    let mut m = 0; let mut i = 1;
+    while i < xs.len() { if xs[i] > xs[m] { m = i; } i += 1; }
+    m
+}
+
+-- invariant: m < i <= len, and xs[m] is a largest of the first i elements
+exists m i, LocalIs st 2 (.v_int .usize m) /\ LocalIs st 3 (.v_int .usize i) /\
+  m.toNat < i.toNat /\ i.toNat <= es.len /\ es.IsMaxTo i.toNat m.toNat
+\end{lstlisting}
+
+\paragraph{Specifications.} Contracts are written in the Rust source as attributes, such as
+\code{\#[ensures(result == xs[i])]}. They survive extraction as tool attributes, and a normal build
+does not see them. The translated precondition also states the types of the arguments. Without this,
+a contract for a slice of \code{u32} would admit a slice of borrows, and theorems would fail for
+reasons no Rust program can reach.

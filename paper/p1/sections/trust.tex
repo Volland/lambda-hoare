@@ -13,16 +13,15 @@ that elaborates \lh's tactics. A defect there could corrupt that process. It can
 benchmark verdict, for two reasons:
 \begin{itemize}
 \item Every proof is exported as a plain Lean script.
-\item \LHL's grader re-elaborates that script in a separate process, inside a container built from
-  \LHL's runner, which does not load lean-elpi.
+\item \LHL's grader re-elaborates that script in a separate process that does not load lean-elpi.
+  We ran the grader natively, without its Linux sandbox, because it only judged our own exports.
 \end{itemize}
 For benchmark verdicts, the grader's statement matching and scope check are therefore part of what is
 trusted, as they are for \LHL's arms.
 
-\paragraph{The exported proof.} The export prints one \code{refine} step per node of the
-derivation. Each step names its constructor and writes every inferred assertion out, as in
-\code{(R := fun σ => …)}. Certificate content appears only after delta- and beta-reduction
-(§\ref{sec:approach-cert}). Each side goal is followed by the tactic that closed it. The printed
+\paragraph{The exported proof.} The export prints one \code{refine} per procedure body, holding the
+whole derivation with every inferred assertion written out, as in \code{(R := fun σ => …)}. Certificate content appears only after delta- and beta-reduction
+(§\ref{sec:approach-cert}). One closing tactic handles the side goals. The printed
 script is re-elaborated under the task template's header before it is submitted.
 
 \paragraph{Axioms.} Every theorem is audited with \code{\#print axioms}. Only \code{propext},
@@ -43,3 +42,9 @@ scope check is a convenience. Where it disagrees with \code{lhl-check}, the grad
 \item The case is kept as a regression test.
 \end{enumerate}
 A specification is never weakened to make a proof pass.
+
+\paragraph{Reading the plan that follows.} §\ref{sec:evaluation} is printed unchanged from the draft we
+published on 2026-12-16~\citep{pavlyshyn2026p1draft}. One of its statements is wrong. It says that the plan was fixed before any
+proof-layer result existed. The repository shows that the proof layer and its first measurements were
+committed two hours earlier, and the refutation results five hours earlier. Only the benchmark
+results came after the plan. §\ref{sec:results} says what this means for each hypothesis.
